@@ -116,7 +116,7 @@
     let bar = $('pathRunBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'pathRunBar'; bar.className = 'path-learnbar'; const head = sec.querySelector('.section-head'); head ? head.after(bar) : sec.prepend(bar); }
     const st = C.STEPS.find(x => x.id === step.stage);
-    bar.innerHTML = `<span>🧭 <b>My Path · Batch ${step.batch}</b> — ${STEP_ICON[step.stage]} ${esc(st.label)}${step.review.length ? ' (with a few earlier words to review)' : ''}</span>`;
+    bar.innerHTML = `<span>🧭 <b>My Path · Batch ${step.batch}</b> — ${STEP_ICON[step.stage]} ${esc(st.label)}${step.review.length && step.stage !== 'match' ? ' (with a few earlier words to review)' : ''}</span>`;
     bar.classList.remove('hidden'); sec.classList.add('path-running');
   }
   function clearRun() { pathRun = false; $('practiceScreen')?.classList.remove('path-running'); $('pathRunBar')?.classList.add('hidden'); }
