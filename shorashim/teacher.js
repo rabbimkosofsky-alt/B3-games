@@ -508,15 +508,18 @@ function ensureChumashVocabLists(){
 const blockedSettingsPath=()=>`${teacherSettingsPath()}/blockedArt`;
 // Every picture a student can see on any word (any track/list), once each, in first-seen order:
 // emojis, uploaded/drawn/AI pictures, built-in drawings, and each word's suggested pictures.
-function usedPictureList(){
-  const seen=new Set(),out=[];
-  const add=a=>{for(const v of (Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]))){const x=String(v||'').trim();if(x&&!seen.has(x)&&isClassSafeArtChoice(x)){seen.add(x);out.push(x);}}};
-  const take=i=>{if(i){add(i.art);add(i.artPool);add(i.pendingArt);}};
+// A student sees a word's own pictures, its suggested pictures, the built-in drawings, and - for Chumash Vocab
+// words, which have no pictures of their own - the emojis suggested from the English meaning. Only the Block list
+// hides a picture from him, so this list uses the same rule (it does not drop anything else).
+function usedPictureLists(){
+  const lists=[],arr=a=>Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]),E=window.FTT_CHUMASH_EMOJI;
+  const take=i=>{if(!i)return;lists.push(arr(i.art),arr(i.artPool),arr(i.pendingArt));if(E&&String(i.id||'').startsWith('chumash-vocab-')&&!arr(i.art).length)lists.push(E.suggest(i));};
   for(const t of Object.keys(state.catalog||{}))for(const i of (Array.isArray(state.catalog[t])?state.catalog[t]:[]))take(i);
   for(const l of [window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB])for(const i of (Array.isArray(l)?l:[]))take(i);
-  const bi=window.FTT_BUILTIN_PICTURES;if(bi)add(bi.allBuiltIn().map(p=>p.key));
-  return out;
+  const bi=window.FTT_BUILTIN_PICTURES;if(bi)lists.push(bi.allBuiltIn().map(p=>p.key));
+  return lists;
 }
+function usedPictureList(){return window.ShorashimPictureGroups.groupPictures(usedPictureLists(),blockedArtList(),()=>'all',['all']).groups.flatMap(g=>g.items);}
 const PICTURE_GROUPS=['Animals','People','Food','Nature','Objects','Places','Symbols','Uploaded / Drawn / AI pictures'];
 function pictureGroupOf(v){
   if(/^(data:|https?:|builtin:)/.test(v))return PICTURE_GROUPS[7];
@@ -571,18 +574,20 @@ async function unblockPicture(v){
 }
 function renderPictureBlockPanel(){
   const box=$('teacherPictureBlockPanel');if(!box)return;
-  const used=usedPictureList(),blocked=blockedArtList();
-  const groups=new Map(PICTURE_GROUPS.map(g=>[g,[]]));
-  for(const v of used)groups.get(pictureGroupOf(v)).push(v);
+  const res=window.ShorashimPictureGroups.groupPictures(usedPictureLists(),blockedArtList(),pictureGroupOf,PICTURE_GROUPS),used=res.groups.flatMap(g=>g.items),blocked=res.blocked;
   const blockBtn=v=>`<button type="button" class="danger picture-btn" data-block-art="${esc(v)}">Block</button>`;
-  const sections=PICTURE_GROUPS.filter(g=>groups.get(g).length).map(g=>`<h4 class="picture-group">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(v=>pictureCellHtml(v,blockBtn(v))).join('')}</div>`).join('');
-  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${blocked.length?` · ${blocked.length} blocked`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, including suggested pictures. <b>Block</b> removes it from every word and it is never used again, including new automatic pictures. Students' progress, points and recordings are not changed.</p>
+  const sections=res.groups.map(g=>`<h4 class="picture-group">${esc(g.name)} <span class="mini-note">(${g.count})</span></h4><div class="picture-grid">${g.items.map(v=>pictureCellHtml(v,blockBtn(v))).join('')}</div>`).join('');
+  const tally=res.groups.length?`<p id="pictureTally" class="mini-note">${res.groups.map(g=>`${esc(g.name)} ${g.count}`).join(' + ')} = <b>${res.sum}</b></p>`:'';
+  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${res.total} picture${res.total===1?'':'s'} students can see${blocked.length?` · ${blocked.length} blocked (shown separately below)`:''}</p>${tally}<p class="mini-note">Every picture a student can see on any word, once each, including suggested pictures. <b>Block</b> removes it from every word and it is never used again, including new automatic pictures. Students' progress, points and recordings are not changed.</p>
   <div id="pictureGrid">${sections||'<span class="mini-note">No pictures yet.</span>'}</div>
   <h3>🚫 Blocked <span class="mini-note">(${blocked.length})</span></h3><div id="blockedGrid" class="picture-grid">${blocked.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>`;
   box.querySelectorAll('[data-block-art]').forEach(b=>b.onclick=()=>blockPicture(b.dataset.blockArt));
   box.querySelectorAll('[data-unblock-art]').forEach(b=>b.onclick=()=>unblockPicture(b.dataset.unblockArt));
 }
 function splitKey(k){const i=k.indexOf(':');return[k.slice(0,i),k.slice(i+1)]}function itemFor(key){const[t,id]=splitKey(key);return(state.catalog[t]||[]).find(x=>x.id===id)||(t==='shorashim'&&Array.isArray(window.FTT_BOOKLET_SHORASHIM)?window.FTT_BOOKLET_SHORASHIM.find(x=>x.id===id):null)||(t==='shorashim'&&Array.isArray(window.FTT_CHUMASH_VOCAB)?window.FTT_CHUMASH_VOCAB.find(x=>x.id===id):null)||null}function fmtSec(sec){sec=Math.round(sec||0);const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);return h?`${h}h ${m}m`:m?`${m}m`:`${sec}s`}function dateLabel(ts){if(!ts)return'Never';return new Date(ts).toLocaleString()}function today(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+// One entry per learned WORD (the same word learned in two lists counts once), same rule as the student's Learned badge.
+function learnedWordKeys(s,type){const M=window.ShorashimMastery,done=(s.reviewCycles&&s.reviewCycles[type]&&s.reviewCycles[type].done)||{};if(!M)return learned(s,type).map(c=>c.itemKey);return M.learnedGroups(s,k=>{const it=itemFor(k);return it&&!it.hidden?it:null},type).map(g=>g.keys.find(k=>done[k])||g.keys[0]);}
+function learnedWords(s,type){return learnedWordKeys(s,type).length}
 function learned(s,type){return Object.values(s.cards||{}).filter(c=>c.learnedAt&&(!type||c.itemType===type)&&itemFor(c.itemKey)&&!itemFor(c.itemKey).hidden)}function reviewDone(s){const r=s.dailyReview||{};const total=learned(s).length;const seen=r.date===today()?Object.keys(r.seen||{}).length:0;return{total,seen,complete:!!total&&r.date===today()&&seen>=total}}
 function status(t,k=''){const e=$('teacherCloudStatus');e.textContent=t;e.className='cloud-status '+k}
 // Firebase cost (#51): loadAll() reads the catalog, settings, students and scores once, and the
@@ -831,10 +836,10 @@ function bindLegacyScopedListeners(initialGlobalSettings={}){
   scopedStudentIds.forEach(id=>on(`${ROOT}/students/${id}`,snap=>{if(snap.exists())state.students[id]=snap.val();else delete state.students[id];renderAll();}));
   scopedStudentIds.forEach(id=>on(`${ROOT}/leaderboards/match/8/${id}`,snap=>{if(snap.exists())state.leaderboards.match['8'][id]=snap.val();else delete state.leaderboards.match['8'][id];renderLeaderboard();}));
 }
-function renderDashboard(){const arr=Object.entries(state.students),total=arr.reduce((n,[,s])=>n+learned(s).length,0),done=arr.filter(([,s])=>reviewDone(s).complete).length,time=arr.reduce((n,[,s])=>n+(s.totalActiveSeconds||0),0);$('teacherStats').innerHTML=[['Students',arr.length],['Learned cards',total],['Class study time',fmtSec(time)],['Review complete today',`${done}/${arr.length}`]].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');const body=$('teacherStudentsBody');body.innerHTML='';arr.sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,s])=>{const r=reviewDone(s),tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(s.name||id)}</b></td><td>${learned(s,'shorashim').length}</td><td>${learned(s,'prefix').length+learned(s,'suffix').length}</td><td>${fmtSec(s.totalActiveSeconds)}</td><td>${r.total?`${r.seen}/${r.total}${r.complete?' ✓':''}`:'—'}</td><td>${dateLabel(s.lastActive)}</td>`;tr.onclick=()=>openStudent(id);body.appendChild(tr)})}
+function renderDashboard(){const arr=Object.entries(state.students),total=arr.reduce((n,[,s])=>n+learned(s).length,0),done=arr.filter(([,s])=>reviewDone(s).complete).length,time=arr.reduce((n,[,s])=>n+(s.totalActiveSeconds||0),0);$('teacherStats').innerHTML=[['Students',arr.length],['Learned cards',total],['Class study time',fmtSec(time)],['Review complete today',`${done}/${arr.length}`]].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');const body=$('teacherStudentsBody');body.innerHTML='';arr.sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,s])=>{const r=reviewDone(s),tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(s.name||id)}</b></td><td>${learnedWords(s,'shorashim')}</td><td>${learned(s,'prefix').length+learned(s,'suffix').length}</td><td>${fmtSec(s.totalActiveSeconds)}</td><td>${r.total?`${r.seen}/${r.total}${r.complete?' ✓':''}`:'—'}</td><td>${dateLabel(s.lastActive)}</td>`;tr.onclick=()=>openStudent(id);body.appendChild(tr)})}
 function openStudent(id){const s=state.students[id];if(!s)return;const cards=learned(s);$('studentDetail').classList.remove('hidden');$('studentDetail').innerHTML=`<div class="student-detail-head"><div><div class="eyebrow">Student details</div><h2>${esc(s.name||id)}</h2></div><button id="closeStudentCloud" class="ghost">Close</button></div><div class="teacher-grid">${[['Shorashim',learned(s,'shorashim').length],['Affixes',learned(s,'prefix').length+learned(s,'suffix').length],['Study time',fmtSec(s.totalActiveSeconds)],['Sessions',(s.sessions||[]).length+(s.activeSession?1:0)],...cycleStats(s)].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('')}</div><h3>Learning history</h3><div>${cards.slice().sort((a,b)=>b.learnedAt-a.learnedAt).map(c=>{const i=itemFor(c.itemKey);return`<div class="history-row-cloud"><b dir="rtl">${esc(i?.front||c.itemId)}</b><span>${esc(i?.english||'')}</span><span>${esc(c.itemType)}${c.itemType==='shorashim'&&i?` • ${perekLabel(i)}`:''}</span><span>${dateLabel(c.learnedAt)}</span><span>${reviewCountText(c)}</span></div>`}).join('')||'<p>No learned cards yet.</p>'}</div><h3>Card gallery</h3><div class="teacher-gallery">${cards.map(cardHTML).join('')}</div>`;$('closeStudentCloud').onclick=()=>$('studentDetail').classList.add('hidden');$('studentDetail').scrollIntoView({behavior:'smooth'})}
 function reviewCountText(c){const n=window.B3ReviewCycles?window.B3ReviewCycles.reviewCountOf(c):Math.max(0,Math.floor(Number(c&&c.reviewCount)||0));return n?`Reviewed ${n}×`:'Not reviewed yet'}
-function cycleStats(s){const R=window.B3ReviewCycles;if(!R)return[];const out=[];[['shorashim','Review cycle'],['prefix','Prefix cycle'],['suffix','Suffix cycle']].forEach(([t,label])=>{const keys=learned(s,t).map(c=>c.itemKey);if(!keys.length)return;const p=R.peek(s,t,keys);out.push([label,`#${p.cycle} · ${p.left} left`])});return out}
+function cycleStats(s){const R=window.B3ReviewCycles;if(!R)return[];const out=[];[['shorashim','Review cycle'],['prefix','Prefix cycle'],['suffix','Suffix cycle']].forEach(([t,label])=>{const keys=learnedWordKeys(s,t);if(!keys.length)return;const p=R.peek(s,t,keys);out.push([label,`#${p.cycle} · ${p.left} left`])});return out}
 function cardHTML(c){const i=itemFor(c.itemKey);if(!i)return'';const d=c.design||{},arts=(d.arts||[]).map(a=>a.kind==='illustration'?`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;width:${(a.size||84)*.55}px;height:${(a.size||84)*.4}px"><img src="${esc(a.value)}"></div>`:`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;font-size:${(a.size||84)*.55}px">${a.value||''}</div>`).join('');return`<div class="teacher-card-mini"><div class="teacher-card-face" style="background:${d.backgroundColor||'#fff9e8'}"><div class="term" style="left:${d.hebrewPos?.left||50}%;top:${d.hebrewPos?.top||28}%;font-size:${Math.min(34,(d.hebrewSize||58)*.55)}px;color:${d.hebrewColor||'#222'}">${esc(i.front)}</div>${arts}${d.drawing?`<img class="drawing" src="${esc(d.drawing)}">`:''}</div><div class="teacher-card-meta">${esc(i.english)}${c.itemType==='shorashim'?` • ${perekLabel(i)}`:''} • ${dateLabel(c.learnedAt)} • ${reviewCountText(c)}</div></div>`}
 function listNameOf(i){return i.listName||'Main List'}
 function namedLists(){

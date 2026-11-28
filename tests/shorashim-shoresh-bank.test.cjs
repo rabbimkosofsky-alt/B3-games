@@ -1,0 +1,88 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const B = require('../shorashim/shoresh-bank.js');
+
+test('every form is marked, and the marked letters really are in the word and belong to the root', () => {
+  const bad = [];
+  B.ROOTS.forEach(r => {
+    const allowed = new Set(r.key.split('').concat(...r.key.split('').map(c => (B.WEAK[c] || '').split(''))));
+    r.forms.forEach(f => {
+      const marked = B.markedLetters(f), word = B.letters(f.he).join('');
+      if (marked.length < 2) bad.push(`${r.id} ${f.he}: fewer than 2 marked letters`);
+      let i = 0; for (const c of word) if (c === marked[i]) i++;
+      if (i !== marked.length) bad.push(`${r.id} ${f.he}: marked letters ${marked} not found in order in ${word}`);
+      for (const c of marked) if (!allowed.has(c)) bad.push(`${r.id} ${f.he}: ${c} is not part of ${r.id}`);
+      if (!f.gloss) bad.push(`${r.id} ${f.he}: no meaning`);
+    });
+  });
+  assert.deepEqual(bad, []);
+});
+
+test('every quiz root has enough real words and no word is listed twice', () => {
+  const seen = new Map();
+  B.QUIZ_ROOTS.forEach(r => {
+    assert.ok(r.forms.length >= 3, r.id + ' needs at least 3 forms');
+    r.forms.forEach(f => { assert.ok(!seen.has(f.he) || seen.get(f.he) === r.id, f.he + ' is in two roots'); seen.set(f.he, r.id); });
+  });
+  assert.ok(B.QUIZ_ROOTS.length >= 50);
+});
+
+test('a learned word maps to its root, including weak-letter spellings', () => {
+  assert.equal(B.rootOfItem({ front: 'רָאָה' }).id, 'ראה');
+  assert.equal(B.rootOfItem({ front: 'בָּא' }).id, 'בוא');
+  assert.equal(B.rootOfItem({ front: 'קוּם' }).id, 'קום');
+  assert.equal(B.rootOfItem({ front: 'הָלַךְ' }).id, 'הלך');
+  assert.equal(B.rootOfItem({ front: 'אָב' }), null);
+  assert.equal(B.rootOfItem({ front: 'רֹאשׁ' }), null); // look-alike decoy only
+});
+
+test('Find the Shoresh: 4 choices, exactly one right, only about learned roots', () => {
+  for (let n = 0; n < 200; n++) {
+    const q = B.buildFindQuestion({ learned: ['ראה', 'שמע', 'עבד'] });
+    assert.equal(q.choices.length, 4);
+    assert.equal(q.choices.filter(c => c.correct).length, 1);
+    assert.ok(['ראה', 'שמע', 'עבד'].includes(q.rootId));
+    assert.equal(new Set(q.choices.map(c => c.id)).size, 4);
+    assert.equal(q.form.root, q.rootId);
+  }
+  assert.equal(B.buildFindQuestion({ learned: [] }), null);
+});
+
+test('Spot the Words: always 4 words, 1 to 4 right, decoys are never from the shoresh', () => {
+  const counts = new Set();
+  for (let n = 0; n < 400; n++) {
+    const r = B.buildSpotRound({ rootId: 'שמע' });
+    assert.equal(r.tiles.length, 4);
+    const yes = r.tiles.filter(t => t.has).length; counts.add(yes);
+    assert.ok(yes >= 1 && yes <= 4);
+    r.tiles.forEach(t => { assert.equal(t.root === 'שמע', t.has); });
+    assert.equal(new Set(r.tiles.map(t => t.he)).size, 4);
+  }
+  assert.deepEqual([...counts].sort(), [1, 2, 3, 4]);
+  assert.equal(B.buildSpotRound({ rootId: 'שמע', yes: 4 }).tiles.every(t => t.has), true);
+});
+
+test('decoys are tricky: they share letters with the shoresh', () => {
+  let total = 0, tricky = 0;
+  for (let n = 0; n < 100; n++) {
+    const r = B.buildSpotRound({ rootId: 'ראה', yes: 1 });
+    r.tiles.filter(t => !t.has).forEach(t => { total++; if (B.looksLike(['ר', 'א', 'ה'], t.he) >= 2 || B.letters(t.he).some(c => 'ראה'.includes(c))) tricky++; });
+  }
+  assert.ok(tricky / total > 0.9);
+});
+
+test('Spot the Words partial points: one per word judged correctly', () => {
+  const tiles = [{ has: true }, { has: false }, { has: true }, { has: false }];
+  assert.equal(B.scoreSpot(tiles, [0, 2]).points, 4);
+  assert.equal(B.scoreSpot(tiles, [0, 1, 2, 3]).points, 2);
+  assert.equal(B.scoreSpot(tiles, []).points, 2);
+  assert.equal(B.scoreSpot(tiles, [0]).points, 3);
+  assert.equal(B.scoreSpot(tiles, [0, 2]).perfect, true);
+});
+
+test('highlight wraps exactly the marked letters', () => {
+  const f = B.ROOTS.find(r => r.id === 'ראה').forms[0];
+  const html = B.highlightHTML(f, s => s, 'x');
+  assert.equal(html.replace(/<[^>]+>/g, ''), f.he);
+  assert.equal((html.match(/<span/g) || []).length, f.spans.length);
+});

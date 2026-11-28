@@ -20,7 +20,9 @@ test('student app hides blocked built-in drawings',()=>{
 });
 test('teacher grid lists every kind of picture, grouped with counts',()=>{
   assert.ok(!js.includes("!/^(data:|https?:)/.test(x)"));
-  assert.match(js,/add\(i\.artPool\)/);
+  assert.match(js,/arr\(i\.artPool\)/);
+  assert.match(js,/E\.suggest\(i\)/); // Chumash Vocab suggested emojis are pictures students see too
+  assert.match(js,/ShorashimPictureGroups\.groupPictures/);
   for(const g of ['Animals','People','Food','Nature','Objects','Places','Symbols','Uploaded / Drawn / AI pictures'])assert.ok(js.includes(`'${g}'`));
   assert.match(js,/id="pictureCount"/);
   assert.match(js,/allCatalogItems\(\)/);
