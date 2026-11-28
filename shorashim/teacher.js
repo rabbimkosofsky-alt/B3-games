@@ -648,11 +648,11 @@ async function loadAll(){
   // Kept for the life of the page: the live score listener sits one level below
   // `leaderboards`, so letting go of this would download the scores a second time.
   holdPaths([`${SPACE}/catalog`,`${SPACE}/settings`,`${SPACE}/students`,`${SPACE}/leaderboards`]);
-  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value')]);
+  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value').catch(err=>{console.warn('Could not read the class leaderboards',err);return null;})]);
   state.catalog=withAllTracks(a.val()||state.catalog);
   state.settings={minReviewMs:500,studentSiteOpen:true,...(b.val()||{})};
   state.students=(c&&c.val())||{};
-  state.leaderboards=d.val()||{};
+  state.leaderboards=(d&&d.val())||{};
   // Seed the Perek-unit catalog only once.  The version flag is stored in Firebase,
   // so a word deleted later stays deleted even after page reloads or file updates.
   const needsCatalogSeed=!CLASS_MODE&&!legacyScoped()&&Number(state.settings.catalogSeedVersion||0)<CATALOG_SEED_VERSION;
