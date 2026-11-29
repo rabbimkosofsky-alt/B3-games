@@ -893,7 +893,8 @@ function render(){
     document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;
   }
   if(!launchAllowsStudent()){showQuizError('This quiz is for a different class','This quiz was not assigned to '+classLabel(myClassId)+'. Ask your teacher which quiz to take.');renderPastQuizzes();return;}
-  const questions=getQuestions();if(!questions.length){document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;}
+  const questions=getQuestions();try{if(window.WQHeb)WQHeb.addPairs(questions.flatMap(x=>asArray(x&&x.speech)));}catch(e){}
+  if(!questions.length){document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;}
   // A completed launch is read-only, including after a refresh or direct link.
   if(allCompletions?.[activeLaunchId]?.[myStudentId]){
     renderCompletionCard(questions);
@@ -1076,7 +1077,8 @@ async function openPastQuiz(launchId){
   try{
     const result=await callStudentQuiz('review',{launchId}),launch=result.launch;
     if(!launch)throw new Error('This quiz review is not available.');
-    const snap=launch.quizSnapshot||{},questions=asArray(snap.questions),responses=result.responses||{},completion=result.completion||{},score=scoreFromResponses(questions,responses),released=launch.showScore===true;
+    const snap=launch.quizSnapshot||{},questions=asArray(snap.questions);try{if(window.WQHeb)WQHeb.addPairs(questions.flatMap(x=>asArray(x&&x.speech)));}catch(e){}
+    const responses=result.responses||{},completion=result.completion||{},score=scoreFromResponses(questions,responses),released=launch.showScore===true;
     document.getElementById('reviewTitle').textContent=snap.title||'Weekly Quiz';
     document.getElementById('reviewMeta').textContent=fmtDate(completion.completedAt||launch.createdAt)+(launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'');
     const scoreEl=document.getElementById('reviewScore'),notice=document.getElementById('reviewNotice');

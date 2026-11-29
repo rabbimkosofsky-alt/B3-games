@@ -142,6 +142,12 @@
     return out;
   }
 
+  // Pointed spellings that came with the quiz (question.speech): unpointed word -> pointed word.
+  var speechMap = {};
+  function addPairs(pairs) {
+    (pairs || []).forEach(function (x) { if (x && x.o && x.p) speechMap[stripAll(x.o)] = String(x.p); });
+  }
+
   function transliterate(word) {
     word = String(word || '').trim();
     if (!word) return '';
@@ -149,6 +155,8 @@
     var fix = lookupFix(word); if (fix !== null) return fix;
     var plain = stripAll(word);
     if (Object.prototype.hasOwnProperty.call(NAMES, plain)) return NAMES[plain];
+    // an unpointed word the quiz carries a pointed spelling for: read that instead
+    if (!/[ְ-ׇֻ]/.test(word.normalize('NFD')) && Object.prototype.hasOwnProperty.call(speechMap, plain)) word = speechMap[plain];
     var letters = parse(word);
     if (!letters.length) return '';
     var hasVowel = letters.some(function (L) { return L.vowel; });
@@ -164,9 +172,9 @@
         // pieces can still hold a geresh used as an abbreviation mark; keep it with its word
         return piece.split(/\s+/).filter(Boolean).map(transliterate).filter(Boolean).join(' ');
       }).filter(Boolean).join(' ') + ' ';
-    }).replace(/\s+/g, ' ').trim();
+    }).replace(/\s+/g, ' ').replace(/\s+([?!.,;:])/g, '$1').trim();
   }
   function hasHebrew(text) { return /[֐-׿יִ-ﭏ]/.test(String(text || '')); }
 
-  return { transliterate: transliterate, speakable: speakable, hasHebrew: hasHebrew, parse: parse, stripAll: stripAll };
+  return { addPairs: addPairs, transliterate: transliterate, speakable: speakable, hasHebrew: hasHebrew, parse: parse, stripAll: stripAll };
 });
