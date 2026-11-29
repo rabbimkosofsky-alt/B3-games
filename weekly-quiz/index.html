@@ -166,6 +166,8 @@
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="question-types.js?v=20261128-types"></script>
+<script src="hebrew-speech-fixes.js?v=20261129-heb1"></script>
+<script src="hebrew-speech.js?v=20261129-heb1"></script>
 <script src="question-ui.js?v=20261129-audio2"></script>
 <script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="weekly-quiz"></script>
@@ -250,7 +252,7 @@
       <div class="progress-bar" aria-hidden="true"><span id="progressFill"></span></div>
       <div class="qmeta" id="qmeta"></div>
       <div class="question" id="questionText" dir="auto"></div>
-      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button> <button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()">▶ Read question aloud</button><div id="audioNote" class="audio-note hidden" role="status"></div></div>
+      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button> <button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()">▶ Read question aloud</button></div>
       <div class="choices" id="choices"></div>
       <div class="submit-row"><button class="primary" id="submitBtn" onclick="submitAnswer()">Submit answer</button></div>
       <div id="answerStatus" class="status hidden"></div>
@@ -484,25 +486,17 @@ async function playStudentAudioChunk(text){
   if(!ttsAudioEl)ttsAudioEl=new Audio();ttsAudioEl.pause();ttsAudioEl.src=await getStudentAudioUrl(clean);
   await new Promise((resolve,reject)=>{ttsAudioEl.onended=resolve;ttsAudioEl.onerror=reject;const p=ttsAudioEl.play();if(p&&p.catch)p.catch(reject);});
 }
-// ---- Reading aloud: English in the site's English voice, each Hebrew word in a Hebrew voice, in order. ----
-// Natural English voice = the synthesizeSpeech service (same one as everywhere on the site); if it is not
-// available (for example on staging) the browser's English voice is used. Hebrew uses a Hebrew voice
-// installed on the device (the site's speech service is English only).
-let hebVoice=null,speakGen=0,readToken=0,reading=false;
-function pickHebrewVoice(){try{return(window.speechSynthesis.getVoices()||[]).find(v=>/^(he|iw)([-_]|$)/i.test(v.lang))||null;}catch(e){return null;}}
-if(window.speechSynthesis&&window.speechSynthesis.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',()=>{hebVoice=pickHebrewVoice();});
-hebVoice=pickHebrewVoice();
+// ---- Reading aloud: everything is spoken by the site's English voice. Hebrew words are first spelled out in
+// Ashkenazi-style English (hebrew-speech.js; corrections in hebrew-speech-fixes.js), so it works on every device
+// and nothing is skipped. English voice = the synthesizeSpeech service, or the browser's English voice if that is
+// not available (for example on staging).
+let speakGen=0,readToken=0,reading=false;
 function waitSpeechDone(){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(!window.speechSynthesis||(!speechSynthesis.speaking&&!speechSynthesis.pending&&Date.now()-t0>350)||Date.now()-t0>30000)return r();setTimeout(tick,120);};setTimeout(tick,120);});}
-function speakHebrewWord(word){return new Promise(resolve=>{
-  let done=false,t=null;const fin=()=>{if(!done){done=true;clearTimeout(t);resolve();}};
-  try{const u=new SpeechSynthesisUtterance(word);u.lang='he-IL';if(hebVoice)u.voice=hebVoice;u.rate=0.85;u.onend=fin;u.onerror=fin;t=setTimeout(fin,9000);window.speechSynthesis.speak(u);}catch(e){fin();}
-});}
 async function speakEnglishPart(txt){
   const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean)return;
   if(SYNTHESIZE_SPEECH_URL){try{await playStudentAudioChunk(clean);return;}catch(e){console.warn('Natural voice unavailable, using browser speech:',e);}}
   if(window.FTTAudio&&window.FTTAudio.speak(clean,{force:true}))await waitSpeechDone();
 }
-function showAudioNote(msg){const n=document.getElementById('audioNote');if(!n)return;n.textContent=msg||'';n.classList.toggle('hidden',!msg);}
 function stopSpeaking(){
   speakGen++;readToken++;
   try{if(ttsAudioEl){ttsAudioEl.pause();const f=ttsAudioEl.onended;if(typeof f==='function')f();}}catch(e){}
@@ -513,21 +507,12 @@ async function speakStudentText(text,rootEl){
   if(!text)return;
   const gen=++speakGen;
   try{if(ttsAudioEl)ttsAudioEl.pause();if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
-  const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];let hi=0;
-  for(const seg of splitAudioSegments(text)){
+  const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];
+  hebrewEls.forEach(el=>el.classList.add('tts-highlight'));
+  try{
     if(gen!==speakGen)return;
-    if(seg.kind==='hebrew'){
-      const el=hebrewEls[hi++];if(el){el.classList.add('tts-highlight');try{el.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}}
-      const words=seg.text.split(/\s+/).map(w=>w.replace(/[.,;:!?"'()׃]+/g,'')).filter(w=>/[א-ת]/.test(w));
-      if(window.speechSynthesis&&window.SpeechSynthesisUtterance&&hebVoice){
-        for(const w of words){if(gen!==speakGen)break;await speakHebrewWord(w);}
-      }else{
-        showAudioNote('This device has no Hebrew voice installed, so Hebrew words are highlighted but cannot be spoken. English is read normally.');
-        await waitMs(Math.max(650,Math.min(1400,seg.text.trim().length*110)));
-      }
-      if(el)el.classList.remove('tts-highlight');
-    }else if(/[A-Za-z0-9]/.test(seg.text))await speakEnglishPart(seg.text);
-  }
+    await speakEnglishPart(window.WQHeb?WQHeb.speakable(text):text);
+  }finally{hebrewEls.forEach(el=>el.classList.remove('tts-highlight'));}
 }
 function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(b)b.textContent=on?'■ Stop reading':'▶ Read question aloud';}
 async function readQuestionAloud(){
@@ -957,7 +942,7 @@ function render(){
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
   questionTextEl.dataset.fullText=q.q||'';
   document.getElementById('questionListenBtn').onclick=()=>speakStudentText(questionParts.text,questionTextEl);
-  showAudioNote('');
+
   renderAnswer(q,resp,st);renderNav(mode,questions);
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
   const fill=document.getElementById('progressFill');if(fill)fill.style.width=Math.round(answeredCount/questions.length*100)+'%';
