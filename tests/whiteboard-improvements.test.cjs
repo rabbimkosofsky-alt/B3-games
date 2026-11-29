@@ -155,19 +155,21 @@ test('a picked shape: a clear Outline / Filled choice with the same two icons, h
   assert.match(pdf,/function fillSelected\(on\)\{/);
 });
 
-test('Templates, Save and Send to Students are on the one bottom bar, with a Send chooser; My files is in More',()=>{
+test('Pages and Share are the two groups of the one bottom bar; Templates is in Pages, Send has a chooser, My files is a button',()=>{
+  const pages=annotate.slice(annotate.indexOf('function pageItems(){'),annotate.indexOf('// The buttons of the old row'));
   const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions'));
-  for(const id of ['quick-templates','quick-save','quick-send'])assert.match(actions,new RegExp("id:'"+id+"'"),id);
+  assert.match(pages,/id:'quick-templates'[^\n]*open\?\.\(\{templates:true\}\)/);
+  assert.match(pages,/label:'Add page'/);assert.match(pages,/label:'All pages'/);assert.match(pages,/label:'Previous'/);assert.match(pages,/label:'Next'/);
+  for(const id of ['quick-save','quick-files','quick-send','quick-export','quick-clear'])assert.match(actions,new RegExp("id:'"+id+"',group:'Share'"),id);
   assert.match(actions,/id:'quick-save'[^\n]*window\.FTTSavedWork\?\.saveCurrent\?\.\(\)/);
-  assert.match(actions,/id:'quick-templates'[^\n]*open\?\.\(\{templates:true\}\)/);
+  assert.match(actions,/id:'quick-files'[^\n]*window\.FTTSavedWork\?\.open\?\.\(\)/);
   assert.match(actions,/id:'quick-send'[^\n]*Every student gets their own copy|id:'quick-send'[^\n]*every student gets their own copy/i);
+  assert.match(actions,/id:'quick-send'[^\n]*label:'Send to students'|label:'Send to students'[^\n]*id:'quick-send'/);
   assert.match(actions,/id:'quick-send'[^\n]*items:sendItems/);
-  // The order of the bar: pages, (Students in full screen), spacer, Templates, Save, Send to Students, More.
-  const order=[...actions.matchAll(/\{(?:id:'([a-z-]+)'|(spacer):true)/g)].map(m=>m[1]||m[2]);
-  assert.deepEqual(order,['students','spacer','quick-templates','quick-save','quick-send','more']);
-  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('function actions(){'));
-  assert.match(more,/label:'My files'/);
+  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('// The class buttons'));
+  assert.doesNotMatch(more,/FTTSavedWork|My files|Save/);
 });
+
 
 test('nothing on the students\' own boards or the other tools changed',()=>{
   // The student's own whiteboard marks use their own model (no fonts or fill there) and the same toolbar as before.

@@ -199,7 +199,7 @@ test('the classroom page loads the zone files in an order that works, and the to
   assert.ok(order.every(i => i > 0), 'all six scripts are on the page');
   assert.deepEqual(order.slice().sort((a, b) => a - b), order, 'core first, tools after the whiteboard, toolbar last');
   const bar = read('classroom-annotate.js');
-  assert.match(bar, /heading:'Zones'/);
+  assert.match(bar, /id:'zones'/);
   assert.match(bar, /ClassPointerZoneTools\?\.signature/);
 });
 

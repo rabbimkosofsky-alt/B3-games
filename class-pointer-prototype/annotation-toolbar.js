@@ -334,6 +334,10 @@
 #fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:56px;min-height:44px;padding:2px 8px;border-radius:10px}
 #fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;white-space:nowrap}
 #fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:20px}
+#fttAnnotate .fa-act.fa-primary{background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
+#fttAnnotate .fa-act.fa-primary:hover:enabled{background:#ffe45c}
+#fttAnnotate .fa-act.fa-danger{background:#dc2626;color:#fff}
+#fttAnnotate .fa-act[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #3b82f6}
 #fttAnnotate .fa-group{display:flex;flex-direction:column;gap:1px;padding-right:10px;border-right:1px solid #e2e8f0}
 #fttAnnotate .fa-group:last-of-type{border-right:0}
 #fttAnnotate .fa-group-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#64748b;padding-left:4px}

@@ -21,7 +21,7 @@
   // lesson area is told how much room the bar needs.
   function syncFit(){
     stage.classList.toggle('board-whole',fitWhole);
-    stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0?nav.offsetHeight+8:0)+'px');
+    stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
   }
   // The shape (height / width) a new whiteboard should have to fill the lesson area: the room that is left in the

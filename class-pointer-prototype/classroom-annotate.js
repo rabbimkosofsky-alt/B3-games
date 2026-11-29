@@ -309,7 +309,7 @@
 
   // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
   function placeTopButtons(){
-    const bar=document.querySelector('.cp-topbar'),menu=document.querySelector('.cp-topmenu-wrap');
+    const bar=document.querySelector?.('.cp-topbar'),menu=document.querySelector?.('.cp-topmenu-wrap');
     if(!bar)return;
     for(const spec of classSpecs()){
       if(spec.fullOnly)continue;

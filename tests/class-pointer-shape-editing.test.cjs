@@ -457,7 +457,7 @@ test('the bar of buttons sits below a whiteboard that is shown whole, and is sli
  assert.match(css,/#stage\.board-whole #pdfView\{bottom:var\(--pdf-nav-h,0px\)\}/);
  assert.match(css,/#stage\.board-whole #pdfNav \.pdf-btn\{min-height:30px;/);
  assert.match(pdf,/stage\.classList\.toggle\('board-whole',fitWhole\);/);
- assert.match(pdf,/stage\.style\.setProperty\('--pdf-nav-h',\(fitWhole&&nav&&!nav\.hidden\?nav\.offsetHeight\+8:0\)\+'px'\);/);
+ assert.match(pdf,/stage\.style\.setProperty\('--pdf-nav-h',\(fitWhole&&nav&&!nav\.hidden&&nav\.offsetHeight>0&&!nav\.classList\.contains\('near-selection'\)\?nav\.offsetHeight\+8:0\)\+'px'\);/);
  assert.match(pdf,/new ResizeObserver\(syncFit\)\.observe\(nav\)/,'the room follows the bar when it is hidden or wraps');
  // Closing the lesson gives the room back.
  assert.match(pdf,/function closePdf\(quiet\)\{\s*fitWhole=false;syncFit\(\);/);
