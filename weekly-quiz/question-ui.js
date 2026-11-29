@@ -342,6 +342,7 @@
       var items = arr(view.items), L = String.fromCharCode;
       if (t === 'mc') return arr(view.choices).map(function (c, i) { return L(65 + i) + '. ' + c; });
       if (t === 'truefalse' || t === 'checkbox') return arr(view.choices).slice();
+      if (t === 'highlight') return [view.text];
       if (t === 'gap') { var out = [gapReadText()]; if (view.gapMode === 'dropdown' && arr(view.options).length) out.push('Choices: ' + arr(view.options).join(', ')); return out; }
       if (t === 'sorter') return items.map(function (x, i) { return (i + 1) + '. ' + x; });
       if (t === 'categorizer') return ['Groups: ' + arr(view.categories).join(', ')].concat(items.map(function (x) { return x.t; }));
