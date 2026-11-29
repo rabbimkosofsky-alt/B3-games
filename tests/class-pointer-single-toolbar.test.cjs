@@ -524,7 +524,11 @@ test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotli
   assert.equal(c.action('more'),null,'no More button');
   // Shapes always shows a real shape drawing; Pointer is the first tool, the Undo is last.
   assert.match(c.tool('shape').querySelector('.fa-ico').innerHTML||c.tool('shape').querySelector('.fa-ico').textContent,/svg|<rect|▭|◻/i);
-  assert.match(adapterSrc,/fixedIcons:teacher\?\{shape:'<svg/);
+  assert.match(adapterSrc,/fixedIcons:ICONS\.pen\?\{select:ICONS\.select,pointer:ICONS\.pointer,highlight:ICONS\.highlight,text:ICONS\.text,shape:ICONS\.shapes,eraser:ICONS\.eraser,pen:ICONS\.pen\}:teacher\?\{shape:'<svg/,'the icon set, or the old drawing without it');
+  // The icon set (class-icons.js) is plain drawings: nothing that runs or loads.
+  const ICONS=require('../class-pointer-prototype/class-icons.js');
+  assert.ok(Object.keys(ICONS).length>=20);
+  for(const [name,svg] of Object.entries(ICONS)){assert.match(svg,/^<svg /,name);assert.doesNotMatch(svg,/<script|<style|<foreignObject|\son[a-z]+=|href|url\(/i,name)}
   assert.match(adapterSrc,/toolOrder:teacher\?\{pointer:1,pen:2,highlight:3,shape:4,text:5,select:6,eraser:7\}/);
   assert.match(adapterSrc,/id:'lock',icon:'🔒',label:'Lock'/);
   assert.match(adapterSrc,/id:'groups'[^\n]*label:'Groups'/);

@@ -15,7 +15,7 @@
    Student who joined with a class link (?room=): the same toolbar, with only the tools the teacher allowed.
    It shows only while the teacher allows at least one tool. */
 (function(){
-  const B=window.ClassPointerBridge,FA=window.FTTAnnotate;
+  const B=window.ClassPointerBridge,FA=window.FTTAnnotate,ICONS=window.ClassPointerIcons||{};
   if(!B||!FA)return;
   const $=id=>document.getElementById(id);
   const teacher=!!B.isTeacher;
@@ -89,7 +89,8 @@
     hideUnused:true,ownTextSize:true,
     // Teacher: the tools in the order of the classroom layout; no floating pencil, no Hide, and Clear lives in the More menu.
     alwaysLabels:teacher,toolOrder:teacher?{pointer:1,pen:2,highlight:3,shape:4,text:5,select:6,eraser:7}:undefined,
-    fixedIcons:teacher?{shape:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="9" height="9" rx="1.5"/><circle cx="16" cy="8" r="5"/><path d="M15 21l3-6 3 6z"/></svg>'}:undefined,
+    // The whiteboard's own icon set (class-icons.js); without it, the usual icons.
+    fixedIcons:ICONS.pen?{select:ICONS.select,pointer:ICONS.pointer,highlight:ICONS.highlight,text:ICONS.text,shape:ICONS.shapes,eraser:ICONS.eraser,pen:ICONS.pen}:teacher?{shape:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="9" height="9" rx="1.5"/><circle cx="16" cy="8" r="5"/><path d="M15 21l3-6 3 6z"/></svg>'}:undefined,
     toolPanelExtras:teacher?{pointer:()=>pointerExtras(),text:()=>textExtras()}:undefined,toolNames:teacher?{highlight:'Highlighter'}:undefined,noPencil:teacher,noHide:teacher,noClear:teacher,
     // A color of your own, and Fill for shapes (the teacher's whiteboard, PDF and webpage marks).
     customColor:teacher,
@@ -210,7 +211,7 @@
       for(let i=from;i<to;i++)out.push({group:G,id:'page-'+(i+1),label:String(i+1),title:'Go to page '+(i+1),cls:'fa-chip',pressed:i===nav.current,onClick:()=>go(i)});
       out.push({group:G,id:'page-next',icon:'▶',label:'Next',title:'Next page',hidden:nav.current>=n-1,onClick:()=>go(nav.current+1)});
       if(nav.kind==='board'){
-        out.push({group:G,id:'page-add',icon:'➕',label:'Add page',title:'Add a blank page after this one',hidden:n>=nav.max,onClick:()=>void api.addPage?.(false)},
+        out.push({group:G,id:'page-add',icon:ICONS.blankPage||'➕',label:'Add page',title:'Add a blank page after this one',hidden:n>=nav.max,onClick:()=>void api.addPage?.(false)},
           {group:G,id:'page-all',icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',pressed:!!api.pagesPanelOpen?.(),onClick:()=>api.togglePagesPanel?.()});
       }
     }
@@ -279,7 +280,7 @@
   // Pointer: Spotlight sits with the kinds of pointer.
   function pointerExtras(){
     const spot=$('spotlight');
-    return spot?[{icon:'🔦',label:spot.checked?'Spotlight: on':'Spotlight',title:'Dim the lesson around your pointer',pressed:spot.checked,
+    return spot?[{icon:ICONS.spotlight||'🔦',label:spot.checked?'Spotlight: on':'Spotlight',title:'Dim the lesson around your pointer',pressed:spot.checked,
       onClick(){spot.checked=!spot.checked;spot.dispatchEvent(new Event('change',{bubbles:true}))}}]:[];
   }
   // Text: change the words added last.
@@ -302,7 +303,7 @@
     const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
     return [
       // Load text: the main button (on the top bar it is in teacher-dashboard.js; here it comes along in full screen).
-      {id:'loadtext',icon:'📖',label:'Load text',title:'Load a Chumash, Mishna or Gemara text with its translation onto the board',primary:true,fullOnly:true,hidden:!$('openTextLesson'),onClick:()=>click('openTextLesson')},
+      {id:'loadtext',icon:ICONS.aText||'📖',label:'Load text',title:'Load a Chumash, Mishna or Gemara text with its translation onto the board',primary:true,fullOnly:true,hidden:!$('openTextLesson'),onClick:()=>click('openTextLesson')},
       {id:'students',icon:'👥',label:'Student permissions',title:'Choose who can point and draw on your lesson',fullOnly:true,hidden:!panel,pressed:!!panel?.isOpen?.(),badge:(panel?.waiting?.()||0)?String(panel.waiting()):'',onClick:()=>panel?.toggle()},
       {id:'share',icon:'🖥️',label:'Share screen',title:'Share your screen with the class',fullOnly:true,hidden:!usable('shareScreen'),onClick:()=>click('shareScreen')},
       {id:'poll',icon:'📊',label:'Poll',title:'Ask the class a poll',onClick:()=>window.ClassPointerPoll?.open()},
@@ -318,11 +319,11 @@
     return [
       ...pageItems(),
       {id:'quick-save',group:'Share',icon:'💾',label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
-      {id:'quick-files',group:'Share',icon:'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
+      {id:'quick-files',group:'Share',icon:ICONS.fromMyLibrary||'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
       {id:'quick-send',group:'Share',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       {id:'quick-export',group:'Share',icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
       {id:'quick-copy',group:'Share',icon:'📄',label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
-      {id:'quick-clear',group:'Share',icon:'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
+      {id:'quick-clear',group:'Share',icon:ICONS.clear||'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
       // Full screen hides the top bar, so its buttons come along here.
       ...(full?classSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
       {spacer:true},

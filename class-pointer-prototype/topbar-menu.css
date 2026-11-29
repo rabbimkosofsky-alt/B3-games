@@ -29,3 +29,13 @@ body.cp-is-live.cp-drawer-closed .cp-topbar .cp-students-toggle.cp-students-smal
 #fttAnnotate .fa-actions .fa-act.cp-zoom-step .fa-al{display:none}
 #fttAnnotate .fa-actions .fa-act.cp-zoom-fit{margin-left:4px}
 #fttAnnotate .fa-actions .fa-act.cp-zoom-pct{min-width:44px;padding:0 2px}
+
+/* The whiteboard's own icon set (class-icons.js): drawings in their own colors. */
+#fttAnnotate .fa-act .fa-ai svg,#fttAnnotate .fa-small .fa-ai svg{display:block;width:22px;height:22px;margin:0 auto}
+#fttAnnotate .fa-tool .fa-ico svg{width:26px;height:26px}
+#fttAnnotate .fa-tool[aria-pressed="true"] .fa-ico svg{background:#fff;border-radius:7px;padding:2px;box-sizing:content-box}
+#fttAnnotate .fa-undo .fa-ai svg{width:24px;height:24px}
+#fttAnnotate .fa-undo .fa-ai svg *{stroke:#fff;fill:#ffffff40}
+.cp-topbar .cp-loadtext-btn .cp-ico svg{display:block;width:22px;height:22px;background:#fff;border-radius:6px;padding:1px}
+/* On a red Stop button the red door is drawn in white. */
+.cp-stop-btn svg.cp-own-icon *{stroke:currentColor;fill:none}

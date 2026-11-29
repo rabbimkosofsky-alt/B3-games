@@ -30,7 +30,11 @@ const P={
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
  back:'<path d="M15 6l-6 6 6 6"/>'
 };
+/* Where the whiteboard's own icon set (class-icons.js) has a drawing for the same thing, that one is used. */
+const OWN_ICON={stop:'endClass',exit:'endClass',book:'aText',board:'blankPage'};
 function icon(name,size=18,color='currentColor'){
+ const own=window.ClassPointerIcons?.[OWN_ICON[name]];
+ if(own){const t=document.createElement('template');t.innerHTML=own;const s=t.content.firstElementChild;s.setAttribute('width',size);s.setAttribute('height',size);s.classList.add('cp-own-icon');return s}
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
  s.setAttribute('width',size);s.setAttribute('height',size);s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');
  s.setAttribute('stroke',color);s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
@@ -87,7 +91,8 @@ function init(){
  holder.append(invite);
  /* Load text: Chumash, Mishna or Gemara with its translation (text-lesson.js). It takes the place of what is on the board. */
  const loadTextBtn=el('button','cp-topbar-btn cp-loadtext-btn');loadTextBtn.type='button';loadTextBtn.id='cpLoadTextBtn';
- loadTextBtn.append(el('span','cp-ico','📖'),el('span',null,'Load text'));
+ const textIcon=el('span','cp-ico');if(window.ClassPointerIcons?.aText)textIcon.innerHTML=window.ClassPointerIcons.aText;else textIcon.textContent='📖';
+ loadTextBtn.append(textIcon,el('span',null,'Load text'));
  loadTextBtn.title='Load a Chumash, Mishna or Gemara text with its translation onto the board';
  loadTextBtn.addEventListener('click',()=>$('openTextLesson')?.click());
  function syncLoadText(){const real=$('openTextLesson');loadTextBtn.hidden=!real;loadTextBtn.disabled=!!real?.disabled}
@@ -409,7 +414,7 @@ function init(){
 
  /* ---------- What is live right now ---------- */
  const stage=$('stage'),stopScreen=$('stopScreen');
- const LABELS={shareScreen:'Shared screen',openWhiteboard:'Whiteboard',openPdf:'PDF',openWebpage:'Webpage',openBrowserTab:'Still picture',pointerPdfLibrary:'PDF'};
+ const LABELS={shareScreen:'Shared screen',openWhiteboard:'Whiteboard',openPdf:'PDF',openWebpage:'Webpage',openBrowserTab:'Still picture',pointerPdfLibrary:'PDF',openTextLesson:'Text'};
  let lastDoc='PDF';
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('button');if(!b)return;

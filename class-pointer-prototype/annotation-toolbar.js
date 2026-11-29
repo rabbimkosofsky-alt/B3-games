@@ -414,7 +414,8 @@
   // A button with an icon and a short name: the small toolbar buttons and every row of a little menu.
   function itemButton(item,cls,on){
     const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':'')+(item.cls?' '+item.cls:''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
-    b.querySelector('.fa-ai').textContent=item.icon||'';b.querySelector('.fa-al').textContent=item.label||'';
+    // An icon may be a small drawing (our own fixed SVG text from class-icons.js, never anything from outside).
+    const ai=b.querySelector('.fa-ai');if(String(item.icon||'').startsWith('<svg'))ai.innerHTML=item.icon;else ai.textContent=item.icon||'';b.querySelector('.fa-al').textContent=item.label||'';
     // A screen reader says what the button shows; the longer title is the hover tip.
     if(item.label&&item.title&&!item.title.toLowerCase().includes(item.label.toLowerCase()))b.setAttribute('aria-label',item.label+': '+item.title);
     if(item.id)b.dataset.action=item.id;b.disabled=!!item.disabled;
@@ -432,7 +433,7 @@
   const sizeBox=document.createElement('div');sizeBox.className='fa-sizes';sizeBox.setAttribute('role','group');sizeBox.setAttribute('aria-label','Size');
   const sep2=document.createElement('div');sep2.className='fa-sep';
   // Undo is big and always at the top of the toolbar; Clear sits below the colors and sizes.
-  const undoBtn=itemButton({icon:'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-undo',()=>undo());
+  const undoBtn=itemButton({icon:window.ClassPointerIcons?.undo||'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-undo',()=>undo());
   const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-clear',()=>clearClick());
   // The class buttons (Students, Save, Send, Poll...) are a row of their own along the top of the board, not part of the tool column.
   const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;actionBox.setAttribute('role','toolbar');actionBox.setAttribute('aria-label','Class actions');

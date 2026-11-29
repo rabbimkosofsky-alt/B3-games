@@ -233,7 +233,7 @@
     const viewBox=p?.querySelector('.cp-text-look');if(viewBox)lookOpen=viewBox.open;
     if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');document.body.appendChild(p);placePanel(p)}
     const list=students();
-    p.innerHTML='<div class="cp-text-head"><strong>📜 '+escapeHtml(lesson.title)+'</strong><button type="button" data-a="fold" aria-label="Fold the Text panel">'+(collapsed?'▸':'▾')+'</button></div>'
+    p.innerHTML='<div class="cp-text-head"><strong>'+(window.ClassPointerIcons?.aText?'<span class="cp-text-ico">'+window.ClassPointerIcons.aText+'</span>':'📜 ')+escapeHtml(lesson.title)+'</strong><button type="button" data-a="fold" aria-label="Fold the Text panel">'+(collapsed?'▸':'▾')+'</button></div>'
       +'<div class="cp-text-body">'
       +'<label>Translation <select data-a="tr">'+Object.entries(T.TRANSLATION).map(([k,v])=>'<option value="'+k+'"'+(lesson.translation===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
       +(lesson.translation!=='hidden'?'<button type="button" data-a="split" aria-pressed="'+splitting+'" class="'+(splitting?'on':'')+'">✂ Change the lines</button>'
@@ -265,14 +265,14 @@
   function lookHtml(){
     const L=T.cleanLook(lesson.look),opts=(list,cur)=>Object.entries(list).map(([k,v])=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+escapeHtml(v.label||v)+'</option>').join('');
     const range=(key,label,[lo,hi],step,unit)=>'<label>'+label+' <span class="cp-text-val">'+L[key]+unit+'</span><input type="range" data-look="'+key+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+L[key]+'"></label>';
-    return '<details class="cp-text-look"'+(lookOpen?' open':'')+'><summary>View: fonts, size, background, width</summary>'
+    return '<details class="cp-text-look"'+(lookOpen?' open':'')+'><summary>'+(window.ClassPointerIcons?.textOptions?'<span class="cp-text-ico">'+window.ClassPointerIcons.textOptions+'</span>':'')+'View: fonts, size, background, width</summary>'
       +'<label>Hebrew font <select data-look="heFont">'+opts(T.HE_FONTS,L.heFont)+'</select></label>'
       +range('heSize','Hebrew size',T.LOOK_LIMITS.heSize,2,'')
       +'<label class="cp-text-check"><input type="checkbox" data-look="plain"'+(L.plain?' checked':'')+'> Without nekudos and trope</label>'
       +'<label>English font <select data-look="enFont">'+opts(T.EN_FONTS,L.enFont)+'</select></label>'
       +range('enSize','English size',T.LOOK_LIMITS.enSize,1,'')
       +'<fieldset><legend>Background</legend>'+Object.entries(T.BACKGROUNDS).map(([k,v])=>'<label><input type="radio" name="cpTextBg" data-look="background" value="'+k+'"'+(L.background===k?' checked':'')+'> '+v+(k==='color'?' <input type="color" data-look="color" value="'+L.color+'" aria-label="Background color">':'')+'</label>').join('')+'</fieldset>'
-      +range('width','Width of the text',T.LOOK_LIMITS.width,20,' px')
+      +range('width',(window.ClassPointerIcons?.wider?'<span class="cp-text-ico">'+window.ClassPointerIcons.wider+'</span>':'')+'Width of the text',T.LOOK_LIMITS.width,20,' px')
       +'<p class="helper">Students see the same. Changing the view makes the page again, so drawings on it start fresh.</p></details>';
   }
   // Drag the panel by its title to see the text under it; the place is remembered in this browser.
