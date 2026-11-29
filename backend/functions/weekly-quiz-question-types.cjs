@@ -42,8 +42,8 @@
     categorizer: 'Drag each item into its group.'
   };
   var ICONS = { mc: '◉', checkbox: '☑', truefalse: '✓✗', highlight: '🖍', gap: '▭', sorter: '⇅', categorizer: '▦' };
-  // Types that give partial credit. Everything else is all-or-nothing.
-  var PARTIAL = { checkbox: true };
+  // Types that give partial credit (multiple choice and true/false are all-or-nothing).
+  var PARTIAL = { checkbox: true, highlight: true, gap: true, sorter: true, categorizer: true };
   var LIMITS = { mcMax: 4, checkboxMax: 6, sorterMax: 8, categorizerItemsMax: 10, categoriesMax: 4, gapsMax: 8, wordsMax: 120 };
 
   function arr(v) {
@@ -179,7 +179,7 @@
       picked.sort(function (a, b) { return a - b; });
       var same = want.length === picked.length && want.slice().sort(function (a, b) { return a - b; }).every(function (x, k) { return x === picked[k]; });
       var r2 = 0, w2 = 0; picked.forEach(function (x) { if (want.indexOf(x) >= 0) r2++; else w2++; });
-      return finish(t, { words: picked }, same ? 1 : (want.length ? Math.max(0, (r2 - w2) / want.length) * 0.999 : 0));
+      return finish(t, { words: picked }, same ? 1 : (want.length ? Math.max(0, (r2 - w2) / want.length) : 0));
     }
     if (t === 'gap') {
       var gaps = arr(answer.gaps), nGaps = gapCount(q.text);
@@ -201,7 +201,7 @@
       if (!us || us.length !== n) return bad('Put every item in order.');
       var perm = permutation(n, seedFor(q, opts), true), correctCount = 0;
       for (i = 0; i < n; i++) if (perm[order[i]] === i) correctCount++;
-      return finish(t, { order: order.map(Number) }, correctCount === n ? 1 : correctCount / n * 0.999);
+      return finish(t, { order: order.map(Number) }, correctCount === n ? 1 : correctCount / n);
     }
     if (t === 'categorizer') {
       var its = arr(q.items), cats = arr(q.categories).length, assign = arr(answer.assign);
@@ -211,7 +211,7 @@
         if (!isInt(assign[i]) || assign[i] < 0 || assign[i] >= cats) return bad('Put every item in a group.');
         if (assign[i] === Number(its[pcat[i]] && its[pcat[i]].c)) hit++;
       }
-      return finish(t, { assign: assign.map(Number) }, hit === its.length ? 1 : hit / its.length * 0.999);
+      return finish(t, { assign: assign.map(Number) }, hit === its.length ? 1 : hit / its.length);
     }
     return bad('Unknown question type.');
   }

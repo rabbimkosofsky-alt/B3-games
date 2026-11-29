@@ -191,7 +191,7 @@ function editCheckbox(r, body) {
   body.appendChild(list);
   body.appendChild(h('div', { class: 'controls', style: 'margin-top:7px' },
     r.choices.length < WQT.LIMITS.checkboxMax ? smallBtn('+ Add a choice', () => { r.choices.push(''); renderEditorRows(); }) : null,
-    h('span', { class: 'ed-hint', text: 'Tick every correct answer. Students get partial credit for each right pick, and lose credit for wrong picks.' })));
+    h('span', { class: 'ed-hint', text: 'Tick every correct answer. Students get partial credit: credit for each right pick, minus wrong picks.' })));
 }
 // ----- true / false
 function editTf(r, body, i) {

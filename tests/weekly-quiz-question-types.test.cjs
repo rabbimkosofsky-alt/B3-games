@@ -159,3 +159,20 @@ test('completedRecord sums partial points; old responses still count by correct 
   const rec=completedRecord(launch,{0:{correct:true},1:{points:0.33,correct:false},2:{correct:false}},5);
   assert.equal(rec.correct,1.33);assert.equal(rec.pct,44);assert.equal(rec.answered,3);
 });
+
+test('partial credit for highlight, gap, sorter and categorizer',()=>{
+  const W=require('../weekly-quiz/question-types.js');
+  const hl={type:'highlight',q:'t',text:'a b c d e',correctWords:[0,2]};
+  assert.equal(W.grade(hl,{words:[0]}).points,0.5);
+  assert.equal(W.grade(hl,{words:[0,2]}).points,1);
+  assert.equal(W.grade(hl,{words:[0,1]}).points,0);
+  const gap={type:'gap',q:'',text:'x ___ y ___',gapMode:'typed',answers:[['a'],['b']]};
+  assert.equal(W.grade(gap,{gaps:['a','z']}).points,0.5);
+  const so={type:'sorter',q:'s',items:['1','2','3','4']},v=W.publicQuestion(so,{reveal:true,seed:'S'});
+  assert.equal(W.grade(so,{order:v.solution},{seed:'S'}).points,1);
+  const swapped=v.solution.slice();[swapped[0],swapped[1]]=[swapped[1],swapped[0]];
+  assert.equal(W.grade(so,{order:swapped},{seed:'S'}).points,0.5);
+  const ca={type:'categorizer',q:'c',categories:['A','B'],items:[{t:'1',c:0},{t:'2',c:0},{t:'3',c:1},{t:'4',c:1}]},cv=W.publicQuestion(ca,{reveal:true,seed:'S'});
+  const wrong=cv.solution.slice();wrong[0]=1-wrong[0];
+  assert.equal(W.grade(ca,{assign:wrong},{seed:'S'}).points,0.75);
+});
