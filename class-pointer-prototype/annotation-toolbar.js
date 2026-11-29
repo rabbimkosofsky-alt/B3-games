@@ -283,16 +283,16 @@
 #fttAnnotate .fa-capture[data-tool="text"]{cursor:text}
 #fttAnnotate .fa-capture[data-tool="eraser"]{cursor:cell}
 #fttAnnotate .fa-capture[data-tool="select"]{cursor:default}
-#fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
+#fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
 #fttAnnotate .fa-grip{cursor:grab;color:#1e3a8a;font:800 13px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:0 0 3px;touch-action:none}
 #fttAnnotate button{font:inherit;color:inherit;margin:0;box-shadow:none;text-transform:none;letter-spacing:normal}
 #fttAnnotate .fa-tools{display:flex;flex-direction:column;align-items:center;gap:3px}
 #fttAnnotate .fa-tool.fa-more::after{content:none}
-#fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;min-height:44px;padding:3px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
+#fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;min-height:40px;padding:2px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
 #fttAnnotate .fa-tool:hover:enabled{background:#eef2ff}
 #fttAnnotate .fa-tool[aria-pressed="true"]{background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
 #fttAnnotate .fa-tool:disabled{opacity:.35;cursor:default}
-#fttAnnotate .fa-ico{font-size:19px;line-height:22px}
+#fttAnnotate .fa-ico{font-size:18px;line-height:20px}
 #fttAnnotate .fa-tool[data-tool="text"] .fa-ico{font:800 20px Georgia,serif}
 #fttAnnotate .fa-name{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-sep{width:40px;height:1px;background:#e2e8f0;margin:3px 0;flex:none}
@@ -325,7 +325,7 @@
 #fttAnnotate .fa-undo,#fttAnnotate .fa-clear,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
 #fttAnnotate .fa-clear{width:54px;min-height:40px}
 #fttAnnotate .fa-clear .fa-al{font-size:11px}
-#fttAnnotate .fa-undo{width:54px;min-height:58px;margin:2px 0 4px;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
+#fttAnnotate .fa-undo{width:56px;min-height:50px;margin:0 0 3px;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
 #fttAnnotate .fa-undo:hover:enabled{background:#1d4ed8}
 #fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
 #fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}

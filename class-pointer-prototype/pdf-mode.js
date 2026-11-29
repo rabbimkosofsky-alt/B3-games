@@ -31,7 +31,9 @@
     // The lesson starts where the message line is now (the line moves up into the tabs row once a lesson is open).
     const top=line&&line.parentNode===stage.parentNode&&line.getBoundingClientRect().height?line.getBoundingClientRect().top:row?row.getBoundingClientRect().bottom+4:area.top;
     const full=stage.classList.contains('lesson-fullscreen')||document.fullscreenElement===stage;
-    const bottomBar=window.FTTAnnotate?.actionsRect?.()?.height,height=(full?window.innerHeight:window.innerHeight-top-14)-(bottomBar?bottomBar+26:46),width=area.width-6;
+    // With the classroom's bottom bar the board is exactly as tall as its area, so it fills it edge to edge.
+    const fills=!full&&document.body.classList.contains('cp-actions-row')&&area.height>200;
+    const bottomBar=window.FTTAnnotate?.actionsRect?.()?.height,height=fills?area.height-8:(full?window.innerHeight:window.innerHeight-top-14)-(bottomBar?bottomBar+26:46),width=area.width-6;
     return width>200&&height>120?Math.max(.36,Math.min(.75,height/width)):9/16;
   }
   function navWord(){return webMode?(docLabel==='whiteboard'?'Whiteboard':'Webpage'):'PDF'}
