@@ -311,7 +311,10 @@
 #fttAnnotate .fa-ctx-sep{height:1px;margin:4px 6px;background:#e2e8f0}
 #fttAnnotate .fa-style[aria-pressed=true]{background:#dbe7ff;border-color:#2563eb}
 #fttAnnotate .fa-color[aria-pressed="true"]{outline:3px solid #3b82f6;outline-offset:1px}
-#fttAnnotate .fa-sizes{display:flex;gap:2px}
+#fttAnnotate .fa-sizes{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;width:62px}
+#fttAnnotate .fa-colors::before,#fttAnnotate .fa-sizes::before{grid-column:1/-1;width:100%;text-align:center;font-size:11px;font-weight:700;color:#475569}
+#fttAnnotate .fa-colors::before{content:"Color"}
+#fttAnnotate .fa-sizes::before{content:"Thickness"}
 #fttAnnotate .fa-size{width:17px;height:24px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
 #fttAnnotate .fa-size i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:#1f2937}
 #fttAnnotate .fa-size[aria-pressed="true"]{background:#dbeafe}

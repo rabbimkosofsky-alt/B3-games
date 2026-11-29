@@ -334,7 +334,7 @@
   function fillStage(on){
     if(!on){if(fill){fill=0;document.body.style.removeProperty('--cp-stage-fill');setTimeout(()=>window.dispatchEvent(new Event('resize')),60)}return}
     const top=stage.getBoundingClientRect().top+(window.scrollY||0),rowHeight=FA.actionsRect?.()?.height||74;
-    const next=Math.max(320,Math.floor(window.innerHeight-top-rowHeight-22));
+    const next=Math.max(320,Math.floor(window.innerHeight-top-rowHeight-14));
     if(Math.abs(next-fill)<2)return;
     fill=next;document.body.style.setProperty('--cp-stage-fill',next+'px');
     setTimeout(()=>window.dispatchEvent(new Event('resize')),60);

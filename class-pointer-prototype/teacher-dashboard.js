@@ -147,6 +147,7 @@ function init(){
  if(back){back.classList.add('cp-topbar-back');holder.append(back)}
  /* The ... menu: settings, Help and Exit. */
  const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';
+ menuBtn.replaceChildren(el('span','cp-menu-dots','⋯'),el('span',null,'Menu'));
  menuBtn.setAttribute('aria-haspopup','true');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Settings, Help and Exit');menuBtn.title='Settings, Help and Exit';
  const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
  function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}

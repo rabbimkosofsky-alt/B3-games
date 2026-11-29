@@ -326,7 +326,8 @@ body.teacher-view .cp-topbar #fttTeacherQuickBar,body.teacher-view .cp-topbar #f
 .cp-top-class[aria-pressed="true"]{background:#2563eb;border-color:#93c5fd}
 .cp-sharescreen-btn{border-radius:10px;border:1px solid #3b4d74;font-weight:600}
 .cp-topmenu-wrap{position:relative;display:inline-flex}
-.cp-topmenu-btn{width:48px;padding:0;justify-content:center;border-radius:10px;font-size:26px;line-height:1}
+.cp-topmenu-btn{border-radius:10px}
+.cp-menu-dots{font-size:22px;line-height:1}
 .cp-topmenu{position:absolute;z-index:2147483647;right:0;top:calc(100% + 8px);display:grid;grid-template-columns:repeat(3,112px);gap:8px;padding:10px;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 36px #0f172a40,0 0 0 1px #0f172a1f}
 .cp-topmenu[hidden]{display:none}
 .cp-topmenu-head{grid-column:1/-1;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#64748b}
