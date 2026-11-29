@@ -135,7 +135,7 @@ test('rules: any teacher can start a send, but only the owner can unlock a locke
     for (const st of ['sent', 'partial', 'retrying', 'unconfirmed']) assert.ok(r['.validate'].includes("'" + st + "'"), st);
   }
 });
-test('wiring: wake before claiming, retry, owner-only unlock, name matching, Sunday reminder', () => {
+test('wiring: wake before claiming, retry, owner-only unlock, name matching, reminder until sent', () => {
   const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
   assert.ok(ui.indexOf('await wakeNigri(status)') < ui.indexOf('ref.transaction'), 'wake comes before the week is claimed');
   assert.ok(ui.indexOf("ref.on('value', warm)") > 0 && ui.indexOf("ref.on('value', warm)") < ui.indexOf("cur.state === 'partial'"), 'warm the local copy before the retry transaction');
@@ -146,7 +146,7 @@ test('wiring: wake before claiming, retry, owner-only unlock, name matching, Sun
   const page = fs.readFileSync(__dirname + '/../record_pesukim/teacher.html', 'utf8');
   assert.match(page, /nigri-name-match\.js\?v=/);
   const home = fs.readFileSync(__dirname + '/../teacher-home.html', 'utf8');
-  assert.match(home, /Weekly marks ready to send/); assert.match(home, /day!=='Sun'/);
+  assert.match(home, /Weekly marks ready to send/); assert.match(home, /Done for this week/); assert.match(home, /sent>=3/); assert.ok(!/day!=='Sun'/.test(home), 'stays until sent, not only on Sunday');
   assert.match(home, /record_pesukim\/teacher\.html\?class='\+encodeURIComponent\(chosen\)\+'&weeklyMarks=last/);
   assert.ok(!/\.send|sync-marks|fetch\(/.test(home.slice(home.indexOf('function weeklyMarksReminder'), home.indexOf('async function render'))), 'the reminder never sends anything');
 });

@@ -74,14 +74,59 @@
   }
 
   // ---------- matching practice students to Nigri names ----------
-  // Same boy under a different spelling ("Wolf Leib" / "Wolf Yisroel Arye Leib"): the shared helper from the Attendance page
-  // suggests the best fit and the teacher confirms it once. Confirmed answers are remembered in this browser.
+  // Same boy under a different spelling ("Wolf Leib" / "Wolf Yisroel Arye Leib"). The answers are the SAME ones the Attendance
+  // page keeps for the class: studentRewards/nigriNameMatches/<Student Rewards class>/<Nigri name> = a Student Rewards student.
+  // Posuk Practice students and Student Rewards students are different records, so a Student Rewards student is linked to a
+  // Posuk Practice student by the same id, or else by the same name (words in any order). A guess is shown to the teacher; his
+  // "Yes" is saved centrally, so every teacher of the class sees it and Attendance uses it too.
+  const REWARDS_TEACHER_API = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher';
   const declined = new Set();       // "class|nigriSlug|studentId" guesses the teacher said no to (this visit only)
-  const sessionSaved = {};          // answers given this visit, in case the browser cannot store them
-  function matchStore() {
-    try { return window.NigriNameMatch && window.localStorage ? window.NigriNameMatch.localStore(window.localStorage, 'weeklyMarks') : null; }
-    catch (e) { return null; }
+  const sessionSaved = {};          // answers given this visit, in case the central save is not possible
+  const central = {};               // class -> { classId, store, students, matches } or null (loaded once per visit)
+  async function rewardsCall(action, extra) {
+    const token = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch(REWARDS_TEACHER_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(Object.assign({ action }, extra)) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
   }
+  // The Student Rewards class that is B3 ET / B3 WT, its students, and the saved matches. null when none can be read.
+  async function loadCentral(cls) {
+    if (central[cls] !== undefined) return central[cls];
+    central[cls] = null;
+    const NM = window.NigriNameMatch; if (!NM || !ROSTER) return null;
+    try {
+      const section = ROSTER.classSections[cls];
+      const find = classes => Object.entries(classes || {}).map(([id, c]) => Object.assign({}, c, { id })).find(c =>
+        String(c.b3ClassId || '').toLowerCase() === cls || String(c.id).toLowerCase() === cls || NM.nameKey(c.name) === NM.nameKey(section));
+      const students = {}; let classId, store;
+      if (isOwnerNow()) {
+        const c = find((await db.ref('studentRewards/classes').once('value')).val()); if (!c) return null;
+        classId = c.id;
+        const enrolled = (await db.ref('studentRewards/enrollments/' + classId).once('value')).val() || {};
+        await Promise.all(Object.keys(enrolled).filter(i => enrolled[i] === true).map(async sid => {
+          const v = (await db.ref('studentRewards/students/' + sid).once('value')).val();
+          if (v && v.active !== false) students[sid] = { id: sid, name: v.name };
+        }));
+        store = NM.dbStore(db, 'studentRewards');
+      } else {
+        const root = (await rewardsCall('load')).root || {};
+        const c = find(root.classes); if (!c) return null;
+        classId = c.id;
+        const enrolled = (root.enrollments || {})[classId] || {};
+        Object.keys(enrolled).filter(i => enrolled[i] === true).forEach(sid => {
+          const v = (root.students || {})[sid]; if (v && v.active !== false) students[sid] = { id: sid, name: v.name };
+        });
+        store = NM.apiStore(rewardsCall);
+      }
+      central[cls] = { classId, store, students, matches: await store.load(classId) };
+    } catch (e) { central[cls] = null; }
+    return central[cls];
+  }
+  // Student Rewards student -> Posuk Practice student (same id, else same name), and back.
+  function practiceFor(rs, list) { const NM = window.NigriNameMatch; return list.find(p => p.id === rs.id) || list.find(p => NM.nameKey(p.name) === NM.nameKey(rs.name)) || null; }
+  function rewardsFor(p, students) { const NM = window.NigriNameMatch; return students[p.id] || Object.values(students).find(r => NM.nameKey(r.name) === NM.nameKey(p.name)) || null; }
+
   // leftover = practice students (not in either roster by id or by name words). Adds the sure ones to `people`; returns the
   // guesses to confirm (pending) and the names that fit nobody (unmatched).
   async function matchNames(cls, people, leftover) {
@@ -90,9 +135,12 @@
     const taken = new Set(people.map(p => p.sid));
     const free = ROSTER.rosters[cls].filter(sid => !taken.has(sid));
     const sidOf = {}; free.forEach(sid => { sidOf[ROSTER.names[sid]] = sid; });
-    let saved = {}; const store = matchStore();
-    if (store) { try { saved = await store.load(cls); } catch (e) { saved = {}; } }
-    saved = Object.assign({}, saved, sessionSaved[cls] || {});
+    const c = await loadCentral(cls), saved = {};
+    if (c) Object.entries(c.matches || {}).forEach(([key, rec]) => {
+      const rs = c.students[rec && rec.studentId], p = rs && practiceFor(rs, leftover);
+      if (p) saved[key] = { studentId: p.id };
+    });
+    Object.assign(saved, sessionSaved[cls] || {});
     const used = new Set();
     NM.resolve(free.map(sid => ROSTER.names[sid]), leftover, saved).forEach(row => {
       const sid = sidOf[row.name];
@@ -104,10 +152,10 @@
   async function answerMatch(i, yes) {
     const s = state, p = s && s.pending[i]; if (!p) return;
     if (yes) {
-      const key = window.NigriNameMatch.storeKey(p.nigriName);
+      const key = window.NigriNameMatch.storeKey(p.nigriName), c = central[s.cls];
       (sessionSaved[s.cls] = sessionSaved[s.cls] || {})[key] = { studentId: p.id };
-      const store = matchStore();
-      if (store) { try { await store.save(s.cls, key, p.id, p.nigriName); } catch (e) { /* kept for this visit only */ } }
+      const rs = c && rewardsFor({ id: p.id, name: p.name }, c.students);
+      if (rs) { try { await c.store.save(c.classId, key, rs.id, p.nigriName); c.matches[key] = { studentId: rs.id }; } catch (e) { /* kept for this visit only */ } }
     } else declined.add(s.cls + '|' + p.sid + '|' + p.id);
     preview(true);
   }
@@ -175,7 +223,7 @@
 
   function pendingHtml() {
     const s = state; if (!s.pending || !s.pending.length) return '';
-    return '<div class="wpn-warn"><b>Is this the same boy?</b> These names are spelled differently from Nigri\'s. Confirm once and it is remembered on this browser.' +
+    return '<div class="wpn-warn"><b>Is this the same boy?</b> These names are spelled differently from Nigri\'s. Confirm once and it is remembered for the whole class (it is the same match the Attendance page uses).' +
       '<table><tbody>' + s.pending.map((p, i) => '<tr><td>' + esc(p.name) + '</td><td>→ Nigri: <b>' + esc(p.nigriName) + '</b></td><td>' +
         '<button type="button" data-match="' + i + '" data-yes="1">Yes, same boy</button><button type="button" class="wpn-x" data-match="' + i + '" data-yes="0">No</button></td></tr>').join('') + '</tbody></table></div>';
   }
