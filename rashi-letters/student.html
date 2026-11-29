@@ -786,8 +786,16 @@ let teacherPreview = false;
     updateRewardHud();
     gate.style.display='none';
     showModeGate();
+    openGradeAlertFromUrl();
   }catch(e){console.error(e);sendHome('Something went wrong.');}
 })();
+// Opened from a grade alert on the home page (?gradeAlert=<section id>): show that graded reading with the teacher's marks.
+function openGradeAlertFromUrl(){
+  const id=new URLSearchParams(location.search).get('gradeAlert');
+  if(!id||!window.RashiRecordings)return;
+  const sec=allRecSections().find(s=>s.id===id)||{id,label:id.startsWith('vayeira-')?'Parshas Vayeira · '+id.slice(8).replace('-',':'):'Rashi reading',words:[]};
+  window.RashiRecordings.open(sec,null,()=>showModeGate());
+}
 
 async function loadProgress(){
   const snap = await db.ref('rashiLetters/progress/' + studentId).once('value');
