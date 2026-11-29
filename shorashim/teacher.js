@@ -142,6 +142,8 @@ teacherArtStyle.textContent=`
 .lib-opt input{width:auto;margin:0;flex:none}
 .lib-share input{width:auto;margin:0}
 .lib-dialog h3{margin:0 0 8px}
+.lib-dialog .lib-opt{flex-direction:row!important;justify-content:flex-start!important;text-align:left!important}
+.lib-dialog .lib-opt input{width:auto!important}
 .lib-students{margin:4px 0 8px 22px;max-height:240px;overflow:auto}
 .lib-preview{max-height:320px;overflow:auto;margin:8px 0}
 .lib-prow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef0f7}
