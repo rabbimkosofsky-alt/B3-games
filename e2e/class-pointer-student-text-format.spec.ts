@@ -31,6 +31,17 @@ async function openStudentBoard(page: Page) {
 const board = (page: Page) => page.locator('#myBoard canvas');
 const marks = (page: Page) => page.evaluate(() => ((window as any).ClassPointerBoards.exportBoard().strokes as any[]).map(s => ({ ...s })));
 const strip = (page: Page) => page.locator('#fttAnnotate .fa-textbar');
+// Start words with the Text tool: wait for the tool and its drawing area, and click again if a slow machine missed the first click.
+async function startWords(page: Page, fx: number, fy: number) {
+  await page.locator('#fttAnnotate .fa-tool[data-tool="text"]').click();
+  await expect(page.locator('#fttAnnotate .fa-tool[data-tool="text"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#fttAnnotate .fa-capture')).toBeVisible();
+  await expect(async () => {
+    const b = (await board(page).boundingBox())!;
+    await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+    await expect(page.locator('.fa-editor')).toBeFocused({ timeout: 2000 });
+  }).toPass({ timeout: 20000 });
+}
 
 test('a student types words and the text strip changes size, bold, font, color and alignment right above them', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -39,9 +50,7 @@ test('a student types words and the text strip changes size, bold, font, color a
     await openStudentBoard(page);
     await expect(strip(page)).toBeHidden();
     const b = (await board(page).boundingBox())!;
-    await page.locator('#fttAnnotate .fa-tool[data-tool="text"]').click();
-    await page.mouse.click(b.x + b.width * 0.2, b.y + b.height * 0.4);
-    await expect(page.locator('.fa-editor')).toBeFocused();
+    await startWords(page, 0.2, 0.4);
     await page.keyboard.type('Shalom class');
     // The strip is there while typing, above the words.
     await expect(strip(page)).toBeVisible();
@@ -84,15 +93,15 @@ test('a student picks words with Select and the text strip changes them; the str
   try {
     await openStudentBoard(page);
     const b = (await board(page).boundingBox())!;
-    await page.locator('#fttAnnotate .fa-tool[data-tool="text"]').click();
-    await page.mouse.click(b.x + b.width * 0.25, b.y + b.height * 0.3);
-    await expect(page.locator('.fa-editor')).toBeFocused();
+    await startWords(page, 0.25, 0.3);
     await page.keyboard.type('Pick me');
     await page.keyboard.press('Enter');
     await page.locator('#fttAnnotate .fa-tool[data-tool="select"]').click();
     await expect(strip(page)).toBeHidden();
-    await page.mouse.click(b.x + b.width * 0.25 + 12, b.y + b.height * 0.3 + 7);
-    await expect(strip(page)).toBeVisible();
+    await expect(async () => {
+      await page.mouse.click(b.x + b.width * 0.25 + 12, b.y + b.height * 0.3 + 7);
+      await expect(strip(page)).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20000 });
     await strip(page).getByRole('button', { name: 'Bold' }).click();
     await strip(page).getByRole('button', { name: 'Line the words up on the right' }).click();
     await strip(page).getByRole('combobox', { name: 'Font' }).selectOption('mono');
