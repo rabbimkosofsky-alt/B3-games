@@ -286,7 +286,7 @@
 #fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
 #fttAnnotate .fa-grip{cursor:grab;color:#94a3b8;font-size:12px;letter-spacing:-2px;padding:0 0 2px;touch-action:none}
 #fttAnnotate button{font:inherit;color:inherit;margin:0;box-shadow:none;text-transform:none;letter-spacing:normal}
-#fttAnnotate .fa-tools,#fttAnnotate .fa-actions{display:flex;flex-direction:column;align-items:center;gap:3px}
+#fttAnnotate .fa-tools{display:flex;flex-direction:column;align-items:center;gap:3px}
 #fttAnnotate .fa-tool.fa-more::after{content:"";position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-right-color:#64748b;border-bottom-color:#64748b}
 #fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;min-height:44px;padding:3px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
 #fttAnnotate .fa-tool:hover:enabled{background:#eef2ff}
@@ -294,7 +294,7 @@
 #fttAnnotate .fa-tool:disabled{opacity:.35;cursor:default}
 #fttAnnotate .fa-ico{font-size:19px;line-height:22px}
 #fttAnnotate .fa-tool[data-tool="text"] .fa-ico{font:800 20px Georgia,serif}
-#fttAnnotate .fa-name{font-size:10px;font-weight:700;margin-top:1px}
+#fttAnnotate .fa-name{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-sep{width:40px;height:1px;background:#e2e8f0;margin:3px 0;flex:none}
 #fttAnnotate .fa-colors{display:grid;grid-template-columns:repeat(2,22px);gap:5px;padding:2px 0}
 #fttAnnotate .fa-color{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;background:var(--c);padding:0;cursor:pointer}
@@ -319,16 +319,24 @@
 #fttAnnotate .fa-small:hover:enabled{background:#f1f5f9}
 #fttAnnotate .fa-small:disabled{opacity:.35;cursor:default}
 #fttAnnotate .fa-min{background:#f1f5f9}
-#fttAnnotate .fa-pair{display:flex;gap:2px}
-#fttAnnotate .fa-half,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
-#fttAnnotate .fa-half{width:26px;min-height:34px}
-#fttAnnotate .fa-half .fa-al{font-size:9px}
+#fttAnnotate .fa-undo,#fttAnnotate .fa-clear,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
+#fttAnnotate .fa-clear{width:54px;min-height:40px}
+#fttAnnotate .fa-clear .fa-al{font-size:11px}
+#fttAnnotate .fa-undo{width:54px;min-height:58px;margin:2px 0 4px;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
+#fttAnnotate .fa-undo:hover:enabled{background:#1d4ed8}
+#fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
+#fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}
+#fttAnnotate .fa-undo .fa-al{font-size:12px;font-weight:800}
+#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;height:52px;padding:4px 8px;overflow-x:auto;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
+#fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:62px;min-height:42px;padding:2px 10px;border-radius:10px}
+#fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;white-space:nowrap}
+#fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:20px}
 #fttAnnotate .fa-act{position:relative;min-height:36px}
-#fttAnnotate .fa-act .fa-al{font-size:10px}
 #fttAnnotate .fa-ai{font-size:16px;line-height:19px}
 #fttAnnotate .fa-al:empty,#fttAnnotate .fa-ai:empty{display:none}
 #fttAnnotate .fa-act.fa-primary{min-height:46px;background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
 #fttAnnotate .fa-act.fa-primary:hover:enabled{background:#ffe45c}
+#fttAnnotate .fa-actions .fa-act.fa-primary{min-height:42px}
 #fttAnnotate .fa-act.fa-danger{background:#dc2626;color:#fff}
 #fttAnnotate .fa-act.fa-danger:hover:enabled{background:#b91c1c}
 #fttAnnotate .fa-act[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #3b82f6}
@@ -353,7 +361,8 @@
 #fttAnnotate.fa-compact .fa-name{display:none}
 #fttAnnotate.fa-compact .fa-colors{grid-template-columns:repeat(3,18px);gap:4px}
 #fttAnnotate.fa-compact .fa-color{width:18px;height:18px}
-#fttAnnotate.fa-compact .fa-small{min-height:28px}
+#fttAnnotate.fa-compact .fa-clear{min-height:34px}
+#fttAnnotate.fa-compact .fa-undo{min-height:46px}
 #fttAnnotate.fa-compact .fa-act.fa-primary{min-height:40px}
 @media print{#fttAnnotate{display:none!important}}`;
   const root=document.createElement('div');root.id='fttAnnotate';root.hidden=true;root.setAttribute('data-ftt-annotate','');
@@ -371,7 +380,6 @@
   const btn=(cls,html,title,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;if(html!=null)b.innerHTML=html;b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',on);return b};
   const toolButtons=new Map();
   const toolBox=document.createElement('div');toolBox.className='fa-tools';
-  bar.append(grip,toolBox);
   for(const [tool,icon,name,help] of TOOLS){
     const b=btn('fa-tool','<span class="fa-ico"></span><span class="fa-name"></span>',name+': '+help,()=>chooseTool(tool,true));
     b.dataset.tool=tool;b.querySelector('.fa-ico').textContent=icon;b.querySelector('.fa-name').textContent=name;
@@ -395,10 +403,12 @@
   customInput.addEventListener('input',()=>pickColor(customInput.value.toLowerCase()));
   const sizeBox=document.createElement('div');sizeBox.className='fa-sizes';sizeBox.setAttribute('role','group');sizeBox.setAttribute('aria-label','Size');
   const sep2=document.createElement('div');sep2.className='fa-sep';
-  const undoBtn=itemButton({icon:'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-half',()=>undo());
-  const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-half',()=>clearClick());
-  const pair=document.createElement('div');pair.className='fa-pair';pair.append(undoBtn,clearBtn);
-  const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;
+  // Undo is big and always at the top of the toolbar; Clear sits below the colors and sizes.
+  const undoBtn=itemButton({icon:'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-undo',()=>undo());
+  const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-clear',()=>clearClick());
+  // The class buttons (Students, Save, Send, Poll...) are a row of their own along the top of the board, not part of the tool column.
+  const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;actionBox.setAttribute('role','toolbar');actionBox.setAttribute('aria-label','Class actions');
+  let actionsAnchor=null;        // setActions: where the row goes ({left,top,width} of the board), or null for the top of the screen
   const minBtn=btn('fa-small fa-min','➖ Hide','Shrink the toolbar to a pencil button. Clicks go to the page.',()=>minimize());
   // A picked shape: outline or filled (shown only with Select while a shape is picked).
   const styleBox=document.createElement('div');styleBox.className='fa-shapestyle';styleBox.setAttribute('role','group');styleBox.setAttribute('aria-label','The picked shape: outline or filled');styleBox.hidden=true;
@@ -433,11 +443,11 @@
     const b=btn('fa-small fa-act','<span class="fa-ai"></span><span class="fa-al"></span>',title,()=>arrangeSelected(how));
     b.querySelector('.fa-ai').textContent=icon;b.querySelector('.fa-al').textContent=name;layerBox.append(b);
   }
-  bar.append(sep1,colorBox,sizeBox,styleBox,alignBox,layerBox,sep2,pair,actionBox,minBtn);
-  root.append(ink,capture,fly,bar,pencil,tip);
+  bar.append(grip,undoBtn,toolBox,sep1,colorBox,sizeBox,styleBox,alignBox,layerBox,sep2,clearBtn,minBtn);
+  root.append(ink,capture,fly,bar,actionBox,pencil,tip);
   pencil.addEventListener('click',()=>openBar());
   // Clicks and mouse moves on the toolbar never reach the page or the lesson underneath.
-  for(const node of [bar,pencil,fly])for(const type of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','contextmenu'])node.addEventListener(type,e=>e.stopPropagation());
+  for(const node of [bar,actionBox,pencil,fly])for(const type of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','contextmenu'])node.addEventListener(type,e=>e.stopPropagation());
 
   // The toolbar lives on the page. While something is in real full screen the browser hides everything outside
   // that element, so the toolbar moves inside it and comes back afterwards.
@@ -488,6 +498,11 @@
     if(fly.hidden||!flyOpen)return;
     const anchor=flyOpen.anchor();if(!anchor)return;
     const r=anchor.getBoundingClientRect(),b=bar.getBoundingClientRect(),w=fly.offsetWidth||190,h=fly.offsetHeight||40;
+    if(actionBox.contains(anchor)){
+      // A class button's menu opens just under the button.
+      const below=r.bottom+6,top=below+h>window.innerHeight-6?Math.max(4,r.top-h-6):below;
+      fly.style.left=Math.round(Math.max(4,Math.min(r.left,window.innerWidth-w-6)))+'px';fly.style.top=Math.round(top)+'px';return;
+    }
     const left=b.left+b.width/2>window.innerWidth/2?b.left-w-8:b.right+8;
     fly.style.left=Math.round(Math.max(4,left))+'px';fly.style.top=Math.round(Math.max(4,Math.min(r.top,window.innerHeight-h-6)))+'px';
   }
@@ -508,7 +523,7 @@
     else clearAll();
   }
   // A click anywhere else closes the little menu.
-  document.addEventListener('pointerdown',e=>{if(flyOpen&&!bar.contains(e.target)&&!fly.contains(e.target))closeFly()},true);
+  document.addEventListener('pointerdown',e=>{if(flyOpen&&!bar.contains(e.target)&&!actionBox.contains(e.target)&&!fly.contains(e.target))closeFly()},true);
 
   // ---------- Toolbar state ----------
   const colorKey=(s,tool)=>s.variantColor?.(tool,variantOf(tool))?.key||tool;
@@ -624,12 +639,22 @@
       actionBox.dataset.sig=actSig;
       actionBox.replaceChildren(...acts.map(item=>{const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');return b}));
     }
-    actionBox.hidden=!acts.length;
+    actionBox.hidden=!acts.length||bar.hidden;layoutActions();
     // On a short screen the tools sit two in a row with no names, so the toolbar still fits without scrolling.
     root.classList.remove('fa-compact');
     if(open&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
     renderFly();layoutCapture();scheduleRender();
   }
+  // The row of class buttons sits along the top of the board (or the top of the screen when the page gives no place).
+  function layoutActions(){
+    if(actionBox.hidden)return;
+    let a=null;try{a=actionsAnchor?.()}catch(e){console.warn('Drawing tools:',e)}
+    const box=actionBox.style;
+    if(a&&a.width>0){box.left=Math.round(a.left)+'px';box.top=Math.round(Math.max(0,a.top))+'px';box.width=Math.round(a.width)+'px';box.right='auto'}
+    else{box.left='84px';box.top='8px';box.right='12px';box.width='auto'}
+  }
+  window.addEventListener('resize',()=>layoutActions());
+  window.addEventListener('scroll',()=>layoutActions(),true);
   function layoutCapture(){
     const s=surface(),r=s.rect?.();
     const on=mode==='open'&&!s.bare&&!isDelegate(s)&&CAPTURES.has(st.tool)&&!!r;
@@ -1194,7 +1219,11 @@
     //   {id, icon, label, title, onClick} or {id, icon, label, title, items} where items is a list (or a function
     //   that returns one) of menu rows: {icon, label, onClick, heading?, danger?, pressed?, disabled?, hidden?, keepOpen?}.
     // Extra item switches: primary (stands out), danger (red), badge (small count), disabled, hidden.
-    setActions(fn){actionsFn=typeof fn==='function'?fn:null;sync()},
+    // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, top, width} on the screen,
+    // or null when the page gives no place (the row then sits at the top of the screen).
+    setActions(fn,opts){actionsFn=typeof fn==='function'?fn:null;actionsAnchor=opts&&typeof opts.anchor==='function'?opts.anchor:null;sync()},
+    // Where the row of class buttons is on the screen (null while it is hidden).
+    actionsRect(){return actionBox.hidden||root.hidden?null:actionBox.getBoundingClientRect()},
     // Where the open toolbar is on the screen (null while it is hidden or shrunk to the pencil).
     barRect(){return mode==='open'&&!root.hidden?bar.getBoundingClientRect():null},
     // Pick a tool from code (for example: a whiteboard starts with a black pen).

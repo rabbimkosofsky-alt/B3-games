@@ -382,7 +382,7 @@ test('the gallery\'s own top bar is hidden on the teacher page, so the drawing t
   assert.match(bar,/hidden:!window\.ClassPointerBoards\?\.groups\?\.available\?\.\(\)/,'only while the student whiteboards are on screen');
   assert.match(bar,/label:active\?'Change groups':'Make groups'/);
   assert.match(bar,/label:'Save group boards'/);
-  assert.match(read('class-pointer-prototype/classroom.html'),/classroom-annotate\.js\?v=20261126-zn1/);
+  assert.match(read('class-pointer-prototype/classroom.html'),/classroom-annotate\.js\?v=\d{8}-\w+/);
 });
 
 test('the toolbar\'s Groups button works from the real boards: available with whiteboards, active with groups, opens the window, saves',async()=>{

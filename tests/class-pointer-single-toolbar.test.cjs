@@ -426,3 +426,34 @@ test('the whiteboard and PDF offer both highlight shapes, starting yellow and sh
     assert.equal(c.colorSel.value,'#1f2937');
   }
 });
+
+test('layout: drawing tools and a big Undo stay in the left bar, the class buttons are their own row along the top of the board',()=>{
+  const t=withToolbar();
+  t.FA.setRole('teacher');t.FA.open();
+  t.FA.setActions(()=>[{id:'students',icon:'👥',label:'Students',onClick(){}},{id:'poll',icon:'📊',label:'Poll',onClick(){}}],{anchor:()=>({left:200,top:30,width:900})});
+  const row=t.root.querySelector('.fa-actions');
+  assert.equal(row.parentNode,t.root,'the row is not inside the tool column');
+  assert.equal(t.bar.querySelector('.fa-actions'),null);
+  assert.equal(t.bar.querySelector('[data-action="students"]'),null,'no class buttons in the left bar');
+  assert.equal(row.hidden,false);
+  assert.equal(row.style.left,'200px');assert.equal(row.style.top,'30px');assert.equal(row.style.width,'900px');
+  assert.ok(t.FA.actionsRect()!==null);
+  // The first thing after the grip is the big Undo; Clear is one button, below the colors and sizes.
+  const names=t.bar.children.map(c=>c.className.split(' ')[0]);
+  assert.equal(names[0],'fa-grip');assert.ok(t.bar.children[1].classList.contains('fa-undo'));
+  assert.equal(t.bar.querySelectorAll('.fa-clear').length,1);
+  assert.ok(names.indexOf('fa-tools')>1);
+  // A menu from the row opens under its button.
+  t.FA.setActions(()=>[{id:'more',icon:'⋯',label:'More',items:()=>[{label:'Full screen',onClick(){}}]}],{anchor:()=>({left:200,top:30,width:900})});
+  t.action('more').click();
+  assert.equal(t.fly.hidden,false);
+  assert.equal(t.fly.style.top,String(Math.round(t.action('more').getBoundingClientRect().bottom+6))+'px');
+});
+
+test('layout: the classroom hands the toolbar the board position and reserves the strip above it',()=>{
+  assert.match(adapterSrc,/FA\.setActions\?\.\(actions,\{anchor:/);
+  assert.match(adapterSrc,/cp-actions-row/);
+  const css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(css,/body\.teacher-view \.cp-students-wrap\{display:none!important\}/);
+  assert.match(css,/cp-actions-row #stage:not\(\.lesson-fullscreen\)/);
+});

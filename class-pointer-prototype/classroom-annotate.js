@@ -224,7 +224,21 @@
       {id:'more',icon:'⋯',label:'More',title:'More: full screen, spotlight',items:moreItems}
     ];
   }
-  FA.setActions?.(actions);
+  // The class buttons are a row along the top of the board. Outside full screen the board is moved down a little to make room
+  // (body class cp-actions-row); in full screen the row floats over the top of the lesson.
+  const ROW_GAP=60;
+  const wantRow=()=>hasClass('teacher-view')&&FA.state().mode==='open';
+  FA.setActions?.(actions,{anchor:()=>{
+    const r=stage.getBoundingClientRect();
+    if(!r.width)return null;
+    return{left:r.left,top:expanded()?r.top+6:r.top-ROW_GAP+6,width:r.width};
+  }});
+  function placeRow(){
+    const on=wantRow()&&!expanded();
+    if(document.body.classList.contains('cp-actions-row')===on)return;
+    document.body.classList.toggle('cp-actions-row',on);
+    setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
+  }
   // Everything the buttons and menus show, as one string: the toolbar is redrawn only when it changes.
   function signature(){
     const panel=window.ClassPointerStudentsPanel;
@@ -284,7 +298,7 @@
     const sig=signature();
     if(sig!==lastSig){lastSig=sig;FA.refresh()}
     placeStatus(!!kind);
-    placeGutter();
+    placeGutter();placeRow();
     // Hand = the lesson's mouse mode. A key press there turns it off, so keep it on while Hand is chosen.
     const s=FA.state();
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');

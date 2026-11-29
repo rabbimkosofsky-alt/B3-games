@@ -311,3 +311,7 @@ body.teacher-view.cp-is-live .cp-topbar-back{display:none}
 .board-page-tool{flex:1;min-height:34px;border:0;border-radius:8px;background:#2a3a5c;color:#fff;font:700 15px system-ui;cursor:pointer}
 .board-page-tool:disabled,.board-pages-bar button:disabled{opacity:.4;cursor:default}
 .board-page-tool:hover:not(:disabled){background:#3b5185}
+/* One Students button: the one on the class buttons row along the top of the board (annotation-toolbar.js). The old yellow one stays in the page, hidden, because other scripts still click it. */
+body.teacher-view .cp-students-wrap{display:none!important}
+/* The row of class buttons needs a strip above the board (outside full screen). */
+body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){margin-top:var(--cp-row-gap,60px)}
