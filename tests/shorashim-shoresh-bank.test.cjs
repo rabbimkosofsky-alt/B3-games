@@ -92,12 +92,12 @@ test('the bank covers most Chumash Vocab words that have a root, and look-alike 
   require('../shorashim/chumash-vocab.js');
   const vocab = globalThis.FTT_CHUMASH_VOCAB, rootOf = front => { const i = vocab.find(v => v.front === front); assert.ok(i, front + ' is not in the vocab'); const r = B.rootOfItem(i); return r && r.id; };
   const mapped = vocab.filter(i => B.rootOfItem(i)).length;
-  assert.ok(mapped >= 440, 'only ' + mapped + ' of ' + vocab.length + ' words map to a root');
+  assert.ok(mapped >= 420, 'only ' + mapped + ' of ' + vocab.length + ' words map to a root');
   assert.equal(rootOf('בְּרָכָה'), 'ברך'); assert.equal(rootOf('מִזְבֵּחַ'), 'זבח'); assert.equal(rootOf('כֻּתּוֹנֶת'), 'כתנ');
   assert.equal(rootOf('שַׁעַר'), 'שער'); assert.equal(rootOf('שֵׂעָר'), 'שׂער'); // gate vs hair
   assert.equal(rootOf('בֹּקֶר'), 'בקר'); assert.equal(rootOf('בָּקָר'), 'בקרׂ'); // morning vs cattle
   assert.equal(rootOf('חֹשֶׁך'), 'חשך'); assert.equal(rootOf('חָשַׂךְ'), 'חשׂך'); // darkness vs held back
-  assert.equal(rootOf('שָׂבָע'), 'שׂבע'); assert.equal(rootOf('שִׁבְעָה'), 'שבע'); // full vs seven
+  assert.equal(rootOf('שָׂבָע'), 'שׂבע'); assert.equal(rootOf('שִׁבְעָה'), null); assert.equal(rootOf('שְׁבוּעָה'), 'שבע'); // full vs seven
   assert.equal(rootOf('עִוֵּר'), 'עורׂ'); assert.equal(rootOf('עוֹר'), 'עור'); // blind vs skin
   ['עַד', 'אֲבָל', 'אֵלֶה', 'עוּר', 'גָמָל', 'אַמָה', 'אֻמָה', 'פָּרָה'].forEach(w => assert.equal(rootOf(w), null, w + ' belongs to another root'));
   const same = (a, b) => assert.notEqual(B.BY_ID.get(a), undefined, a);
@@ -113,4 +113,11 @@ test('two roots with the same letters never show up together as answers or as Sp
       s.tiles.filter(t => !t.has).forEach(t => assert.notEqual(B.BY_ID.get(t.root).key, r.key, r.id + ' got a same-letters decoy'));
     }
   });
+});
+
+test('the bank only has three-letter roots and no number words', () => {
+  assert.deepEqual(B.ROOTS.filter(r => B.letters(r.id).length !== 3).map(r => r.id), []);
+  ['ארבע', 'חמש', 'שלש', 'שמנה', 'תשע', 'עשר', 'מאה', 'אלף'].forEach(id => assert.equal(B.BY_ID.get(id), undefined, id + ' is a number'));
+  globalThis.window = globalThis; require('../shorashim/chumash-vocab.js');
+  ['אַרְבָּעָה', 'חֲמִשָּׁה', 'שְׁלֹשָׁה', 'עֶשְׂרִים', 'אֶלֶף', 'מֵאָה'].forEach(w => { const i = globalThis.FTT_CHUMASH_VOCAB.find(v => v.front.replace(/ּ/g, '') === w.replace(/ּ/g, '')); if (i) assert.equal(B.rootOfItem(i), null, w); });
 });

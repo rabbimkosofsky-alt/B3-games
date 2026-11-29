@@ -178,8 +178,8 @@
 
   const style = document.createElement('style');
   style.textContent = `
-  .sh-root{background:#fde047;color:#7c2d12;border-radius:8px;padding:0 3px;box-shadow:0 0 0 2px #facc15}
-  .sh-other{background:#e2e8f0;color:#334155;border-radius:8px;padding:0 3px}
+  .sh-root{color:#e11d48}
+  .sh-other{color:#64748b}
   .sh-rootbtn{flex-direction:column;gap:2px}.sh-rootbtn small,.sh-tile small,.sh-target small{font-size:.8rem;font-weight:600;color:#64748b}
   .sh-rootletters{font-size:2rem;font-weight:900;letter-spacing:.08em}.sh-rootletters.big{font-size:3rem}
   .sh-target{display:flex;flex-direction:column;align-items:center;margin:6px 0 14px;padding:10px;border:3px dashed #a5b4fc;border-radius:18px;background:#eef2ff;max-width:420px;margin-left:auto;margin-right:auto}
@@ -190,7 +190,6 @@
   .sh-tileword{font-size:2.4rem;font-weight:900;direction:rtl}
   .sh-tile.right{background:#dcfce7;border-color:#16a34a}.sh-tile.wrong{background:#fee2e2;border-color:#dc2626}
   .sh-tilenote{min-height:1.2em;text-align:center}
-  .sh-word .sh-root{padding:0 6px}
   .sh-tile:disabled{cursor:default;color:#172033}
   @media(max-width:650px){.sh-tiles{grid-template-columns:1fr}.sh-tileword{font-size:2rem}}`;
   document.head.appendChild(style);

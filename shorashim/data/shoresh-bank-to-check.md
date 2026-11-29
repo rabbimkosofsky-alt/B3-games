@@ -1,7 +1,7 @@
 # Find the Shoresh word bank: Hebrew to check
 
-The bank is in `shorashim/shoresh-bank.js`. It has 386 quiz roots and about 1,260 real Chumash word forms, with the root
-letters marked. It covers 446 of the 689 Chumash Vocab words. The Hebrew was written from memory of the Torah text and
+The bank is in `shorashim/shoresh-bank.js`. It has 372 quiz roots and about 1,220 real Chumash word forms, with the root
+letters marked. It covers 426 of the 689 Chumash Vocab words. The Hebrew was written from memory of the Torah text and
 checked by tests only for structure (the marked letters are in the word, belong to the root, and no word is in two roots).
 **The tests cannot check that a word is spelled or vowelled the way it is in the Torah, or that a root is the right one.
 Please have someone who knows the material read this list.**
@@ -73,7 +73,7 @@ These ARE their own roots (same letters, kept apart): שַׁעַר gate / שֵׂ
 - מָנָה "Counted/portion", פֵּרֵשׁ/פָּרַשׁ/פָּרָשׁ (three words in one line), and שָׁכַן/שָׁכֵן (two words in one line)
   are matched on the first spelling only.
 
-## 6. What is NOT in the bank (243 of the 689 words)
+## 6. What is NOT in the bank (263 of the 689 words)
 
 - Pronouns, particles and prepositions: אֲנִי, הוּא, אֶל, עַל, כִּי, גַּם, לֹא, אִם, פֹּה, שָׁם, עַתָּה...
 - Words with a two-letter root (דָּם, יָד, לֵב, בֵּן, בַּת, עֵץ, שֵׁם, יָם, עֵז, עַם...). The quiz needs three-letter roots.
@@ -82,3 +82,4 @@ These ARE their own roots (same letters, kept apart): שַׁעַר gate / שֵׂ
 - Look-alikes already used as decoys: רֹאשׁ, רִאשׁוֹן, רוֹעֶה, רָעָה, פָּנִים, לִפְנֵי, מִפְּנֵי.
 - Roots with a weak first or second letter that I did not want to guess: מִנְחָה (נוח), הִשְׁתַּחֲוֶה (חוה),
   תָּמִיד, מָתַי, מַדּוּעַ.
+- Number words (one to ten, twenty, thirty, forty, hundred, thousand) and any root that is not three letters (כוכב, אצבע, שמאל, מערה, אלמן, ארבה...) were removed on request. שבע stays only as "to swear / an oath".
