@@ -13,7 +13,7 @@
   var POLL_MS = 60000, stopped = false, timer = null, busy = false, last = { count: 0, items: [] };
 
   function auth() { try { return window.firebase && firebase.apps.length && firebase.auth(); } catch (e) { return null; } }
-  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsGet(k, session) { try { return (session ? sessionStorage : localStorage).getItem(k) || ''; } catch (e) { return ''; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
   function css() {
@@ -64,11 +64,13 @@
   async function check() {
     var a = auth(), u = a && a.currentUser;
     if (stopped || busy || !u || document.hidden) return;
+    // A teacher without Student Rewards was already told no this session: do not ask again on every page.
+    if (lsGet('b3PrizeAlertsOff:' + u.uid, true)) { stopped = true; return; }
     busy = true;
     try {
       var token = await u.getIdToken();
       var res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'pending' }) });
-      if (res.status === 401 || res.status === 403) { stopped = true; return; } // not a Student Rewards teacher: stay quiet
+      if (res.status === 401 || res.status === 403) { stopped = true; try { sessionStorage.setItem('b3PrizeAlertsOff:' + u.uid, '1'); } catch (e) {} return; } // not a Student Rewards teacher: stay quiet
       if (!res.ok) return;
       var data = await res.json();
       last = { count: Number(data.count) || 0, items: data.items || [] };
