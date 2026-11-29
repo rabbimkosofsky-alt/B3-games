@@ -306,7 +306,7 @@ test('one arrow button is both Select and the mouse on the teacher whiteboard, P
  assert.match(annotate,/else if\(kind==='webpage'\)FA\.select\('select'\);/,'a webpage opens on the arrow');
  assert.ok(!annotate.includes('cpMouseBtn'),'no second button for the mouse');
  // The toolbar shows a surface's own name for a tool.
- assert.match(toolbar,/const own=s\.toolLabels\?\.\[tool\],usual=TOOLS\.find\(t=>t\[0\]===tool\),name=own\?own\[1\]:usual\[2\];/);
+ assert.match(toolbar,/const own=s\.toolLabels\?\.\[tool\],usual=TOOLS\.find\(t=>t\[0\]===tool\),name=own\?own\[1\]:\(s\.toolNames\?\.\[tool\]\|\|usual\[2\]\);/);
 });
 
 test('the arrow picks a drawing that is clicked; a click on nothing is a plain mouse click',()=>{
@@ -490,8 +490,8 @@ test('the lesson toolbar shows only the tools it has: no greyed-out hand next to
  assert.match(toolbar,/b\.hidden=!!s\.hideUnused&&b\.disabled;/);
  assert.match(toolbar,/#fttAnnotate \.fa-tool\[hidden\]\{display:none\}/);
  // The arrow comes first, and its icon is our own fixed drawing.
- assert.match(annotate,/click a link to open it for the class\.',-1\]\},/);
- assert.match(toolbar,/b\.style\.order=own&&own\[3\]!=null\?String\(own\[3\]\):'';/);
+ assert.match(annotate,/click a link to open it for the class\.',5\]\},/);
+ assert.match(toolbar,/b\.style\.order=own&&own\[3\]!=null\?String\(own\[3\]\):s\.toolOrder&&s\.toolOrder\[tool\]!=null\?String\(s\.toolOrder\[tool\]\):'';/);
  assert.match(toolbar,/if\(String\(mark\)\.startsWith\('<svg'\)\)\{if\(ico\.dataset\.mark!==mark\)\{ico\.dataset\.mark=mark;ico\.innerHTML=mark\}\}/);
 });
 

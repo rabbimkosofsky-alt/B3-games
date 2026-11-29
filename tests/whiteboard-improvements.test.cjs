@@ -155,18 +155,18 @@ test('a picked shape: a clear Outline / Filled choice with the same two icons, h
   assert.match(pdf,/function fillSelected\(on\)\{/);
 });
 
-test('Save, My files and Send to class are right on the toolbar, with a Send chooser and no duplicates under More',()=>{
-  const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions)'));
-  for(const id of ['quick-save','quick-files','quick-send'])assert.match(actions,new RegExp("id:'"+id+"'"),id);
+test('Templates, Save and Send to Students are on the one bottom bar, with a Send chooser; My files is in More',()=>{
+  const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions'));
+  for(const id of ['quick-templates','quick-save','quick-send'])assert.match(actions,new RegExp("id:'"+id+"'"),id);
   assert.match(actions,/id:'quick-save'[^\n]*window\.FTTSavedWork\?\.saveCurrent\?\.\(\)/);
-  assert.match(actions,/id:'quick-files'[^\n]*window\.FTTSavedWork\?\.open\?\.\(\)/);
+  assert.match(actions,/id:'quick-templates'[^\n]*open\?\.\(\{templates:true\}\)/);
   assert.match(actions,/id:'quick-send'[^\n]*Every student gets their own copy|id:'quick-send'[^\n]*every student gets their own copy/i);
   assert.match(actions,/id:'quick-send'[^\n]*items:sendItems/);
-  // The order: Students, Stop, Save, My files, Upload (whiteboard only), Send, Groups (only with student whiteboards), Poll, Lesson, More.
-  const order=[...actions.matchAll(/\{id:'([a-z-]+)'/g)].map(m=>m[1]);
-  assert.deepEqual(order,['students','stop','quick-save','quick-files','quick-new','quick-upload','quick-send','groups','zones','poll','lesson','more']);
-  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('function sendItems(){'));
-  assert.doesNotMatch(more,/FTTSavedWork|Send|My files|Save/);
+  // The order of the bar: pages, (Students in full screen), spacer, Templates, Save, Send to Students, More.
+  const order=[...actions.matchAll(/\{(?:id:'([a-z-]+)'|(spacer):true)/g)].map(m=>m[1]||m[2]);
+  assert.deepEqual(order,['students','spacer','quick-templates','quick-save','quick-send','more']);
+  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('function actions(){'));
+  assert.match(more,/label:'My files'/);
 });
 
 test('nothing on the students\' own boards or the other tools changed',()=>{

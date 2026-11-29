@@ -311,7 +311,28 @@ body.teacher-view.cp-is-live .cp-topbar-back{display:none}
 .board-page-tool{flex:1;min-height:34px;border:0;border-radius:8px;background:#2a3a5c;color:#fff;font:700 15px system-ui;cursor:pointer}
 .board-page-tool:disabled,.board-pages-bar button:disabled{opacity:.4;cursor:default}
 .board-page-tool:hover:not(:disabled){background:#3b5185}
-/* One Students button: the one on the class buttons row along the top of the board (annotation-toolbar.js). The old yellow one stays in the page, hidden, because other scripts still click it. */
-body.teacher-view .cp-students-wrap{display:none!important}
-/* The row of class buttons needs a strip above the board (outside full screen). */
-body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){margin-top:var(--cp-row-gap,60px)}
+
+/* ---- Classroom layout: top bar, tabs, left tools, ONE bottom bar (annotation-toolbar.js) ---- */
+/* Top bar: SOLS Tools, Class Pointer, class, joined, Share Screen, Students, and the ... menu. */
+.cp-topbar-holder{display:none!important}
+.cp-topbar-brand{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:800;font-size:20px}
+.cp-topbar-brand:hover{color:#ffe08a}
+.cp-topbar-title h1{padding:6px 14px;border-radius:10px;background:#2563eb;font-size:17px;font-weight:700}
+.cp-sharescreen-btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:2px solid #4a5d86;font-weight:700}
+.cp-sharescreen-btn:disabled{opacity:.5}
+.cp-topmenu-wrap{position:relative;display:inline-flex}
+.cp-topmenu-btn{width:48px;padding:0;border-radius:999px;font-size:26px;line-height:1;border:2px solid #4a5d86}
+.cp-topmenu{position:absolute;z-index:2147483647;right:0;top:calc(100% + 8px);min-width:260px;padding:6px;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 36px #0f172a40,0 0 0 1px #0f172a1f}
+.cp-topmenu[hidden]{display:none}
+.cp-topmenu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0!important;border-radius:9px;background:transparent!important;color:#172033!important;font:600 15px system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:none!important}
+.cp-topmenu-item:hover{background:#eef2ff!important}
+/* Tabs: My Whiteboard, Student Whiteboards, Student Screens. Stop and Full screen live in the More menu now. */
+body.teacher-view .cp-workspace-tabs{grid-template-columns:repeat(3,auto);width:max-content;max-width:100%}
+.cp-live-chip,.cp-live-wrap>.cp-stop-btn,.cp-live-wrap #fullScreenLesson{display:none!important}
+/* The old button row under the lesson is gone: only the text controls (size, bold, font, color, layers) show, and only while words or a picture are picked. */
+body.teacher-view #pdfNav>:not(.pdf-textsize):not(.pdf-arrange){display:none!important}
+body.teacher-view #pdfNav:not(:has(.pdf-textsize:not([hidden]),.pdf-arrange:not([hidden]))){display:none!important}
+/* The whiteboard's own page strip is replaced by the bottom bar; only the pictures-of-every-page panel stays (More, See all pages). */
+body.teacher-view .board-pages-row{display:none!important}
+/* The bottom bar needs a strip under the board (outside full screen). */
+body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){margin-bottom:var(--cp-row-gap,64px)}

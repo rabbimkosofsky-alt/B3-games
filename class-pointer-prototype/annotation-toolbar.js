@@ -327,7 +327,7 @@
 #fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
 #fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}
 #fttAnnotate .fa-undo .fa-al{font-size:12px;font-weight:800}
-#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;height:52px;padding:4px 8px;overflow-x:auto;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
+#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:6px;height:52px;padding:4px 8px;overflow-x:auto;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
 #fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:62px;min-height:42px;padding:2px 10px;border-radius:10px}
 #fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;white-space:nowrap}
 #fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:20px}
@@ -337,6 +337,15 @@
 #fttAnnotate .fa-act.fa-primary{min-height:46px;background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
 #fttAnnotate .fa-act.fa-primary:hover:enabled{background:#ffe45c}
 #fttAnnotate .fa-actions .fa-act.fa-primary{min-height:42px}
+#fttAnnotate .fa-spacer{flex:1 1 8px;min-width:4px}
+#fttAnnotate .fa-actions .fa-act.fa-chip{min-width:34px;width:34px;padding:2px 0;border-radius:9px;background:#f1f5f9;font-weight:800}
+#fttAnnotate .fa-actions .fa-act.fa-chip[aria-pressed="true"]{background:#dbeafe;color:#1e3a8a;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-actions .fa-act.fa-step{min-width:34px;width:34px;padding:2px 0}
+#fttAnnotate .fa-actions .fa-act.fa-plain{min-width:0;padding:2px 6px;pointer-events:none;background:transparent;font-weight:700}
+#fttAnnotate .fa-actions .fa-act.fa-plain .fa-al{font-size:13px}
+#fttAnnotate .fa-actions .fa-act.fa-main{background:#eef4ff;box-shadow:inset 0 0 0 1px #bfd2f7}
+#fttAnnotate .fa-tool .fa-ai{font-size:19px;line-height:22px}
+#fttAnnotate .fa-tool .fa-al{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-act.fa-danger{background:#dc2626;color:#fff}
 #fttAnnotate .fa-act.fa-danger:hover:enabled{background:#b91c1c}
 #fttAnnotate .fa-act[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #3b82f6}
@@ -387,7 +396,7 @@
   }
   // A button with an icon and a short name: the small toolbar buttons and every row of a little menu.
   function itemButton(item,cls,on){
-    const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
+    const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':'')+(item.cls?' '+item.cls:''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
     b.querySelector('.fa-ai').textContent=item.icon||'';b.querySelector('.fa-al').textContent=item.label||'';
     if(item.id)b.dataset.action=item.id;b.disabled=!!item.disabled;
     if(item.pressed!=null)b.setAttribute('aria-pressed',String(!!item.pressed));
@@ -408,6 +417,7 @@
   const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-clear',()=>clearClick());
   // The class buttons (Students, Save, Send, Poll...) are a row of their own along the top of the board, not part of the tool column.
   const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;actionBox.setAttribute('role','toolbar');actionBox.setAttribute('aria-label','Class actions');
+  let extraFn=null;               // setToolActions: extra buttons in the tool column (Insert)
   let actionsAnchor=null;        // setActions: where the row goes ({left,top,width} of the board), or null for the top of the screen
   const minBtn=btn('fa-small fa-min','➖ Hide','Shrink the toolbar to a pencil button. Clicks go to the page.',()=>minimize());
   // A picked shape: outline or filled (shown only with Select while a shape is picked).
@@ -471,7 +481,7 @@
   function listOf(value,arg){
     try{return ((typeof value==='function'?value(arg):value)||[]).filter(i=>i&&!i.hidden)}catch(e){console.warn('Drawing tools:',e);return[]}
   }
-  const itemSig=list=>list.map(i=>[i.id,i.icon,i.label,i.title,i.heading,!!i.disabled,i.pressed,!!i.danger,!!i.primary,i.badge||'',!!i.items].join('~')).join('|');
+  const itemSig=list=>list.map(i=>[i.spacer,i.cls,i.order,i.id,i.icon,i.label,i.title,i.heading,!!i.disabled,i.pressed,!!i.danger,!!i.primary,i.badge||'',!!i.items].join('~')).join('|');
   function runItem(item){try{item.onClick?.()}catch(e){console.warn('Drawing tools:',e)}}
   function closeFly(){flyOpen=null;flySig='';fly.hidden=true;root.classList.remove('fa-fly-open')}
   // Opens a menu; asking for the menu that is already open closes it.
@@ -581,19 +591,19 @@
       applyDelegate();
     }
     const open=mode==='open';
-    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare;if(!open||s.bare){closeFly();tip.hidden=true}
+    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare||!!s.noPencil;if(!open||s.bare){closeFly();tip.hidden=true}
     for(const [tool,b] of toolButtons){
       const kinds=variantsOf(s,tool),kind=kinds&&kinds.find(k=>k[0]===variantOf(tool));
       b.disabled=!supports(s,tool);b.setAttribute('aria-pressed',String(tool===st.tool));
       // A surface that says so shows only the tools it has (no greyed-out buttons that do nothing).
       b.hidden=!!s.hideUnused&&b.disabled;
       b.classList.toggle('fa-more',!!kinds&&!b.disabled);
-      const own=s.toolLabels?.[tool],usual=TOOLS.find(t=>t[0]===tool),name=own?own[1]:usual[2];
+      const own=s.toolLabels?.[tool],usual=TOOLS.find(t=>t[0]===tool),name=own?own[1]:(s.toolNames?.[tool]||usual[2]);
       // A surface's own icon may be a small drawing (our own fixed SVG text, never anything from outside).
       const ico=b.querySelector('.fa-ico'),mark=kind?kind[1]:own?own[0]:TOOL_ICON[tool];
       if(String(mark).startsWith('<svg')){if(ico.dataset.mark!==mark){ico.dataset.mark=mark;ico.innerHTML=mark}}
       else{delete ico.dataset.mark;ico.textContent=mark}
-      b.style.order=own&&own[3]!=null?String(own[3]):'';
+      b.style.order=own&&own[3]!=null?String(own[3]):s.toolOrder&&s.toolOrder[tool]!=null?String(s.toolOrder[tool]):'';
       b.querySelector('.fa-name').textContent=name;b.title=name+': '+(own?own[2]:usual[3]);b.setAttribute('aria-label',name);
     }
     // Colors and sizes for this surface. A color of '' means "the page's own color" (shown as ↺).
@@ -637,9 +647,20 @@
     const acts=actionsFn?listOf(actionsFn,actionContext()):[],actSig=itemSig(acts);
     if(actionBox.dataset.sig!==actSig){
       actionBox.dataset.sig=actSig;
-      actionBox.replaceChildren(...acts.map(item=>{const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');return b}));
+      actionBox.replaceChildren(...acts.map(item=>{
+        if(item.spacer){const sp=document.createElement('span');sp.className='fa-spacer';return sp}
+        const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');return b}));
     }
-    actionBox.hidden=!acts.length||bar.hidden;layoutActions();
+    actionBox.hidden=!acts.length||!!s.bare||mode==='hidden';layoutActions();
+    // Extra buttons in the tool column (a lesson's Insert), rebuilt only when something about them changed.
+    const side=extraFn?listOf(extraFn,actionContext()):[],extraSig=itemSig(side);
+    if(toolBox.dataset.extraSig!==extraSig){
+      toolBox.dataset.extraSig=extraSig;
+      for(const old of Array.from(toolBox.children))if(old.dataset.extra)old.remove();
+      for(const item of side){const b=itemButton(item,'fa-tool fa-extra',()=>{closeFly();runItem(item);sync()});b.dataset.extra='1';b.style.order=item.order!=null?String(item.order):'';toolBox.append(b)}
+    }
+    // A lesson can leave out Clear (it moves into its More menu) and the Hide button.
+    clearBtn.hidden=!!s.noClear;minBtn.hidden=!!s.noHide;
     // On a short screen the tools sit two in a row with no names, so the toolbar still fits without scrolling.
     root.classList.remove('fa-compact');
     if(open&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
@@ -1221,6 +1242,8 @@
     // Extra item switches: primary (stands out), danger (red), badge (small count), disabled, hidden.
     // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, top, width} on the screen,
     // or null when the page gives no place (the row then sits at the top of the screen).
+    // setToolActions(fn) — the same kind of items, as buttons in the tool column (after the tools, or in the order each item's `order` says).
+    setToolActions(fn){extraFn=typeof fn==='function'?fn:null;sync()},
     setActions(fn,opts){actionsFn=typeof fn==='function'?fn:null;actionsAnchor=opts&&typeof opts.anchor==='function'?opts.anchor:null;sync()},
     // Where the row of class buttons is on the screen (null while it is hidden).
     actionsRect(){return actionBox.hidden||root.hidden?null:actionBox.getBoundingClientRect()},

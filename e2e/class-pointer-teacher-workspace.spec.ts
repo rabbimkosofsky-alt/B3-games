@@ -149,9 +149,9 @@ test('full screen: the drawing toolbar is the only toolbar and its Switch presen
   // The toolbar has its own strip: the lesson starts to the right of it.
   const barBox = (await bar.boundingBox())!;
   await expect.poll(async () => (await page.locator('#stage').boundingBox())!.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
-  const lesson = bar.locator('[data-action="lesson"]');
-  await expect(lesson).toContainText('Switch presentation');
-  await lesson.click();
+  // Switch presentation is in the More menu of the bottom bar.
+  const moreButton = page.locator('#fttAnnotate [data-action="more"]');
+  await moreButton.click();
   const menu = page.locator('#fttAnnotate .fa-fly.fa-list');
   await expect(menu).toBeVisible();
   await shot(page, 'lesson-menu');
@@ -161,7 +161,6 @@ test('full screen: the drawing toolbar is the only toolbar and its Switch presen
   await menu.getByRole('button', { name: 'Whiteboard', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.isOpen())).toBe(true);
   // Live in full screen: the toolbar shows the red Stop, and the pen draws with the lesson's own tool.
-  await expect(bar.locator('[data-action="stop"]')).toBeVisible();
   // Nothing from the page behind lies on top of the full-screen lesson: where the tabs and the red Stop sit on the page, the lesson is in front.
   expect(await page.evaluate(() => ['.cp-workspace-tabs', '#cpStopBtn'].map(sel => {
     const r = document.querySelector(sel)!.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -170,7 +169,8 @@ test('full screen: the drawing toolbar is the only toolbar and its Switch presen
   // A new whiteboard opens on the pointer/select tool (whiteboard round 1), so nothing is drawn by accident.
   await expect(bar.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (document.getElementById('teacherTool') as HTMLSelectElement).value)).toBe('select');
-  await bar.locator('[data-action="stop"]').click();
+  await moreButton.click();
+  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Stop/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.isOpen())).toBe(false);
   expect(errors).toEqual([]);
   await context.close();
@@ -657,10 +657,10 @@ test('My Screen whiteboard supplies live frames with published pictures and pen 
   await whiteboardSettled(page);
   const box=(await page.locator('#pdfContent').boundingBox())!;await page.mouse.move(box.x+40,box.y+40);await page.mouse.down();await page.mouse.move(box.x+180,box.y+70,{steps:8});await page.mouse.up();await expect.poll(()=>inkCount(page)).toBeGreaterThan(0);const marks=await inkCount(page);
   await expect(page.locator('#studentBoards')).toBeEnabled();
-  await page.getByRole('button',{name:'Student screens',exact:true}).click();
+  await page.getByRole('button',{name:'Student Screens',exact:true}).click();
   // Opening Student screens stops the presentation; back on My screen one button brings back the same board.
   await expect(page.locator('#cpStopBtn')).toBeHidden();
-  await page.getByRole('button',{name:'My screen',exact:true}).click();
+  await page.getByRole('button',{name:'My Whiteboard',exact:true}).click();
   await page.getByRole('button',{name:/Resume presenting/}).click();
   await expect.poll(()=>page.evaluate(()=>(window as any).ClassPointerPdf.isOpen())).toBe(true);
   await expect.poll(()=>inkCount(page)).toBe(marks);expect(await page.evaluate(()=>(window as any).ClassPointerPdf.boardPictureCount())).toBe(1);
@@ -716,7 +716,7 @@ test('Stop sharing stays on the Live bar on every tab and ends the share from on
   await expect(stop).toBeVisible(); await expect(stop).toContainText('Stop sharing my screen');
   expect(await stop.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(220, 38, 38)');
   await shot(page, 'stop-my-screen');
-  for (const name of ['Student screens', 'Student whiteboards']) {
+  for (const name of ['Student Screens', 'Student Whiteboards']) {
     // The student tabs ignore clicks until the class is open (the launch button is enabled).
     await expect(page.locator('#studentBoards')).toBeEnabled();
     await tab(name);
@@ -724,7 +724,7 @@ test('Stop sharing stays on the Live bar on every tab and ends the share from on
     // Opening a student tab stops the teacher's screen share, so students can share and their tiles are live.
     await expect(stopScreen).toBeDisabled(); await expect(stop).toBeHidden();
     await shot(page, 'stop-' + name.replace(/\s/g, '-'));
-    await tab('My screen');
+    await tab('My Whiteboard');
     await expect(page.getByRole('button', { name: /Resume presenting: Shared screen/ })).toBeVisible();
     await page.getByRole('button', { name: /Resume presenting/ }).click();   // the browser asks again which screen to share
     await expect(stopScreen).toBeEnabled(); await expect(stop).toBeVisible();
@@ -811,7 +811,7 @@ test('the Student screens gallery offers the same Point and Pen tools on a scree
   await addPresenceStudent(page, 'pt1', 'Pointer Test Student One');
   await fakeScreenCall(page, 'a'.repeat(64));
   await expect(page.locator('#studentBoards')).toBeEnabled();
-  await page.getByRole('button', { name: 'Student screens' }).click();
+  await page.getByRole('button', { name: 'Student Screens' }).click();
   const grid = page.locator('#boardsView .board-tile');
   await expect(grid).toHaveCount(1);
   await grid.first().click();
