@@ -210,7 +210,7 @@ function init(){
  }
  everyoneLabel.append(everyoneGroup);
  const everyoneStyle=document.createElement('style');
- everyoneStyle.textContent='.cp-everyone-seg{display:flex;flex-wrap:wrap;gap:4px}.cp-everyone-opt{min-height:36px;padding:4px 10px;border:1px solid #b8c6dc;border-radius:8px;background:#f4f7fc;color:#172d49;font:700 13px system-ui,sans-serif;cursor:pointer}.cp-everyone-opt[aria-pressed=true]{background:#234ea8;border-color:#234ea8;color:#fff}';
+ everyoneStyle.textContent='.cp-everyone-seg{display:flex;flex-wrap:wrap;gap:4px}.cp-everyone-opt{min-height:36px;padding:4px 10px;border:1px solid #b8c6dc;border-radius:8px;background:#f4f7fc;color:#172d49;font:700 13px system-ui,sans-serif;cursor:pointer}.cp-everyone-opt[aria-pressed=true]{background:#234ea8;border-color:#234ea8;color:#fff}#cpEveryoneLevel .cp-everyone-opt[aria-pressed=true]{background:#234ea8!important;border-color:#234ea8!important;color:#fff!important}';
  document.head.append(everyoneStyle);
  everyone.append(everyoneLabel,el('span','cp-everyone-help','Nothing = watch only. Pointer, + Highlight and + Pen let students mark your lesson. + Select also lets them pick, move, resize and change the pieces on your whiteboard (inside their own box when you use zones). Change one student below if needed.'));
  sidebar.append(everyone);
