@@ -93,7 +93,7 @@ test('a student\'s whiteboard keeps the fill and the triangle; the worksheet and
 test('student pages load the new toolbar and board scripts (new versions)',()=>{
   const share=read('activity-share.js');
   const toolbarToken=share.match(/annotation-toolbar\.js\?v=([^'"]+)/)[1],boardsToken=share.match(/student-boards\.js\?v=([^'"]+)/)[1];
-  assert.match(toolbarToken,/^\d{8}-\w+$/);assert.match(boardsToken,/pc1$/);
+  assert.match(toolbarToken,/^\d{8}-\w+$/);assert.match(boardsToken,/^\d{8}-\w+$/);
   for(const page of ['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html','index.html'])
     assert.match(fs.readFileSync(path.join(__dirname,'..',page),'utf8'),/activity-share\.js\?v=\d{8}-\w+/,page);
   assert.match(read('my-files.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);
