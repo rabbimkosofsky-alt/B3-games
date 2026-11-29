@@ -353,5 +353,5 @@ body.teacher-view #pdfNav{z-index:30}
 body.teacher-view .board-pages-row{display:none!important}
 body.teacher-view .board-pages-bar{top:auto;bottom:10px;right:auto;left:10px;align-items:flex-start}
 /* The board fills the area between the tabs and the bottom bar (classroom-annotate.js works out the height). */
-body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){height:var(--cp-stage-fill,70dvh)!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;margin-bottom:0}
+body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){flex:0 0 auto!important;height:var(--cp-stage-fill,70dvh)!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;margin-bottom:0}
 body.teacher-view.cp-actions-row main{overflow-x:hidden}

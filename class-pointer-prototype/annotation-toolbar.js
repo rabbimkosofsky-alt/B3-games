@@ -718,14 +718,14 @@
     if(!text||mode!=='open'){tip.hidden=true;return}
     tip.textContent=text;tip.hidden=false;
     const r=bar.getBoundingClientRect(),right=r.left+r.width/2>window.innerWidth/2;
-    tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.bottom-40))+'px';
+    tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.top+70))+'px';
     clearTimeout(showTip.timer);showTip.timer=setTimeout(()=>{tip.hidden=true},4500);
   }
 
   function openBar(auto){
     if(!visible())return;
     autoOpened=!!auto;mode='open';sync();
-    const s=surface();showTip(typeof s.label==='function'?s.label():s.label);
+    const s=surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label);
   }
   function minimize(){
     if(mode==='hidden')return;
