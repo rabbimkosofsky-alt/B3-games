@@ -218,7 +218,14 @@
     // The tile the teacher opened: its prize, big, and (for the teacher) who got it.
     if(v.openTile!=null){
       const t=v.tiles[v.openTile],k=C.KINDS[t.kind],pop=el('div','cp-quiz-pop');
-      pop.append(el('div','cp-quiz-pop-icon',k.icon),el('div','cp-quiz-pop-prize',C.prizeText(t)));
+      // A tile with a question (Chumash drills): the question first; the answer guide only on the teacher's screen.
+      if(t.q){
+        pop.classList.add('cp-quiz-has-q');
+        pop.append(el('div','cp-quiz-q-head',(t.rashi?'Rashi question':'Question')+(t.qp?' · '+t.qp:'')),el('div','cp-quiz-q',t.q));
+        const guide=teacher?board.tiles[v.openTile]?.a:'';
+        if(guide)pop.append(el('p','cp-quiz-answer','Answer (only you see this): '+guide));
+        pop.append(el('div','cp-quiz-q-prize',k.icon+' '+C.prizeText(t)));
+      }else pop.append(el('div','cp-quiz-pop-icon',k.icon),el('div','cp-quiz-pop-prize',C.prizeText(t)));
       if(k.help)pop.append(el('p',null,k.help));
       if(teacher){
         const ask=el('div','cp-tool-row cp-quiz-who');
@@ -244,9 +251,13 @@
   function award(team,other){if(board.openTile==null)return;if(C.award(board,board.openTile,team,other)){pending=null;quizChanged()}}
   function quizChanged(){saveBoard();sendAll(quizOn&&board?C.quizWire(board):{type:'tools-quiz',on:false});renderQuiz()}
   let setupCard=null;
+  // questions: [{q,a,p,r}] from the Chumash drills, with a label (e.g. the perek) – each tile then asks one.
+  let setupQuestions=null;
   function openQuizSetup(){
     if(!setupCard)setupCard=card('cp-quiz-setup','🏆 Quiz board',()=>{setupCard.root.hidden=true});
     const b=setupCard.body;b.replaceChildren(el('p','cp-tool-small','Teams take turns: ask a question (out loud, or from the text). Open a tile and choose who got it. Some tiles hide surprises: Double, Steal, Swap, Oops, Bonus.'));
+    const useQ=el('input');useQ.type='checkbox';useQ.checked=!!setupQuestions?.list.length;
+    if(setupQuestions?.list.length){const l=el('label','cp-tool-check');l.append(useQ,document.createTextNode(' Each tile asks a question: '+setupQuestions.label+' ('+setupQuestions.list.length+')'));b.append(l)}
     const teams=el('select');for(let i=2;i<=6;i++){const o=el('option',null,i+' teams');o.value=String(i);teams.append(o)}
     const names=el('div','cp-quiz-names');
     const drawNames=()=>{const keep=[...names.querySelectorAll('input')].map(i=>i.value);names.replaceChildren();for(let i=0;i<Number(teams.value);i++){const n=el('input');n.maxLength=24;n.placeholder='Team '+(i+1);n.value=keep[i]||'';n.setAttribute('aria-label','Name of team '+(i+1));names.append(n)}};
@@ -255,7 +266,7 @@
     const sur=el('label','cp-tool-check'),surIn=el('input');surIn.type='checkbox';surIn.checked=true;sur.append(surIn,document.createTextNode(' Surprise tiles'));
     const row=el('div','cp-tool-row');row.append(teams,tiles);
     const go=el('div','cp-tool-row');
-    go.append(button('Start the board',()=>{board=C.newBoard({tiles:Number(tiles.value),teams:Number(teams.value),names:[...names.querySelectorAll('input')].map(i=>i.value),surprises:surIn.checked,seed:random(2**31)});start()},'primary'));
+    go.append(button('Start the board',()=>{board=C.newBoard({tiles:Number(tiles.value),teams:Number(teams.value),names:[...names.querySelectorAll('input')].map(i=>i.value),surprises:surIn.checked,seed:random(2**31),questions:useQ.checked?setupQuestions?.list:null});start()},'primary'));
     const old=savedBoard();
     if(old&&old.tiles.some(t=>!t.open))go.append(button('Go on with the last board',()=>{board=old;start()}));
     b.append(row,names,sur,go);setupCard.root.hidden=false;
@@ -263,15 +274,52 @@
   }
   function openQuiz(){if(board&&quizOn){quizSmall=false;renderQuiz()}else openQuizSetup()}
 
+  // ======================= 📋 Card: a question or "put in order" on every screen =======================
+  let qcard=null,qcardBox=null;
+  function ensureCard(){if(!qcardBox)qcardBox=card('cp-qcard','📋 Card',()=>{if(teacher)closeCard();else qcardBox.root.hidden=true})}
+  function renderCard(v){
+    ensureCard();
+    if(!v||!v.on){qcardBox.root.hidden=true;return}
+    const b=qcardBox.body;qcardBox.title.textContent='📋 '+(v.title||'Card');b.replaceChildren();
+    if(v.prompt)b.append(el('p','cp-qcard-prompt',v.prompt));
+    if(v.items.length){const ol=el('ol','cp-qcard-items'+(v.kind==='order'?' cp-qcard-letters':''));v.items.forEach(x=>ol.append(el('li',null,x)));b.append(ol)}
+    if(v.shown){
+      const box=el('div','cp-qcard-answer');box.append(el('strong',null,v.kind==='order'?'The right order':'Answer'));
+      if(v.answerItems.length){const ol=el('ol');v.answerItems.forEach(x=>ol.append(el('li',null,x)));box.append(ol)}
+      if(v.answer)box.append(el('p',null,v.answer));
+      b.append(box);
+    }
+    if(teacher){
+      if(!v.shown){
+        const guide=el('div','cp-qcard-guide');guide.append(el('strong',null,'Only you see this:'));
+        if(qcard.answerItems?.length){const ol=el('ol');qcard.answerItems.forEach(x=>ol.append(el('li',null,x)));guide.append(ol)}
+        if(qcard.answer)guide.append(el('p',null,qcard.answer));
+        b.append(guide);
+      }
+      const row=el('div','cp-tool-row');
+      if(!v.shown)row.append(button('Show the class the answer',()=>{qcard.shown=true;cardChanged()},'primary'));
+      row.append(button('Close',closeCard));b.append(row);
+    }
+    qcardBox.root.hidden=false;
+  }
+  const cardView=()=>C.cleanCard(C.cardWire(qcard));
+  function cardChanged(){sendAll(C.cardWire(qcard));renderCard(cardView())}
+  function closeCard(){qcard=null;cardChanged()}
+
   // ======================= messages =======================
   window.ClassPointerTools={
     open(kind){if(!teacher)return;if(kind==='timer')openTimer();else if(kind==='wheel')openWheel();else if(kind==='quiz')openQuiz()},
+    // Teacher: show a card {kind:'question'|'order', title, prompt, items, answer, answerItems} to the class.
+    card(c){if(!teacher||!c)return;qcard={...c,id:Math.random().toString(36).slice(2,10),shown:false};cardChanged()},
+    // Teacher: open the quiz board's setup with these questions ready ([{q,a,p,r}], label).
+    quizQuestions(list,label){if(!teacher)return;setupQuestions={list:Array.isArray(list)?list:[],label:String(label||'')};quizOn=false;if(board)quizChanged();openQuizSetup()},
     // Student: what the teacher sent. True when it was a class-tools message.
     fromTeacher(message){
       if(teacher||!message||typeof message.type!=='string'||!message.type.startsWith('tools-'))return false;
       if(message.type==='tools-timer'){const t=C.cleanTimer(message);if(t){timer=t.on?{running:t.running,endsAt:Date.now()+t.left,left:t.left,total:t.total,label:t.label}:null;rang=!!timer&&t.left<=0;drawTimer()}}
       else if(message.type==='tools-wheel'){const w=C.cleanSpin(message);if(w){if(!w.on){wheel=null;shownSpin='';if(wheelCard)wheelCard.root.hidden=true}else{const first=!wheel||wheelCard?.root.hidden;wheel=w;showWheel(w);if(first||w.spin&&!w.spin.done)wheelCard.root.hidden=false}}}
       else if(message.type==='tools-quiz'){const q=C.cleanQuiz(message);if(q){studentQuiz=q;quizOn=q.on;renderQuiz()}}
+      else if(message.type==='tools-card'){const c=C.cleanCard(message);if(c)renderCard(c)}
       return true;
     },
     // Teacher: a student who comes in late sees what is on (a finished spin stands still at its name).
@@ -281,7 +329,8 @@
       if(timer)send(C.timerWire(timer,Date.now()));
       if(wheel)send({...wheelWire(),spin:wheel.spin?{...wheel.spin,done:true}:null});
       if(board&&quizOn)send(C.quizWire(board));
+      if(qcard)send(C.cardWire(qcard));
     },
-    reset(){timer=null;drawTimer();wheel=null;shownSpin='';if(wheelCard)wheelCard.root.hidden=true;studentQuiz=null;quizOn=false;renderQuiz()}
+    reset(){timer=null;drawTimer();if(qcardBox)qcardBox.root.hidden=true;wheel=null;shownSpin='';if(wheelCard)wheelCard.root.hidden=true;studentQuiz=null;quizOn=false;renderQuiz()}
   };
 })();

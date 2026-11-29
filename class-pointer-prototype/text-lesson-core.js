@@ -42,7 +42,7 @@
     const from=Number(choice.from)||0,to=Number(choice.to)||0;
     const range=from>0?(':'+from+(to>from?'-'+to:'')):'';
     const label=from>0?(':'+from+(to>from?'–'+to:'')):'';
-    return {ref:b.sefaria+' '+c+range,title:(b.kind==='mishna'?'Mishnah ':'')+b.name+' '+c+label,heTitle:(b.kind==='mishna'?'משנה ':'')+b.he+' '+hebNum(c),kind:b.kind,book:b,first:from>0?from:1};
+    return {chapter:c,ref:b.sefaria+' '+c+range,title:(b.kind==='mishna'?'Mishnah ':'')+b.name+' '+c+label,heTitle:(b.kind==='mishna'?'משנה ':'')+b.he+' '+hebNum(c),kind:b.kind,book:b,first:from>0?from:1};
   }
   const apiUrl=(ref,lang,title)=>'https://www.sefaria.org/api/v3/texts/'+encodeURIComponent(ref)+'?version='+lang+(title?'|'+encodeURIComponent(title):'')+'&return_format=default';
   // Sefaria text (HTML with footnotes) as plain text.

@@ -19,7 +19,8 @@
   // ---------- shared: paint the lesson page (words in each student's color, filled-in translations) ----------
   let view={id:null,on:false,fills:{},words:[],canPick:false,turn:false};
   function paint(){
-    const doc=inner();if(!doc||!view.on)return;
+    // While the page is being made again (new lines, new view) it may not have a head yet: paint once it is there.
+    const doc=inner();if(!doc||!doc.head||!doc.body||!view.on)return;
     if(!doc.getElementById('cp-text-style')){
       const st=doc.createElement('style');st.id='cp-text-style';
       st.textContent='.w.cp-hover{background-image:linear-gradient(#33415533,#33415533);box-shadow:0 0 0 2px #64748b88}.cp-picked{border-radius:5px}'
@@ -163,9 +164,9 @@
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
-    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
+    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
       look:savedLook(),fontBase:new URL('fonts/',location.href).href};
-    chosen.clear();perm.turn=null;splitting=false;
+    chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];
     await show();
   }
   // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
@@ -246,6 +247,7 @@
           +'<td><button type="button" data-turn="'+escapeHtml(key)+'"'+(perm.turn===key?' class="on"':'')+'>Choose</button>'+(n?'<button type="button" data-clear="'+escapeHtml(key)+'" aria-label="Clear '+escapeHtml(m.name)+'\'s words">✕</button>':'')+'</td></tr>'}).join('')
         :'<tr><td class="helper">No students yet.</td></tr>')+'</tbody></table>'
       +(chosen.size?'<button type="button" data-a="clear-all">Clear everyone\'s words</button>':'')
+      +drillsHtml()
       +lookHtml()
       +'</div>';
     if(collapsed)p.classList.add('collapsed');
@@ -275,6 +277,51 @@
       +range('width',(window.ClassPointerIcons?.wider?'<span class="cp-text-ico">'+window.ClassPointerIcons.wider+'</span>':'')+'Width of the text',T.LOOK_LIMITS.width,20,' px')
       +'<p class="helper">Students see the same. Changing the view makes the page again, so drawings on it start fresh.</p></details>';
   }
+  // ---- Chumash drills (chumash-drills.js, from the B5 WT class site) ----
+  const D=window.ClassPointerDrills;
+  const drillState={open:false,whole:false,kind:null};
+  let taitchQueue=[];
+  function drillSets(){
+    if(!D||!lesson?.chapter)return null;
+    const all=D.setsFor(window.ClassPointerDrillsData,lesson.book,lesson.chapter);
+    if(!all||drillState.whole)return all;
+    const ns=lesson.segments.map(s=>s.n).filter(Number.isFinite);
+    return ns.length?D.forPesukim(all,Math.min(...ns),Math.max(...ns)):all;
+  }
+  function drillsHtml(){const sets=drillSets();return sets?D.panelHtml(sets,{...drillState,taitchLeft:taitchQueue.length}):''}
+  function runDrill(id){
+    const [kind,which]=id.split(':'),sets=drillSets();if(!sets)return;
+    const where=lesson.heTitle;
+    if(kind==='taitch'&&(which==='next'||which==='rest')){
+      const take=which==='next'?taitchQueue.splice(0,1):taitchQueue.splice(0);
+      for(const {key,meaning} of take)lesson.fills[key]=T.cleanFill(meaning);
+      view.fills={...lesson.fills};publish();renderPanel();return;
+    }
+    if(kind==='quiz'){window.ClassPointerTools?.quizQuestions(sets.questions,lesson.title);return}
+    const item=sets[kind]?.[Number(which)];if(!item)return;
+    if(kind==='who')return window.ClassPointerPoll?.ask?.(D.whoPoll(item,where));
+    if(kind==='words')return window.ClassPointerPoll?.ask?.(D.wordPoll(item,where));
+    if(kind==='order')return window.ClassPointerTools?.card(D.orderCard(item,where));
+    if(kind==='questions')return window.ClassPointerTools?.card(D.questionCard(item,where));
+    if(kind==='taitch'){
+      // The translation lines become the taitch pieces; the meanings are written in one by one (Next meaning).
+      const seg=lesson.segments.findIndex(s=>s.n===D.heVal(item.p));
+      if(seg<0){B.status('That taitch is for pasuk '+item.p+'. Load the text with that pasuk to use it.');return}
+      const plan=D.taitchPlan(lesson.segments[seg].he,item.pairs);
+      if(!plan){B.status('The taitch pieces do not match the words of this text.');return}
+      lesson.splits[seg]=plan.splits;
+      for(const key of Object.keys(lesson.fills))if(key.split('.')[0]===String(seg))delete lesson.fills[key];
+      taitchQueue=plan.rows.map(r=>({key:seg+'.'+r.row,meaning:r.meaning}));
+      lesson.translation='fill';splitting=false;
+      void show().then(()=>{renderPanel();publish()});
+      B.status('Pasuk '+item.p+': the lines follow the taitch. Ask the class, then click Next meaning.');
+    }
+  }
+  document.addEventListener('toggle',event=>{
+    const d=event.target;if(!d?.classList)return;
+    if(d.classList.contains('cp-drills'))drillState.open=d.open;
+    else if(d.classList.contains('cp-drill-kind')&&d.open)drillState.kind=d.dataset.drillKind;
+  },true);
   // Drag the panel by its title to see the text under it; the place is remembered in this browser.
   function placePanel(p){
     try{const at=JSON.parse(localStorage.getItem('cpTextPanelAt')||'null');if(at&&Number.isFinite(at.x)&&Number.isFinite(at.y))moveTo(p,at.x,at.y)}catch{}
@@ -297,6 +344,7 @@
     const t=event.target.closest('button');if(!t)return;
     const a=t.dataset.a;
     if(a==='fold'){p.classList.toggle('collapsed');renderPanel();return}
+    if(t.dataset.drill){runDrill(t.dataset.drill);return}
     if(a==='split'){splitting=!splitting;renderPanel();paint();if(splitting)B.status('Change the lines: click a word to start a new line there.');return}
     if(a==='done'){perm.turn=null;publish();renderPanel();return}
     if(a==='clear-all'){chosen.clear();publish();renderPanel();return}
@@ -308,6 +356,7 @@
     const t=event.target;
     if(t.dataset.a==='tr'){lesson.translation=t.value;splitting=false;void show();return}
     if(t.dataset.look){setLook(t.dataset.look,t.type==='checkbox'?t.checked:t.value);return}
+    if('drillAll' in t.dataset){drillState.whole=t.checked;renderPanel();return}
     if(t.name==='cpWordsPolicy'){perm.policy=t.value;publish();renderPanel();return}
     if(t.dataset.sel){const s=new Set(perm.selected);t.checked?s.add(t.dataset.sel):s.delete(t.dataset.sel);perm.selected=[...s];publish();renderPanel()}
   });

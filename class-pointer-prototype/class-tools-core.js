@@ -62,13 +62,17 @@
   const TEAM_COLORS=['#2563eb','#dc2626','#16a34a','#9333ea','#ea580c','#0891b2'];
   // A small seeded random, so a board can be made again from its seed (and tests are steady).
   function rng(seed){let a=seed>>>0||1;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
-  function newBoard({tiles=16,teams=2,names=[],surprises=true,seed=Date.now()}={}){
+  function newBoard({tiles=16,teams=2,names=[],surprises=true,seed=Date.now(),questions=null}={}){
     tiles=clampInt(tiles,6,30,16);teams=clampInt(teams,2,6,2);
     const r=rng(seed),list=[];
     // About one tile in four is a surprise; the rest are 10–50 points.
     const extra=surprises?['double','steal','swap','oops','bonus','steal','double'].slice(0,Math.max(2,Math.round(tiles/4))):[];
     for(let i=0;i<tiles;i++)list.push(i<extra.length?{kind:extra[i],value:extra[i]==='bonus'?50:extra[i]==='steal'?20:extra[i]==='oops'?10:0}:{kind:'points',value:10*(1+Math.floor(r()*5))});
     for(let i=list.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
+    // Questions go on the tiles in a shuffled order (as many as there are tiles; more tiles than questions: some tiles have none).
+    const qs=Array.isArray(questions)?questions.filter(x=>x&&typeof x.q==='string'&&x.q.trim()).map(x=>({q:cleanText(x.q,300),a:cleanText(x.a,400),p:cleanText(x.p,12),r:!!x.r})):[];
+    for(let i=qs.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]]}
+    list.forEach((t,i)=>{if(qs[i])Object.assign(t,{q:qs[i].q,a:qs[i].a,qp:qs[i].p,rashi:qs[i].r})});
     return{id:'q'+seed.toString(36),teams:Array.from({length:teams},(_,i)=>({name:cleanText(names[i],24)||'Team '+(i+1),score:0,color:TEAM_COLORS[i]})),
       tiles:list.map(t=>({...t,open:false,by:null})),openTile:null,history:[]};
   }
@@ -100,7 +104,7 @@
     if(!board)return{type:'tools-quiz',on:false};
     return{type:'tools-quiz',on:true,id:board.id,openTile:board.openTile,
       teams:board.teams.map(t=>({name:t.name,score:t.score,color:t.color})),
-      tiles:board.tiles.map((t,i)=>t.open||board.openTile===i?{open:t.open,kind:t.kind,value:t.value,by:t.by}:{open:false})};
+      tiles:board.tiles.map((t,i)=>t.open||board.openTile===i?{open:t.open,kind:t.kind,value:t.value,by:t.by,...(board.openTile===i&&t.q?{q:t.q,qp:t.qp||'',rashi:!!t.rashi}:{})}:{open:false})};
   }
   function cleanQuiz(m){
     if(!m||m.type!=='tools-quiz')return null;
@@ -109,13 +113,28 @@
     const teams=m.teams.map((t,i)=>({name:cleanText(t?.name,24)||'Team '+(i+1),score:clampInt(t?.score,0,1e6,0),color:TEAM_COLORS[i]}));
     const tiles=m.tiles.map(t=>{
       if(!t||!KINDS[t.kind])return{open:false};
-      return{open:t.open===true,kind:t.kind,value:clampInt(t.value,0,1000,0),by:Number.isInteger(t.by)&&t.by>=0&&t.by<teams.length?t.by:null};
+      const q=cleanText(t.q,300);
+      return{open:t.open===true,kind:t.kind,value:clampInt(t.value,0,1000,0),by:Number.isInteger(t.by)&&t.by>=0&&t.by<teams.length?t.by:null,...(q?{q,qp:cleanText(t.qp,12),rashi:t.rashi===true}:{})};
     });
     const openTile=Number.isInteger(m.openTile)&&m.openTile>=0&&m.openTile<tiles.length?m.openTile:null;
     return{on:true,id:m.id,teams,tiles,openTile};
   }
+  // ---------- Card ----------
+  function cardWire(c){
+    if(!c)return{type:'tools-card',on:false};
+    return{type:'tools-card',on:true,id:c.id,kind:c.kind,title:c.title,prompt:c.prompt||'',items:c.items||[],shown:!!c.shown,
+      ...(c.shown?{answer:c.answer||'',answerItems:c.answerItems||[]}:{})};
+  }
+  function cleanCard(m){
+    if(!m||m.type!=='tools-card')return null;
+    if(m.on===false)return{on:false};
+    if(typeof m.id!=='string'||m.id.length>40||(m.kind!=='order'&&m.kind!=='question'))return null;
+    const list=v=>Array.isArray(v)?v.slice(0,12).map(x=>cleanText(x,200)).filter(Boolean):[];
+    return{on:true,id:m.id,kind:m.kind,title:cleanText(m.title,120),prompt:cleanText(m.prompt,400),items:list(m.items),shown:m.shown===true,
+      answer:m.shown===true?cleanText(m.answer,400):'',answerItems:m.shown===true?list(m.answerItems):[]};
+  }
   const prizeText=t=>t.kind==='points'?t.value+' points':KINDS[t.kind].label;
 
   return{mmss,clampInt,cleanText,timerLeft,timerWire,cleanTimer,TIMER_MAX,cleanNames,wheelAngle,cleanSpin,WHEEL_MAX,
-    KINDS,TEAM_COLORS,newBoard,needsOther,award,undo,quizWire,cleanQuiz,prizeText};
+    KINDS,TEAM_COLORS,newBoard,needsOther,award,undo,quizWire,cleanQuiz,prizeText,cardWire,cleanCard};
 });

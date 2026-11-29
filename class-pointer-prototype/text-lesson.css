@@ -45,3 +45,16 @@
 .cp-text-look fieldset label{flex-wrap:wrap}
 .cp-text-look input[type=color]{width:34px;height:24px;padding:0;border:1px solid #cbd5e1;border-radius:6px;background:none}
 .cp-text-ico{display:inline-flex;vertical-align:-5px;margin-right:6px}.cp-text-ico svg{width:20px;height:20px}
+/* Chumash drills (chumash-drills.js) */
+.cp-drills{border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px}
+.cp-drills>summary{cursor:pointer;font-weight:600;padding:2px 0}
+.cp-drills[open]{display:flex;flex-direction:column;gap:6px}
+.cp-drill-kind{border-top:1px solid #f1f5f9;padding-top:4px}
+.cp-drill-kind>summary{cursor:pointer;font-weight:600;font-size:13px}
+.cp-drill-kind ol{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:220px;overflow:auto}
+.cp-drill-kind li{display:flex;align-items:center;gap:6px;font-size:13px}
+.cp-drill-p{flex:none;min-width:26px;text-align:center;font-weight:700;color:#7c6a46;background:#fef3c7;border-radius:6px;padding:0 4px;direction:rtl}
+.cp-drill-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-drill-t [dir=rtl]{font-family:"Frank Ruhl Libre","SBL Hebrew","Times New Roman",serif;font-size:15px}
+.cp-text-body .cp-drill-kind li button{flex:none;padding:2px 8px;min-height:26px;font-size:12px}
+.cp-text-row2{display:flex;gap:6px}.cp-text-row2 button:first-child{flex:1}
