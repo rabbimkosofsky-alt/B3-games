@@ -369,7 +369,7 @@
     preview(true);
   }
 
-  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, parse: C.parseSendOutcome }; // lets tests check which route a send takes
+  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes
   injectUi();
   autoOpen();
 })();

@@ -66,3 +66,23 @@ test('page pins script versions so stale cached copies cannot run', () => {
   const page = read('record_pesukim/teacher.html');
   for (const f of ['weekly-practice-marks-core.js', 'weekly-nigri-roster.js', 'weekly-nigri.js']) assert.match(page, new RegExp(f.replace('.', '[.]') + '[?]v=[0-9]'));
 });
+
+// ---- name matching: a different spelling no longer drops a boy silently ----
+test('a boy spelled differently is offered as a guess to confirm; a remembered answer is used straight away', async () => {
+  const roster = { rosters: { et: ['leib_wolf', 'ari_greenberg'] }, names: { leib_wolf: 'Wolf Yisroel Arye Leib', ari_greenberg: 'Greenberg Ari' }, classSections: { et: 'B3 ET' }, syncKey: 'k' };
+  const mem = {};
+  const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : stub()), set: () => true, apply: () => stub() });
+  const window = { WeeklyPracticeMarks: require('../shared/weekly-practice-marks-core.js'), NigriNameMatch: require('../sync-to-nigri/nigri-name-match.js'),
+    WEEKLY_NIGRI_ROSTER: roster, __WEEKLY_NIGRI_TEST__: true, localStorage: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } } };
+  const sandbox = { window, firebase: { auth: () => ({}), database: { ServerValue: {} } }, db: {}, document: stub(), location: { search: '' }, console, Date, Promise, studentsMap: {}, setTimeout, URLSearchParams, confirm: () => true };
+  window.document = sandbox.document;
+  vm.runInNewContext(src, sandbox);
+  const { matchNames } = window.__WEEKLY_NIGRI_TEST__;
+  const people = [{ id: 'ari_greenberg', sid: 'ari_greenberg' }];
+  const r = await matchNames('et', people, [{ id: 'p9', name: 'Leib Wolf' }, { id: 'p10', name: 'Totally Different' }]);
+  assert.equal(r.pending.length, 1); assert.equal(r.pending[0].sid, 'leib_wolf'); assert.equal(r.pending[0].id, 'p9');
+  assert.deepEqual(r.unmatched, ['Totally Different']); assert.equal(people.length, 1, 'a guess is never used until the teacher confirms it');
+  const NM = window.NigriNameMatch; await NM.localStore(window.localStorage, 'weeklyMarks').save('et', NM.storeKey('Wolf Yisroel Arye Leib'), 'p9', 'Wolf Yisroel Arye Leib');
+  const again = await matchNames('et', people, [{ id: 'p9', name: 'Leib Wolf' }]);
+  assert.equal(again.pending.length, 0); assert.deepEqual(people.map(x => x.sid), ['ari_greenberg', 'leib_wolf']);
+});
