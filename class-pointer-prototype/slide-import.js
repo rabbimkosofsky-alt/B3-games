@@ -12,8 +12,9 @@
 (function(){
   const Pptx=window.ClassPointerPptx,Pdf=()=>window.ClassPointerPdf;
   if(!Pptx||!document.getElementById('stage'))return;
-  // Students receive pictures of at most 150,000 characters as pieces they can move (student-boards.js); keep under that.
-  const PICTURE_CHARS=148000,TEXT_MIN=.003,TEXT_MAX=.08,SIZES=[.008,.016,.028],MAX_FILE=80*1024*1024,STUDENT_PICTURES=6;
+  // Students receive pictures of at most 150,000 characters each, and at most 900,000 together on a board, as pieces they can
+  // move (student-boards.js). Each picture is made to fit its share of that, so every one stays movable.
+  const PICTURE_CHARS=148000,TEXT_MIN=.003,TEXT_MAX=.08,SIZES=[.008,.016,.028],MAX_FILE=80*1024*1024,STUDENT_PICTURES=40,STUDENT_PICTURE_TOTAL=880000;
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),round=v=>Math.round(v*1e5)/1e5;
   const isRtl=text=>/[֐-׿؀-ۿ]/.test(text);
 
@@ -43,7 +44,7 @@
     });
   }
   // item.bytes -> a data: URL no longer than PICTURE_CHARS, drawn at about `wantPx` across (after the crop), or null.
-  async function encodePicture(item,wantPx,turn){
+  async function encodePicture(item,wantPx,turn,maxChars=PICTURE_CHARS){
     let image;
     try{image=await loadImage(new Blob([item.bytes],{type:item.mime}))}catch(_){return null}
     const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
@@ -66,13 +67,13 @@
       const tries=alpha?['image/png','image/webp:0.85','image/webp:0.6']:['image/jpeg:0.85','image/jpeg:0.7','image/jpeg:0.52','image/jpeg:0.38'];
       for(const spec of tries){
         const[type,q]=spec.split(':'),data=canvas.toDataURL(type,q?Number(q):undefined);
-        if(data.startsWith('data:'+type)&&data.length<=PICTURE_CHARS){canvas.width=0;return data}
+        if(data.startsWith('data:'+type)&&data.length<=maxChars){canvas.width=0;return data}
       }
       // A flat picture with see-through parts is still better as a JPEG on white than not at all, on the last tries.
       if(alpha&&attempt>=4){
         const flat=document.createElement('canvas');flat.width=w;flat.height=h;const f=flat.getContext('2d');f.fillStyle='#fff';f.fillRect(0,0,w,h);f.drawImage(canvas,0,0);
         const data=flat.toDataURL('image/jpeg',.6);flat.width=0;
-        if(data.length<=PICTURE_CHARS){canvas.width=0;return data}
+        if(data.length<=maxChars){canvas.width=0;return data}
       }
       canvas.width=0;
     }
@@ -149,6 +150,7 @@
   // slide -> {strokes, notes:{pictures,dropped,...}}
   async function slideMarks(slide,deck,info,frame){
     const strokes=[],notes={dropped:0,pictureFail:0,pictures:0};
+    const share=Math.max(12000,Math.min(PICTURE_CHARS,Math.floor(STUDENT_PICTURE_TOTAL/Math.max(1,slide.items.filter(i=>i.kind==='picture').length))));
     const full={x:frame.ox,y:frame.oy,w:frame.sw,h:frame.sh};
     if(slide.bg&&!lightBg(slide.bg))strokes.push({tool:'rectangle',color:solid(slide.bg),size:.008,fill:true,points:[{x:round(full.x),y:round(full.y)},{x:round(full.x+full.w),y:round(full.y+full.h)}]});
     for(const item of slide.items){
@@ -161,7 +163,7 @@
         const cx=item.x+item.w/2,cy=item.y+item.h/2,w=turn?item.h*deck.size.h/deck.size.w:item.w,h=turn?item.w*deck.size.w/deck.size.h:item.h;
         const x1=clamp(frame.ox+(cx-w/2)*frame.sw,0,1),y1=clamp(frame.oy+(cy-h/2)*frame.sh,0,1),x2=clamp(frame.ox+(cx+w/2)*frame.sw,0,1),y2=clamp(frame.oy+(cy+h/2)*frame.sh,0,1);
         if(x2-x1<.012||y2-y1<.012)continue;
-        const data=await encodePicture(item,Math.ceil((x2-x1)*1280*1.2),turn);
+        const data=await encodePicture(item,Math.ceil((x2-x1)*1280*1.2),turn,share);
         if(!data){notes.pictureFail++;continue}
         notes.pictures++;
         made=[{tool:'picture',color:'#1f2937',size:.016,points:[{x:round(x1),y:round(y1)},{x:round(x2),y:round(y2)}],image:data}];
@@ -197,7 +199,7 @@
     for(const key in deck.skipped)notes.push(deck.skipped[key]+' '+key+(deck.skipped[key]===1?'':'s')+' left out.');
     if(total.pictureFail)notes.push(total.pictureFail+' picture'+(total.pictureFail===1?'':'s')+' could not be read and '+(total.pictureFail===1?'was':'were')+' left out.');
     if(total.dropped)notes.push(total.dropped+' piece'+(total.dropped===1?'':'s')+' left out because a page holds at most '+info.maxMarks+'.');
-    if(total.manyPictures)notes.push('Students can move the first '+STUDENT_PICTURES+' pictures on a page; more than that are shown to them as a fixed picture.');
+    if(total.manyPictures)notes.push('Students can move the first '+STUDENT_PICTURES+' pictures on a page; any more are shown to them as a fixed picture.');
     return{slides:result.added,pieces:total.pieces,notes,fileName};
   }
 

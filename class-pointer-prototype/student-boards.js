@@ -23,7 +23,7 @@
   const round=value=>Math.round(value*1e4)/1e4;
   // A pasted picture is an ordinary board mark: a rectangle (two corners) that also carries a small picture.
   // So it is added, moved, removed, undone, limited and sent exactly like every other mark.
-  const MAX_IMAGE=150000,MAX_IMAGES=6,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
+  const MAX_IMAGE=150000,MAX_IMAGES=40,MAX_IMAGE_TOTAL=900000,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
   const FULL='This board is full. Clear some marks first.';
   // Paste and Copy (board-clipboard.js). Pages that did not load it get it from beside this file.
   const here=document.currentScript?.src;
@@ -75,6 +75,10 @@
     return out;
   }
   const pictureCount=board=>board.strokes.filter(s=>s.image).length;
+  // A board holds up to MAX_IMAGES pictures, but together no more than MAX_IMAGE_TOTAL characters (what 6 full-size pictures were),
+  // so a board message never gets bigger than it used to. `gone` is a picture being replaced.
+  const pictureChars=(board,gone)=>board.strokes.reduce((n,s)=>n+(s.image&&s!==gone?s.image.length:0),0);
+  const pictureRoom=(board,image,gone)=>pictureCount(board)-(gone&&gone.image?1:0)<MAX_IMAGES&&pictureChars(board,gone)+image.length<=MAX_IMAGE_TOTAL;
   // One teacher-owned activity is copied to every student's independent board.
   // Uploaded pictures remain locked under the boys' marks. Word activities have a
   // separate, editable text object on each boy's board.
@@ -204,7 +208,7 @@
     }
     if(op.type==='board-add'){
       const s=cleanStroke(op.stroke);
-      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&pictureCount(board)>=MAX_IMAGES))return false;
+      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&!pictureRoom(board,s.image)))return false;
       s.by=by;board.strokes.push(s);board.drafts[by]=null;return true;
     }
     // Move or resize one of my own marks without sending it again (a picture stays where it is in the pile).
@@ -230,7 +234,7 @@
       const s=cleanStroke(op.stroke);if(!s)return false;
       const at=typeof op.replaces==='string'?board.strokes.findIndex(item=>item.id===op.replaces):-1;
       if(board.strokes.some((item,i)=>i!==at&&item.id===s.id)||(at<0&&board.strokes.length>=MAX_STROKES))return false;
-      if(s.image&&pictureCount(board)-(at>=0&&board.strokes[at].image?1:0)>=MAX_IMAGES)return false;
+      if(s.image&&!pictureRoom(board,s.image,at>=0?board.strokes[at]:null))return false;
       s.by=op.owner==='student'?'student':'teacher';
       if(at>=0)board.strokes[at]=s;else board.strokes.push(s);
       return true;
@@ -344,7 +348,7 @@
     const page=newPage(id,bg);page.box=cleanBox(rawBox);
     if(activity?.kind==='word')page.text=cleanWord(rawText)||defaultWord();
     if(activity?.kind==='tiles')page.tiles=Tiles.cleanState(activity,rawTiles);
-    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&pictureCount(page)>=MAX_IMAGES)){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
+    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&!pictureRoom(page,s.image))){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
     return page;
   }
   // The board a student gets from the teacher: one page the old way, or the list of pages when there is more than one.
@@ -648,6 +652,7 @@
           const picture=await Clip.encodeImage(payload.blob,{maxChars:MAX_IMAGE});
           // The teacher may have opened another student's board while the picture was being made ready.
           if(!o.open()||o.key()!==key){say('');return}
+          if(!pictureRoom(board,picture.data)){say('This board has no room for another picture. Remove one first.');return}
           const id=newId(o.by[0]);
           o.act({type:'board-add',stroke:{id,tool:'rect',color:COLORS[0],size:SIZE_VALUES[0],points:Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,center:o.point()||undefined}),image:picture.data}});
           say(has(id)?'Picture pasted. Use ✋ Move picture to move it.':FULL);
@@ -1990,10 +1995,10 @@
     if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;
     const clean=[];
     for(const piece of pieces.slice(0,Pages.MAX_PAGES)){
-      const strokes=[],left=[];let images=0;
+      const strokes=[],left=[];
       for(const raw of mergeTextBlocks(piece.strokes||[])){
         const s=strokes.length<MAX_STROKES-1?markToBoardMark(raw):null;
-        if(s&&(!s.image||images<MAX_IMAGES)){if(s.image)images++;strokes.push(s)}else left.push(...(raw.src||[raw]));
+        if(s&&(!s.image||pictureRoom({strokes},s.image))){strokes.push(s)}else left.push(...(raw.src||[raw]));
       }
       let bg='';
       if(left.length||piece.hasBackground){
