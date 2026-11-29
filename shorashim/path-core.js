@@ -51,10 +51,10 @@
 
   function isMastered(rec, word, countFor) { return MASTERY.every(st => countOf(rec, word, st, countFor) > 0); }
 
-  /* Where one word stands. opts.modes = { findShoresh, spotWords } (false turns a step off for the class). */
+  /* Where one word stands. opts.modes = { findShoresh, spotWords } (a step is only part of the path when the teacher turned it on for the class). */
   function wordStatus(rec, word, opts) {
     const countFor = opts.countFor, modes = opts.modes || {}, p = (rec.path && rec.path.weak) || {};
-    const required = STEP_IDS.filter(st => st === 'shoresh' ? (word.rootable && modes.findShoresh !== false) : st === 'spot' ? (word.rootable && modes.spotWords !== false) : true);
+    const required = STEP_IDS.filter(st => st === 'shoresh' ? (word.rootable && modes.findShoresh === true) : st === 'spot' ? (word.rootable && modes.spotWords === true) : true);
     const learned = isLearned(rec, word);
     const has = {}; STEP_IDS.forEach(st => { has[st] = countOf(rec, word, st, countFor) > 0; });
     const need = required.filter(st => !has[st]);

@@ -9,7 +9,7 @@
   if (!C) return;
 
   const MODES = [['findShoresh', 'Find the Shoresh', 'Show a real Chumash word and pick its shoresh from 4 choices.'], ['spotWords', 'Spot the Words', 'Show one shoresh and 4 real words; tap every word that has it.']];
-  const modeOn = id => !(state.settings && state.settings.practiceModes && state.settings.practiceModes[id] === false);
+  const modeOn = id => !!(state.settings && state.settings.practiceModes && state.settings.practiceModes[id] === true); // off until the teacher turns it on
 
   const style = document.createElement('style');
   style.textContent = `
@@ -41,7 +41,7 @@
     }
     const size = C.batchSizeOf(state.settings);
     box.innerHTML = `<h3>🧩 Practice activities &amp; guided path</h3>
-      <p class="mini-note">These apply to this class. Find the Shoresh and Spot the Words only use shorashim the boy has already learned.</p>
+      <p class="mini-note">These apply to this class. Both new activities are off until you turn them on. They only use shorashim the boy has already learned.</p>
       ${MODES.map(([id, name, note]) => `<div class="tp-row"><input type="checkbox" id="tpMode-${id}" ${modeOn(id) ? 'checked' : ''}><label for="tpMode-${id}">${esc(name)}<small>${esc(note)}</small></label></div>`).join('')}
       <div class="tp-batch"><label for="tpBatch">Guided path batch size</label><select id="tpBatch">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${n === size ? ' selected' : ''}>${n} words${n === 5 ? ' (default)' : ''}</option>`).join('')}</select><span class="tp-saved" id="tpSaved" aria-live="polite"></span></div>
       <p class="mini-note">A boy learns one batch, practises it easy to hard until every word is mastered, and only then gets the next batch. A batch he is already working on keeps its size.</p>`;

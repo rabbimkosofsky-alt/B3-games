@@ -5,7 +5,7 @@
                         has it, then press Check. Points are partial: one for every word judged right.
    After each answer the shoresh letters are highlighted inside the word.
    Answers count toward mastery (practice stages "shoresh" / "spot") and toward the daily word points.
-   The teacher can turn each mode on or off for the class (settings.practiceModes).
+   The teacher turns each mode on for the class (settings.practiceModes); both are OFF until then.
    Loaded after practice-activities.js, shoresh-bank.js, shorashim-words.js. */
 (function () {
   'use strict';
@@ -15,7 +15,7 @@
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const MODES = { findShoresh: 'Find the Shoresh', spotWords: 'Spot the Words' };
 
-  const modeOn = id => { try { const m = db.settings && db.settings.practiceModes; return !(m && m[id] === false); } catch (e) { return true; } };
+  const modeOn = id => { try { const m = db.settings && db.settings.practiceModes; return !!(m && m[id] === true); } catch (e) { return false; } };
 
   /* rootId -> { root, keys:[learned item keys] }, only for words the student has learned. */
   function learnedRoots() {

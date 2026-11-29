@@ -4,7 +4,7 @@ const M = require('../shorashim/mastery-core.js');
 const C = require('../shorashim/path-core.js');
 
 const words = n => Array.from({ length: n }, (_, i) => ({ id: 'shorashim:w' + i, keys: ['shorashim:w' + i], rootable: i % 2 === 0 }));
-const opts = (extra) => ({ countFor: M.countFor, batchSize: 5, modes: {}, ...(extra || {}) });
+const opts = (extra) => ({ countFor: M.countFor, batchSize: 5, modes: { findShoresh: true, spotWords: true }, ...(extra || {}) });
 const learn = (rec, w) => { rec.cards = rec.cards || {}; w.keys.forEach(k => { rec.cards[k] = { itemKey: k, learnedAt: 1000 }; }); };
 const did = (rec, w, ...stages) => stages.forEach(s => M.recordPractice(rec, w.keys[0], s));
 
@@ -127,4 +127,12 @@ test('summary for the teacher page', () => {
   const rec = {}, ws = words(20);
   const s = C.summaryFor(rec, ws, opts(), 123);
   assert.equal(s.batch, 1); assert.equal(s.size, 5); assert.equal(s.step, 'Learning new words'); assert.equal(s.at, 123);
+});
+
+test('Find the Shoresh and Spot the Words are not part of the path until the teacher turns them on', () => {
+  const rec = {}, ws = words(20);
+  C.nextStep(rec, ws, opts({ modes: {} })); ws.slice(0, 5).forEach(w => learn(rec, w));
+  const st = C.wordStatus(rec, ws[0], opts({ modes: {} }));
+  assert.ok(!st.required.includes('shoresh') && !st.required.includes('spot'));
+  assert.ok(C.wordStatus(rec, ws[0], opts()).required.includes('shoresh'));
 });

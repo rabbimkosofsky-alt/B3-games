@@ -14,7 +14,7 @@
   let cache = { sig: '', words: [], byKey: new Map() }, pathRun = false, celebrate = '', saveTimer = null;
 
   const rec = () => { try { return student(); } catch (e) { return null; } };
-  const modes = () => ({ findShoresh: !window.B3Shoresh || window.B3Shoresh.modeOn('findShoresh'), spotWords: !window.B3Shoresh || window.B3Shoresh.modeOn('spotWords') });
+  const modes = () => ({ findShoresh: !!window.B3Shoresh && window.B3Shoresh.modeOn('findShoresh'), spotWords: !!window.B3Shoresh && window.B3Shoresh.modeOn('spotWords') });
   const opts = () => ({ countFor: M.countFor, batchSize: C.batchSizeOf(db.settings), modes: modes() });
   function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { saveDB(); } catch (e) { /* offline */ } }, 1200); }
 
