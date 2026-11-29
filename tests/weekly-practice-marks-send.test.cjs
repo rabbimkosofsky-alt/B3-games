@@ -10,7 +10,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const src = read('record_pesukim/weekly-nigri.js');
 
 test('the file defines each function once (no pasted-twice code)', () => {
-  for (const name of ['injectUi', 'openModal', 'rashiForWeek', 'preview', 'render', 'send', 'sendToNigri', 'isOwnerNow']) {
+  for (const name of ['injectUi', 'openModal', 'rashiForWeek', 'preview', 'render', 'send', 'retry', 'unlock', 'wakeNigri', 'deliver', 'matchNames', 'autoOpen', 'sendToNigri', 'isOwnerNow']) {
     const n = src.split('function ' + name + '(').length - 1;
     assert.equal(n, 1, name + ' appears ' + n + ' times');
   }
