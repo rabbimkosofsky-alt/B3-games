@@ -33,8 +33,11 @@ const marks = (page: Page) => page.evaluate(() => ((window as any).ClassPointerB
 const strip = (page: Page) => page.locator('#fttAnnotate .fa-textbar');
 // Start words with the Text tool: wait for the tool and its drawing area, and click again if a slow machine missed the first click.
 async function startWords(page: Page, fx: number, fy: number) {
-  await page.locator('#fttAnnotate .fa-tool[data-tool="text"]').click();
-  await expect(page.locator('#fttAnnotate .fa-tool[data-tool="text"]')).toHaveAttribute('aria-pressed', 'true');
+  const text = page.locator('#fttAnnotate .fa-tool[data-tool="text"]');
+  await expect(async () => {
+    if ((await text.getAttribute('aria-pressed')) !== 'true') await text.click({ timeout: 2000 });
+    await expect(text).toHaveAttribute('aria-pressed', 'true', { timeout: 1500 });
+  }).toPass({ timeout: 20000 });
   await expect(page.locator('#fttAnnotate .fa-capture')).toBeVisible();
   await expect(async () => {
     const b = (await board(page).boundingBox())!;
