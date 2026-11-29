@@ -12,7 +12,9 @@ const {reconcileTeacher,reconcileStudent,WORKSPACE}=require('./teacher-student-i
 if(!admin.apps.length)admin.initializeApp();
 const storeFor=db=>({get:async p=>(await db.ref(p).once('value')).val(),update:u=>db.ref().update(u)});
 exports.storeFor=storeFor;
-const options={region:'us-central1',instance:'b3-games-default-rtdb',memory:'256MiB'};
+// The database instance follows the project this is deployed to (production b3-games, or the staging project).
+const project=process.env.GCLOUD_PROJECT||'b3-games';
+const options={region:'us-central1',instance:project+'-default-rtdb',memory:'256MiB'};
 const root='/b3Games/workspaces/'+WORKSPACE;
 // A teacher is added, removed, switched on/off, or given/lost a class.
 exports.teacherStudentIndexOnTeacher=onValueWritten({...options,ref:root+'/teachers/{uid}'},
