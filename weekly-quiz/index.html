@@ -492,10 +492,10 @@ async function playStudentAudioChunk(text){
 // not available (for example on staging).
 let speakGen=0,readToken=0,reading=false;
 function waitSpeechDone(){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(!window.speechSynthesis||(!speechSynthesis.speaking&&!speechSynthesis.pending&&Date.now()-t0>350)||Date.now()-t0>30000)return r();setTimeout(tick,120);};setTimeout(tick,120);});}
-async function speakEnglishPart(txt){
-  const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean)return;
-  if(SYNTHESIZE_SPEECH_URL){try{await playStudentAudioChunk(clean);return;}catch(e){console.warn('Natural voice unavailable, using browser speech:',e);}}
-  if(window.FTTAudio&&window.FTTAudio.speak(clean,{force:true}))await waitSpeechDone();
+async function speakEnglishPart(text){
+  text=String(text||'').replace(/\s+/g,' ').trim();if(!text)return;
+  if(SYNTHESIZE_SPEECH_URL){try{await playStudentAudioChunk(text);return;}catch(e){console.warn('Natural voice unavailable, using browser speech:',e);}}
+  if(window.FTTAudio&&window.FTTAudio.speak(text,{force:true}))await waitSpeechDone();
 }
 function stopSpeaking(){
   speakGen++;readToken++;
