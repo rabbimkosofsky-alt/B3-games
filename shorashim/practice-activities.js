@@ -9,7 +9,9 @@
   'use strict';
   const M = window.ShorashimMastery;
   const $ = id => document.getElementById(id);
-  const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
+  // A plain, even-weight block Hebrew font: the stroke arrows (trace-strokes.js) describe block letters, so they would
+  // be wrong on a slanted handwriting font.
+  const TRACE_FONT = '"Varela Round","Rubik","Heebo","Arial Hebrew",Arial,sans-serif';
   const NIKUD = /[֑-ׇ]/g;
   let run = null; // the running activity, so a new one cleanly replaces it
   // Every answer is announced so the guided path (and anything else) can learn which words were missed.
