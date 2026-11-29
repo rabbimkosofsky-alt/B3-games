@@ -32,12 +32,14 @@ test.before(async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.database();
     const data = {
-      'b3Games/students/synthetic_one/profile': { name: 'Synthetic One', active: true, classId: 'alpha' },
-      'b3Games/students/synthetic_two/profile': { name: 'Synthetic Two', active: true, classId: 'beta' },
+      'b3Games/students/synthetic_one/profile': { name: 'Synthetic One', active: true },
+      'b3Games/students/synthetic_two/profile': { name: 'Synthetic Two', active: true },
       [`${W}/classes/alpha`]: { name: 'Alpha', active: true, members: { synthetic_one: { active: true } }, toolGrants: { 'class-pointer': true, chazara: true } },
       [`${W}/classes/beta`]: { name: 'Beta', active: true, members: { synthetic_two: { active: true } }, toolGrants: { 'class-pointer': true } },
       [`${W}/teachers/teacher_alpha`]: { active: true, classIds: { alpha: true } },
       [`${W}/teachers/teacher_beta`]: { active: true, classIds: { beta: true } },
+      [`${W}/teacherStudentIndex/teacher_alpha/synthetic_one`]: true,
+      [`${W}/teacherStudentIndex/teacher_beta/synthetic_two`]: true,
       'posukPractice/translationAudio/alpha/Bereishis_1_1': { audio: 'data:audio/webm;base64,AAAA', mime: 'audio/webm', updatedAt: 1 },
     };
     for (const [p, v] of Object.entries(data)) await set(ref(db, p), v);
@@ -114,13 +116,24 @@ testEmulator('Class Dashboard private settings are owner only', async () => {
   await denied(get(ref(studentAlpha(), 'studentRewards/privateClassDashboard')));
 });
 
-// KNOWN BLOCKER (recorded as "todo" so it is visible but does not fail the run).
-// The hardened rules let a teacher read a student's records only when the student's profile has a classId
-// (b3Games/students/<id>/profile/classId). In production none of the student profiles has that field: the class
-// lives in memberships and in the class member list. Staging's fictional profiles do have it, so staging looks fine.
-// Until the data model gets a teacher-to-student link that rules can check (see security/HARDENED-RULES-SWITCH.md),
-// every teacher who is not the owner would lose these reads on production. Remove { todo } once it passes.
-testEmulator('PRODUCTION-SHAPED DATA: a class teacher reads their student records when the profile has no classId', { todo: 'blocker: production profiles have no classId' }, async () => {
+// PRODUCTION-SHAPED DATA. Production profiles have no classId and 98 students are in several classes, so the hardened
+// rules test one key the backend keeps up to date: teacherStudentIndex/<teacherUid>/<studentId>.
+// These cases build data the way production has it, run the real index code (backend/functions/teacher-student-index-core.cjs)
+// against the emulator the way the database triggers do, and then check what each teacher can and cannot read.
+const index = require('../backend/functions/teacher-student-index-core.cjs');
+const adminStore = db => ({
+  get: async p => (await get(ref(db, p))).val(),
+  update: async u => { for (const [p, v] of Object.entries(u)) await set(ref(db, p), v); },
+});
+const asAdmin = fn => env.withSecurityRulesDisabled(ctx => fn(adminStore(ctx.database()), ctx.database()));
+const teacherRead = (t, id) => [
+  `b3Games/students/${id}/profile`, `posukPractice/attempts/${id}`, `b3Games/students/${id}/halacha/siman1`,
+  `posukPractice/chazara/students/${id}`, `rashiLetters/progress/${id}`,
+].map(p => get(ref(t, p)));
+const allOk = ps => Promise.all(ps.map(ok));
+const allDenied = ps => Promise.all(ps.map(denied));
+
+testEmulator('PRODUCTION-SHAPED DATA: a class teacher reads their student records when the profile has no classId', async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.database();
     await set(ref(db, 'b3Games/students/prod_shaped/profile'), { id: 'prod_shaped', name: 'Synthetic', active: true });
@@ -128,7 +141,76 @@ testEmulator('PRODUCTION-SHAPED DATA: a class teacher reads their student record
     await set(ref(db, `${W}/classes/alpha/members/prod_shaped`), { active: true, name: 'Synthetic', studentId: 'prod_shaped' });
     await set(ref(db, 'posukPractice/attempts/prod_shaped/a1'), { score: 1 });
   });
-  await ok(get(ref(teacherAlpha(), 'b3Games/students/prod_shaped/profile')));
-  await ok(get(ref(teacherAlpha(), 'posukPractice/attempts/prod_shaped')));
-  await ok(get(ref(teacherAlpha(), 'b3Games/students/prod_shaped/halacha/siman1')));
+  // Before the index exists the teacher is refused (this is what production would do without the backfill).
+  await allDenied(teacherRead(teacherAlpha(), 'prod_shaped'));
+  await asAdmin(store => index.reconcileTeacher(store, 'teacher_alpha'));
+  await allOk(teacherRead(teacherAlpha(), 'prod_shaped'));
+  await allDenied(teacherRead(teacherBeta(), 'prod_shaped'));
+  await allDenied(teacherRead(studentBeta(), 'prod_shaped'));
+});
+
+testEmulator('Index: a student in two classes is visible to both teachers, and leaving one class only cuts that teacher off', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.database();
+    await set(ref(db, 'b3Games/students/multi/profile'), { id: 'multi', name: 'Synthetic Multi', active: true });
+    await set(ref(db, `${W}/classes/alpha/members/multi`), { active: true, studentId: 'multi' });
+    await set(ref(db, `${W}/classes/beta/members/multi`), { active: true, studentId: 'multi' });
+    await set(ref(db, 'posukPractice/attempts/multi/a1'), { score: 1 });
+  });
+  await asAdmin(async store => { await index.reconcileStudent(store, 'alpha', 'multi'); await index.reconcileStudent(store, 'beta', 'multi'); });
+  await allOk(teacherRead(teacherAlpha(), 'multi'));
+  await allOk(teacherRead(teacherBeta(), 'multi'));
+  // Removed from alpha (the roster tools set the member inactive or delete it). Beta keeps access, alpha loses it.
+  await asAdmin(async (store, db) => { await set(ref(db, `${W}/classes/alpha/members/multi/active`), false); await index.reconcileStudent(store, 'alpha', 'multi'); });
+  await allDenied(teacherRead(teacherAlpha(), 'multi'));
+  await allOk(teacherRead(teacherBeta(), 'multi'));
+  await asAdmin(async (store, db) => { await set(ref(db, `${W}/classes/beta/members/multi`), null); await index.reconcileStudent(store, 'beta', 'multi'); });
+  await allDenied(teacherRead(teacherBeta(), 'multi'));
+});
+
+testEmulator('Index: a teacher with a second class sees both; a class taken away, a revoked or a deleted teacher sees nothing', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.database();
+    await set(ref(db, 'b3Games/students/only_beta/profile'), { id: 'only_beta', name: 'Synthetic Beta', active: true });
+    await set(ref(db, `${W}/classes/beta/members/only_beta`), { active: true, studentId: 'only_beta' });
+    await set(ref(db, 'posukPractice/attempts/only_beta/a1'), { score: 1 });
+    await set(ref(db, `${W}/teachers/teacher_both`), { active: true, classIds: { alpha: true, beta: true } });
+  });
+  const both = () => as('teacher_both', { email: 'both@example.test', email_verified: true });
+  await asAdmin(store => index.reconcileTeacher(store, 'teacher_both'));
+  await allOk(teacherRead(both(), 'only_beta'));
+  await allDenied(teacherRead(teacherAlpha(), 'only_beta'));
+  // Class taken away: the trigger recomputes the row.
+  await asAdmin(async (store, db) => { await set(ref(db, `${W}/teachers/teacher_both/classIds/beta`), null); await index.reconcileTeacher(store, 'teacher_both'); });
+  await allDenied(teacherRead(both(), 'only_beta'));
+  // Revoked: the rules also check active, so access ends at once, before the index catches up; then the row is cleared.
+  await asAdmin(async (store, db) => { await set(ref(db, `${W}/teachers/teacher_both/classIds/beta`), true); await index.reconcileTeacher(store, 'teacher_both'); });
+  await allOk(teacherRead(both(), 'only_beta'));
+  await asAdmin(async (_s, db) => { await set(ref(db, `${W}/teachers/teacher_both/active`), false); });
+  await allDenied(teacherRead(both(), 'only_beta'));
+  await asAdmin(store => index.reconcileTeacher(store, 'teacher_both'));
+  await asAdmin(async store => assert.equal(await store.get(`${W}/teacherStudentIndex/teacher_both`), null));
+  // A teacher record deleted outright (Owner Admin "remove teacher") also clears the row.
+  await asAdmin(async (store, db) => {
+    await set(ref(db, `${W}/teachers/teacher_gone`), { active: true, classIds: { beta: true } });
+    await index.reconcileTeacher(store, 'teacher_gone');
+    assert.equal(await store.get(`${W}/teacherStudentIndex/teacher_gone/only_beta`), true);
+    await set(ref(db, `${W}/teachers/teacher_gone`), null);
+    await index.reconcileTeacher(store, 'teacher_gone');
+    assert.equal(await store.get(`${W}/teacherStudentIndex/teacher_gone`), null);
+  });
+});
+
+testEmulator('Index node: teachers read only their own row; nobody but the backend writes it; owner and admin can read it', async () => {
+  const idx = u => `${W}/teacherStudentIndex/${u}`;
+  await ok(get(ref(teacherAlpha(), idx('teacher_alpha'))));
+  await denied(get(ref(teacherAlpha(), idx('teacher_beta'))));
+  await denied(get(ref(teacherAlpha(), `${W}/teacherStudentIndex`)));
+  await denied(get(ref(studentAlpha(), idx('teacher_alpha'))));
+  await denied(get(ref(env.unauthenticatedContext().database(), idx('teacher_alpha'))));
+  await ok(get(ref(owner(), idx('teacher_alpha'))));
+  for (const who of [teacherAlpha(), studentAlpha(), owner(), as('admin_one', { email: 'admin@example.test', email_verified: true })]) {
+    await denied(set(ref(who, idx('teacher_alpha') + '/synthetic_two'), true));
+    await denied(set(ref(who, idx('teacher_alpha')), null));
+  }
 });

@@ -1,6 +1,6 @@
 # Switching production to the hardened Realtime Database rules
 
-**HIGH RISK (student data, database rules). Status as of 2026-11-29: NOT SAFE TO DEPLOY YET. One blocker is open (see "Blocker").**
+**HIGH RISK (student data, database rules). Status as of 2026-11-29: the code blocker is fixed in this branch (see "Teacher-to-student index"); NOT YET SAFE TO DEPLOY: the index triggers and one-time production backfill still have to be deployed and run, with the owner's approval.**
 Nothing here has been deployed to production. Production still runs `firebase-rules.json`.
 
 ## What was checked
@@ -28,15 +28,29 @@ Nothing here has been deployed to production. Production still runs `firebase-ru
 New emulator tests: `tests/hardened-rules-feature-gaps-emulator.test.cjs` (each case is a path a page really uses, for student, other-class student, class teacher, other-class teacher, owner, admin, anonymous).
 New page sweep: `e2e-staging/hardened-rules-sweep.spec.ts`. Helper: `scripts/rules-who-can.cjs <paths>` shows who can read/write a path under the hardened rules.
 
-## Blocker (open)
+## Teacher-to-student index (replaces the old blocker)
 
-The hardened rules decide whether a teacher may read a student's records from `b3Games/students/<id>/profile/classId`. In production **none of the 282 student profiles has a classId**. The class is stored in `memberships` and in each class's member list. Staging's fictional students do have it, so every staging test passed while production would fail.
+The old hardened rules decided whether a teacher may read a student's records from `b3Games/students/<id>/profile/classId`. In production none of the 282 profiles has a classId, and 98 students are in several active classes, so a single field cannot work.
 
-If the hardened rules went live today, every teacher who is not the owner would be refused their students' records: Posuk attempts and recordings, Chazara, Shorashim, Rashi progress, Halacha books, student profiles (the Daily Checklist teacher page does not fall back and would stop; Student Report and Activity History read the same records and are very likely affected, not individually tested against production-shaped data). Students and the owner would be fine.
+Now the rules test one key instead, kept by the backend:
 
-Backfilling `profile.classId` is not enough: **98 students are in more than one active class**, and a single field can name only one. Rules cannot compare a teacher's class list with a student's class list, so the data needs a link rules can test directly. Recommended: keep a `b3Games/workspaces/b3-2026/teachers/<uid>/studentIds/<studentId> = true` index (maintained by the backend whenever a student joins/leaves a class or a teacher's classes change), a one-time backfill from production, and rules that test that one key. This changes backend functions, data and rules together, so it needs its own approved change.
+`b3Games/workspaces/b3-2026/teacherStudentIndex/<teacherUid>/<studentId> = true`
 
-Until that exists, do not deploy `firebase-rules.hardened.json`.
+- A teacher may read a student's records when the teacher is `active === true` **and** that key is true. (Same 16 read rules as before; only the condition changed. Owner, admin and the student themselves are unchanged.)
+- The index is derived data: "every active member of every class the teacher is assigned to". A student in two classes is linked under both teachers; leaving one class cuts off only that class's teacher while the other keeps access.
+- It lives in its own node, not inside `teachers/<uid>`, because the claim function and Owner Admin replace the whole teacher record, which would wipe a nested index. Clients cannot write it (no write rule: only the backend, which bypasses rules). A teacher reads only their own row; owner and admin may read all.
+- **Kept current by database triggers**, not by patching each writer, because members and teacher records are written from many places (Owner Admin, class rosters, bulk import, rollback, funTorahManageStudents, funTorahTeacherClaim): `teacherStudentIndexOnMember` (a class member added/removed/archived) and `teacherStudentIndexOnTeacher` (a teacher record or class list changed, deactivated or deleted). Code: `backend/functions/teacher-student-index.js`, logic and unit tests in `teacher-student-index-core.cjs` / `tests/teacher-student-index-core.test.cjs`. Revocation is immediate (the rules also check `active`); the row is cleared by the trigger a moment later.
+- **One-time backfill**: `node scripts/backfill-teacher-student-index.cjs --db <database url>`. Dry run by default (counts only, never ids or names, writes nothing). `--apply` writes only under `teacherStudentIndex`. Production needs `--apply --i-have-owner-approval-for-production` as well; **it has not been run against production.** It is idempotent and also repairs drift.
+- `scripts/hardened-rules-prod-readiness.cjs` now compares the index with what it should be and reports "links missing from the index" as a blocker until the backfill has run.
+
+### Order for production (each step needs the owner's approval)
+
+1. Deploy the two index triggers only: `firebase deploy --only functions:teacherStudentIndexOnTeacher,functions:teacherStudentIndexOnMember --project b3-games`. They write only the new node, which no live rule reads yet.
+2. Dry-run, then run, the backfill. Re-run `scripts/hardened-rules-prod-readiness.cjs`: it must report "No data blockers found".
+3. Deploy the hardened rules (Realtime Database only), following `security/SECURITY-DEPLOYMENT-PROCEDURE.md`.
+4. Rollback: redeploy `firebase-rules.json`. The index can stay; nothing reads it under the live rules.
+
+Tests: `tests/hardened-rules-feature-gaps-emulator.test.cjs` (production-shaped data with no classId, multi-class student, class removed, teacher revoked or deleted, index node access), `tests/security-rules-emulator.test.cjs` fixtures are now production-shaped too.
 
 ## Staging does not prove these (cannot be tested there)
 
@@ -51,8 +65,8 @@ Staging has only some Cloud Functions. These work only with the production funct
 
 ## When the blocker is fixed, before the owner approves
 
-1. `node scripts/hardened-rules-prod-readiness.cjs` reports no blockers.
-2. Re-run `tests/hardened-rules-feature-gaps-emulator.test.cjs` (the todo case must pass) and the full rules suite.
+1. `node scripts/hardened-rules-prod-readiness.cjs` reports no blockers (this needs the triggers deployed and the backfill run first, see above).
+2. Re-run `tests/hardened-rules-feature-gaps-emulator.test.cjs` and the full rules suite.
 3. Re-run the sweep on a preview channel with staging data reshaped like production, as student, teacher and owner.
 4. Follow `security/SECURITY-DEPLOYMENT-PROCEDURE.md` (backups, maintenance window, functions first, then site, then rules). Prefer `firebase.security-deploy.json` only if Storage rules are ready too; Storage hardened rules still lack the PDF Library rule, so for this change deploy Realtime Database rules only.
 5. Rollback: redeploy `firebase-rules.json` (the exact file production runs now). Keep a copy of the fetched production rules beside the backup.
