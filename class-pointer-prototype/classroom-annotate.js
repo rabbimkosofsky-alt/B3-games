@@ -84,11 +84,13 @@
     get variants(){return{pointer:kinds(POINTERS),highlight:kinds(HIGHLIGHTS),shape:kinds(lessonShapes())}},
     // On the lesson the Pointer is also the mouse: click, type and scroll as usual while the class sees a dot where you point.
     toolLabels:{pointer:['🔴','Pointer',teacher?'Use the page normally: click, type, scroll and move the shared screen. The class sees a dot where you point.':'Use the page normally: click, type and scroll. Your teacher sees a dot where you point.'],
-      select:['🖱️','Select','Click one of your marks to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them. Everything else works like a normal mouse: scroll, drag the page, click a link to open it for the class.',5]},
+      select:['🖱️','Select','Click one of your marks to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them. Everything else works like a normal mouse: scroll, drag the page, click a link to open it for the class.',6]},
     // Only the tools this lesson has are shown; words have their own size control under the lesson.
     hideUnused:true,ownTextSize:true,
     // Teacher: the tools in the order of the classroom layout; no floating pencil, no Hide, and Clear lives in the More menu.
-    alwaysLabels:teacher,toolOrder:teacher?{pen:1,highlight:2,shape:3,text:4,select:5,eraser:6,pointer:7}:undefined,toolNames:teacher?{highlight:'Highlighter'}:undefined,noPencil:teacher,noHide:teacher,noClear:teacher,
+    alwaysLabels:teacher,toolOrder:teacher?{pointer:1,pen:2,highlight:3,shape:4,text:5,select:6,eraser:7}:undefined,
+    fixedIcons:teacher?{shape:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="9" height="9" rx="1.5"/><circle cx="16" cy="8" r="5"/><path d="M15 21l3-6 3 6z"/></svg>'}:undefined,
+    toolPanelExtras:teacher?{pointer:()=>pointerExtras(),text:()=>textExtras()}:undefined,toolNames:teacher?{highlight:'Highlighter'}:undefined,noPencil:teacher,noHide:teacher,noClear:teacher,
     // A color of your own, and Fill for shapes (the teacher's whiteboard, PDF and webpage marks).
     customColor:teacher,
     keys:{p:{tool:'pointer'},h:{tool:'highlight',variant:'highlight'},b:{tool:'highlight',variant:'box'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
@@ -263,25 +265,50 @@
       {icon:'🧹',label:'Clear all pointers',danger:true,onClick:()=>click('clearAll')}
     ];
   }
-  // A small panel of big labeled tiles for what does not have a button of its own.
-  function moreItems(){
-    const full=expanded(),spot=$('spotlight'),out=[
-      {icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}];
-    if(spot)out.push({icon:'🔦',label:spot.checked?'Spotlight: on':'Spotlight',title:'Dim the lesson around your pointer',pressed:spot.checked,
-      onClick(){spot.checked=!spot.checked;spot.dispatchEvent(new Event('change',{bubbles:true}))}});
-    out.push(...navItems());
+  // Items that moved out of the old More menu, each to where it belongs.
+  const navBtn=prefix=>navButtons().find(b=>(b.title||'').startsWith(prefix));
+  const tile=(b,extra)=>b&&!b.hidden&&!b.disabled?{...iconAndLabel(b),title:b.title,onClick:()=>b.click(),...extra}:null;
+  // Insert: a picture or PDF, Paste, and (when there are pictures) Move pictures.
+  function insertItems(){
+    return [
+      {icon:'🖼️',label:'Picture or PDF',title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!pdfApi()?.openUpload,onClick:()=>pdfApi()?.openUpload?.()},
+      tile(navBtn('Put the picture or words'),{icon:'📋',label:'Paste'}),
+      tile(navBtn('Move, resize or remove pictures'),{icon:'🖼️',label:'Move pictures'})
+    ].filter(Boolean);
+  }
+  // Pointer: Spotlight sits with the kinds of pointer.
+  function pointerExtras(){
+    const spot=$('spotlight');
+    return spot?[{icon:'🔦',label:spot.checked?'Spotlight: on':'Spotlight',title:'Dim the lesson around your pointer',pressed:spot.checked,
+      onClick(){spot.checked=!spot.checked;spot.dispatchEvent(new Event('change',{bubbles:true}))}}]:[];
+  }
+  // Text: change the words added last.
+  function textExtras(){return [tile(navBtn('Change the words you added last'),{icon:'✏️',label:'Edit latest text'})].filter(Boolean)}
+  // Zoom, at the right end of the bottom bar (a PDF also has its page layouts here).
+  function zoomItems(){
+    const api=pdfApi();
+    if(!api?.isOpen?.())return[];
+    const G='Zoom',pct=document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent?.trim()||'',out=[];
+    const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{group:G,...extra});if(t)out.push(t)};
+    add('Zoom out',{icon:'－',label:'Zoom out'});
+    if(pct)out.push({group:G,label:pct,cls:'fa-plain',onClick(){}});
+    add('Zoom in',{icon:'＋',label:'Zoom in'});
+    add('Fit the page',{icon:'↔',label:'Fit width'});
+    if(!isBoard()){add('Show two pages',{icon:'⧉',label:'Two pages'});add('Swap which side',{icon:'⇄',label:'Flip sides'});add('Show page 1',{icon:'◧',label:'Page 1 alone'})}
     return out;
   }
   // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
   function classSpecs(){
-    const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi();
+    const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
     return [
       {id:'students',icon:'👥',label:'Let students draw',title:'Choose who can point and draw on your lesson',primary:true,fullOnly:true,hidden:!panel,pressed:!!panel?.isOpen?.(),badge:(panel?.waiting?.()||0)?String(panel.waiting()):'',onClick:()=>panel?.toggle()},
       {id:'share',icon:'🖥️',label:'Share screen',title:'Share your screen with the class',fullOnly:true,hidden:!usable('shareScreen'),onClick:()=>click('shareScreen')},
       {id:'poll',icon:'📊',label:'Poll',title:'Ask the class a poll',onClick:()=>window.ClassPointerPoll?.open()},
-      {id:'groups',icon:'\u{1F9D1}‍\u{1F91D}‍\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',hidden:!groups?.available?.(),pressed:!!groups?.active?.(),items:groupItems},
+      {id:'groups',icon:'\u{1F9D1}\u200D\u{1F91D}\u200D\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',pressed:!!groups?.active?.(),items:groupItems},
       {id:'zones',icon:'▦',label:'Zones',title:'Give each student their own box on the whiteboard',hidden:!zones?.available?.(),pressed:!!zones?.active?.(),items:()=>zones?.items?.()||[]},
-      {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems}
+      {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems},
+      {id:'lock',icon:'🔒',label:'Lock',title:'Class Access: choose what this class can open',hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
+      {id:'fullscreen',icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',title:'Show the lesson across the whole screen',last:true,onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}
     ];
   }
   function actions(){
@@ -292,11 +319,12 @@
       {id:'quick-files',group:'Share',icon:'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
       {id:'quick-send',group:'Share',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       {id:'quick-export',group:'Share',icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
+      {id:'quick-copy',group:'Share',icon:'📄',label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
       {id:'quick-clear',group:'Share',icon:'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
       // Full screen hides the top bar, so its buttons come along here.
       ...(full?classSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
       {spacer:true},
-      {id:'more',icon:'⋯',label:'More',title:'More: full screen, spotlight, zoom and the rest',items:moreItems}
+      ...zoomItems()
     ];
   }
   FA.setActions?.(actions,{anchor:()=>{
@@ -305,7 +333,7 @@
     return r.width?{left:r.left,width:r.width}:null;
   }});
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
-  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!(isBoard()&&pdfApi()?.openUpload),onClick:()=>pdfApi()?.openUpload?.()}]);
+  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
 
   // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
   function placeTopButtons(){
@@ -321,11 +349,19 @@
         b.append(ico,lbl);b.title=spec.title||spec.label;
         b.addEventListener('click',()=>{
           const now=classSpecs().find(item=>item.id===spec.id);
+          // Groups belong to the student whiteboards: from anywhere else, go there first.
+          if(spec.id==='groups'&&!window.ClassPointerBoards?.groups?.available?.()){
+            document.querySelector?.('[data-workspace=whiteboards]')?.click();
+            setTimeout(()=>FA.openPanel?.('top:groups',b,()=>groupItems()),900);return;
+          }
           if(now?.items)FA.openPanel?.('top:'+spec.id,b,()=>classSpecs().find(item=>item.id===spec.id)?.items?.()||[]);
           else now?.onClick?.();
         });
-        if(menu)bar.insertBefore(b,menu);else bar.append(b);
+        const holder=bar.querySelector('.cp-topbar-holder');
+        if(spec.last)bar.insertBefore(b,holder||null);else if(menu)bar.insertBefore(b,menu);else bar.append(b);
       }
+      const ico=b.querySelector('.cp-ico'),lbl=b.querySelector('.cp-lbl');
+      if(ico&&ico.textContent!==spec.icon)ico.textContent=spec.icon;if(lbl&&lbl.textContent!==spec.label)lbl.textContent=spec.label;
       b.hidden=!!spec.hidden;b.setAttribute('aria-pressed',String(!!spec.pressed));
     }
   }

@@ -325,7 +325,7 @@
 #fttAnnotate .fa-undo,#fttAnnotate .fa-clear,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
 #fttAnnotate .fa-clear{width:54px;min-height:40px}
 #fttAnnotate .fa-clear .fa-al{font-size:11px}
-#fttAnnotate .fa-undo{width:56px;min-height:50px;margin:0 0 3px;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
+#fttAnnotate .fa-undo{width:56px;min-height:50px;margin:2px 0 0;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
 #fttAnnotate .fa-undo:hover:enabled{background:#1d4ed8}
 #fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
 #fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}
@@ -467,7 +467,7 @@
     const b=btn('fa-small fa-act','<span class="fa-ai"></span><span class="fa-al"></span>',title,()=>arrangeSelected(how));
     b.querySelector('.fa-ai').textContent=icon;b.querySelector('.fa-al').textContent=name;layerBox.append(b);
   }
-  bar.append(grip,undoBtn,toolBox,sep1,colorBox,sizeBox,styleBox,alignBox,layerBox,sep2,clearBtn,minBtn);
+  bar.append(grip,toolBox,sep1,colorBox,sizeBox,styleBox,alignBox,layerBox,sep2,undoBtn,clearBtn,minBtn);
   root.append(ink,capture,fly,bar,actionBox,pencil,tip);
   pencil.addEventListener('click',()=>openBar());
   // Clicks and mouse moves on the toolbar never reach the page or the lesson underneath.
@@ -531,8 +531,11 @@
     place(left,r.top);
   }
   function variantItems(tool){
-    return (variantsOf(surface(),tool)||[]).map(([id,icon,name])=>({id,icon,label:name,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
+    const s=surface(),kinds=(variantsOf(s,tool)||[]).map(([id,icon,name])=>({id,icon,label:name,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
+    const extras=listOf(s.toolPanelExtras&&s.toolPanelExtras[tool]);
+    return extras.length&&kinds.length?[...kinds,...extras]:kinds.length?kinds:extras;
   }
+  const hasPanel=(s,tool)=>!!variantsOf(s,tool)||listOf(s.toolPanelExtras&&s.toolPanelExtras[tool]).length>0;
   const openVariants=tool=>openFly('tool:'+tool,()=>toolButtons.get(tool),()=>variantItems(tool),'tiles');
   function actionClick(item){
     if(!item.items){closeFly();runItem(item);sync();return}
@@ -560,7 +563,7 @@
     if(tool==='hand')tool='pointer';
     const s=surface();if(!supports(s,tool))return;
     // Clicking the chosen tool again shows its kinds (pointer shapes, highlight box, shapes).
-    if(fromClick&&st.tool===tool&&variantsOf(s,tool)){openVariants(tool);return}
+    if(fromClick&&st.tool===tool&&hasPanel(s,tool)){openVariants(tool);return}
     finishEditor(true);
     if(st.tool!==tool){selected=tool==='select'?selected:null;laser=null;try{s.live?.(null,null)}catch{}}
     st.tool=tool;closeFly();
@@ -569,7 +572,7 @@
     if(color&&colorsOf(s).some(c=>c[0]===color))st.color=color;
     applyDelegate();
     // A tool with kinds (shapes, highlighter, pointer) shows them in a labeled panel next to its button straight away.
-    if(fromClick&&variantsOf(s,tool))openVariants(tool);
+    if(fromClick&&hasPanel(s,tool))openVariants(tool);
     sync();
   }
   // Choosing a color (a swatch or the custom picker). Select: the color goes to the picked mark and the tool stays Select.
@@ -619,7 +622,7 @@
       b.classList.toggle('fa-more',!!kinds&&!b.disabled);
       const own=s.toolLabels?.[tool],usual=TOOLS.find(t=>t[0]===tool),name=own?own[1]:(s.toolNames?.[tool]||usual[2]);
       // A surface's own icon may be a small drawing (our own fixed SVG text, never anything from outside).
-      const ico=b.querySelector('.fa-ico'),mark=kind?kind[1]:own?own[0]:TOOL_ICON[tool];
+      const ico=b.querySelector('.fa-ico'),mark=s.fixedIcons&&s.fixedIcons[tool]?s.fixedIcons[tool]:kind?kind[1]:own?own[0]:TOOL_ICON[tool];
       if(String(mark).startsWith('<svg')){if(ico.dataset.mark!==mark){ico.dataset.mark=mark;ico.innerHTML=mark}}
       else{delete ico.dataset.mark;ico.textContent=mark}
       b.style.order=own&&own[3]!=null?String(own[3]):s.toolOrder&&s.toolOrder[tool]!=null?String(s.toolOrder[tool]):'';
@@ -689,7 +692,11 @@
     if(toolBox.dataset.extraSig!==extraSig){
       toolBox.dataset.extraSig=extraSig;
       for(const old of Array.from(toolBox.children))if(old.dataset.extra)old.remove();
-      for(const item of side){const b=itemButton(item,'fa-tool fa-extra',()=>{closeFly();runItem(item);sync()});b.dataset.extra='1';b.style.order=item.order!=null?String(item.order):'';toolBox.append(b)}
+      for(const item of side){
+        const b=itemButton(item,'fa-tool fa-extra',()=>{
+          if(item.items)return openFly('extra:'+item.id,()=>toolBox.querySelector('[data-action="'+item.id+'"]'),()=>{const now=listOf(extraFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},'tiles');
+          closeFly();runItem(item);sync();
+        });b.dataset.extra='1';b.style.order=item.order!=null?String(item.order):'';toolBox.append(b)}
     }
     // A lesson can leave out Clear (it moves into its More menu) and the Hide button.
     clearBtn.hidden=!!s.noClear;minBtn.hidden=!!s.noHide;

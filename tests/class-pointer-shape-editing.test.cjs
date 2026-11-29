@@ -490,7 +490,7 @@ test('the lesson toolbar shows only the tools it has: no greyed-out hand next to
  assert.match(toolbar,/b\.hidden=!!s\.hideUnused&&b\.disabled;/);
  assert.match(toolbar,/#fttAnnotate \.fa-tool\[hidden\]\{display:none\}/);
  // The arrow comes first, and its icon is our own fixed drawing.
- assert.match(annotate,/click a link to open it for the class\.',5\]\},/);
+ assert.match(annotate,/click a link to open it for the class\.',6\]\},/);
  assert.match(toolbar,/b\.style\.order=own&&own\[3\]!=null\?String\(own\[3\]\):s\.toolOrder&&s\.toolOrder\[tool\]!=null\?String\(s\.toolOrder\[tool\]\):'';/);
  assert.match(toolbar,/if\(String\(mark\)\.startsWith\('<svg'\)\)\{if\(ico\.dataset\.mark!==mark\)\{ico\.dataset\.mark=mark;ico\.innerHTML=mark\}\}/);
 });
