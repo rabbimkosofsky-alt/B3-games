@@ -387,8 +387,8 @@ body.teacher-view .board-pages-bar{top:auto;bottom:10px;right:auto;left:10px;ali
 /* The board fills the area between the tabs and the bottom bar (classroom-annotate.js works out the height). */
 body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){flex:0 0 auto!important;height:var(--cp-stage-fill,70dvh)!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;margin-bottom:0}
 body.teacher-view.cp-actions-row main{overflow-x:hidden}
-/* A whiteboard fills its area edge to edge: whatever the page does not cover is white too, never grey. The floating text controls take no room from the board. */
-body.teacher-view #stage.board-whole #pdfView{background:#fff}
+/* The board you see is the board you can draw on: the page sits in the middle of a plain surround, its edges visible, at every zoom level and window size. Nothing that looks like board is outside the page. */
+body.teacher-view #stage.board-whole #pdfView{background:#e3e8f0;display:flex;flex-direction:column}
+body.teacher-view #stage.board-whole #pdfContent{margin:auto;flex:none}
 /* One Groups button: the one on the top bar. The gallery's own copy of it is hidden on the teacher page. */
 body.teacher-view .boards-bar button[title^="Put the students in small groups"]{display:none}
-body.teacher-view #stage.board-whole .pdf-page{box-shadow:none}

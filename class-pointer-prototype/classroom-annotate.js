@@ -403,7 +403,7 @@
     const r=FA.barRect?.(),main=stage.parentElement;
     let next=0;
     if(r&&r.left<=24&&main&&hasClass('teacher-view')){
-      next=Math.max(0,Math.round(r.right+8-(expanded()?0:main.getBoundingClientRect().left)));if(next>160)next=0;
+      next=Math.max(0,Math.round(r.right+8-(expanded()?0:main.getBoundingClientRect().left)));if(next>200)next=0;
     }
     if(next===gutter)return;gutter=next;
     document.body.classList.toggle('cp-tool-gutter',next>0);

@@ -378,6 +378,10 @@
 #fttAnnotate .fa-pencil:hover{background:#1d4ed8}
 #fttAnnotate .fa-pencil.dragging{cursor:grabbing}
 #fttAnnotate .fa-editor{position:fixed;pointer-events:auto;min-width:120px;min-height:1.4em;margin:0;padding:2px 4px;border:2px dashed #3b82f6;border-radius:4px;background:#ffffffd9;resize:none;overflow:hidden;font-family:Arial,"Segoe UI",sans-serif;font-weight:600;line-height:1.25;outline:none;unicode-bidi:plaintext}
+#fttAnnotate.fa-labeled .fa-bar{top:98px;transform:none;max-height:calc(100vh - 110px)}
+#fttAnnotate.fa-two .fa-tools{display:grid;grid-template-columns:repeat(2,56px);gap:1px 4px}
+#fttAnnotate.fa-two .fa-bar{padding:5px 8px}
+#fttAnnotate.fa-two .fa-undo{width:100%}
 #fttAnnotate.fa-compact .fa-tools{display:grid;grid-template-columns:repeat(2,30px);gap:2px}
 #fttAnnotate.fa-compact .fa-tool{width:30px;min-height:30px;padding:2px}
 #fttAnnotate.fa-compact .fa-name{display:none}
@@ -701,8 +705,11 @@
     // A lesson can leave out Clear (it moves into its More menu) and the Hide button.
     clearBtn.hidden=!!s.noClear;minBtn.hidden=!!s.noHide;
     // On a short screen the tools sit two in a row with no names, so the toolbar still fits without scrolling.
-    root.classList.remove('fa-compact');
+    root.classList.remove('fa-compact','fa-two');
+    root.classList.toggle('fa-labeled',!!open&&!!s.alwaysLabels);
     if(open&&!s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
+    // A panel that always keeps its labels fits a short window by putting the tools in two columns, never by scrolling.
+    if(open&&s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-two');
     renderFly();layoutCapture();scheduleRender();
   }
   // The row of class buttons sits along the top of the board (or the top of the screen when the page gives no place).

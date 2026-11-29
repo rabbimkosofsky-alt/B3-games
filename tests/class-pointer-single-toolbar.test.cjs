@@ -523,3 +523,13 @@ test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotli
   assert.match(adapterSrc,/id:'groups'[^\n]*label:'Groups'/);
   assert.match(adapterSrc,/id:'fullscreen'[^\n]*last:true/);
 });
+
+test('layout: the visible board is the drawable board at every zoom, and the Draw panel fits a short window with two columns, not a scroll bar',()=>{
+  const css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(css,/#stage\.board-whole #pdfView\{background:#e3e8f0;display:flex;flex-direction:column\}/,'a plain surround, never white like the board');
+  assert.match(css,/#stage\.board-whole #pdfContent\{margin:auto;flex:none\}/,'the page is centered, so zooming out leaves equal margins');
+  assert.doesNotMatch(css,/#stage\.board-whole #pdfView\{background:#fff\}/);
+  assert.match(toolbarSrc,/fa-labeled \.fa-bar\{top:98px;transform:none;max-height:calc\(100vh - 110px\)\}/);
+  assert.match(toolbarSrc,/fa-two \.fa-tools\{display:grid;grid-template-columns:repeat\(2,56px\)/);
+  assert.match(toolbarSrc,/if\(open&&s\.alwaysLabels&&bar\.scrollHeight>bar\.clientHeight\+1\)root\.classList\.add\('fa-two'\)/);
+});
