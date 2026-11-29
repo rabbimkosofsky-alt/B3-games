@@ -277,9 +277,9 @@ test('teacher: the bottom bar has Pages and Share; the class buttons come along 
   assert.equal(c.action('lesson'),null);assert.equal(c.action('stop'),null);
   // In full screen the top bar is hidden, so the class buttons are on the bottom bar.
   c.stage.classList.add('lesson-fullscreen');c.tick();
-  assert.ok(c.action('students').classList.contains('fa-primary'));
+  assert.ok(!c.action('students').classList.contains('fa-primary'),'Student permissions is a small, ordinary button');
   c.action('students').click();assert.equal(c.state.panelOpen,true);
-  assert.match(c.action('students').textContent,/Let students draw/);
+  assert.match(c.action('students').textContent,/Student permissions/);
   c.action('slides').click();
   const rows=c.flyRows().map(b=>b.textContent);
   for(const wanted of ['Share my screen','Share a still picture instead','Whiteboard','PDF','Webpage','Stop PDF'])
@@ -386,10 +386,14 @@ test('the old dock is gone from the page; only hidden source controls stay',()=>
     assert.doesNotMatch(read('class-pointer-prototype/'+file),/\.teacher-dock|#teacherDock|\.tb-btn|\.tb-menu|dock-left|fullscreen-teacher-toolbar|student-dock-view/,file);
 });
 
-test('Students button: big, yellow, says what it is for, with a pulse and a one-time tip while live',()=>{
-  const dash=read('class-pointer-prototype/teacher-dashboard.js'),css=read('class-pointer-prototype/teacher-dashboard.css');
-  assert.match(dash,/el\('strong',null,'Let students draw'\)/);
-  assert.match(dash,/'Let students point or draw: click here'/);
+test('Student permissions: a small button beside Load text, which has the big yellow place; a one-time tip while live',()=>{
+  const dash=read('class-pointer-prototype/teacher-dashboard.js'),css=read('class-pointer-prototype/teacher-dashboard.css'),menuCss=read('class-pointer-prototype/topbar-menu.css');
+  assert.match(dash,/el\('strong',null,'Student permissions'\)/);
+  assert.match(dash,/'Let students point or draw: Student permissions'/);
+  assert.match(dash,/topbar\.append\(shareScreenBtn,loadTextBtn,studentsWrap\)/,'Load text sits where the big Students button was');
+  assert.match(dash,/loadTextBtn\.addEventListener\('click',\(\)=>\$\('openTextLesson'\)\?\.click\(\)\)/);
+  assert.match(menuCss,/\.cp-topbar \.cp-loadtext-btn\{background:#ffd60a/);
+  assert.match(menuCss,/\.cp-topbar \.cp-students-toggle\.cp-students-small\{min-height:34px;[^}]*background:transparent/);
   assert.match(dash,/const HINT_KEY='classPointerStudentsHintSeen'/);
   assert.match(dash,/function dismissHint\(\)\{studentsHint\.hidden=true;if\(hintSeen\)return;hintSeen=true;try\{localStorage\.setItem\(HINT_KEY,'1'\)\}catch\{\}\}/);
   assert.match(dash,/studentsHint\.hidden=hintSeen\|\|!document\.body\.classList\.contains\('cp-is-live'\)\|\|!document\.body\.classList\.contains\('cp-drawer-closed'\)/);
@@ -402,7 +406,7 @@ test('Students button: big, yellow, says what it is for, with a pulse and a one-
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{body\.cp-is-live\.cp-drawer-closed \.cp-students-toggle\{animation:none/);
   assert.match(toolbarSrc,/\.fa-act\.fa-primary\{[^}]*background:#ffd60a;color:#17233b/);
   // The guide tells the teacher where the button and the tools are.
-  assert.match(dash,/Click the big yellow Students button \(top bar, or on the white toolbar in full screen\)/);
+  assert.match(dash,/Click Student permissions \(top bar, or on the white toolbar in full screen\)/);
 });
 
 
@@ -479,7 +483,7 @@ test('layout: no floating pencil, one class picker, a one-line top bar with labe
   assert.match(adapterSrc,/--cp-stage-fill/);
   assert.match(adapterSrc,/FA\.setActions\?\.\(actions,\{anchor:/);
   assert.match(adapterSrc,/FA\.setToolActions\?\.\(/);
-  for(const label of ['Let students draw','Share screen','Poll','Groups','Zones','Slides'])assert.ok(adapterSrc.includes(label)||read('class-pointer-prototype/teacher-dashboard.js').includes(label),label);
+  for(const label of ['Student permissions','Load text','Share screen','Poll','Groups','Zones','Slides'])assert.ok(adapterSrc.includes(label)||read('class-pointer-prototype/teacher-dashboard.js').includes(label),label);
   const css=read('class-pointer-prototype/teacher-dashboard.css');
   assert.match(css,/#fttTeacherQuickBar,body\.teacher-view \.cp-topbar #fttTeacherClassBtn,\.cp-students-hint\{display:none!important\}/,'one class picker, no icon-only quick buttons, no floating tip');
   assert.match(css,/body\.teacher-view \.cp-topbar\{flex-wrap:nowrap/);
@@ -513,7 +517,10 @@ test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotli
   c.action('quick-copy').click();assert.match(c.clicks.at(-1),/Copy a picture of the whole whiteboard/);
   const titles=c.root.querySelectorAll('.fa-group-title').map(n=>n.textContent);
   assert.deepEqual(titles,['Pages','Share','Zoom']);
-  assert.deepEqual(c.root.querySelectorAll('.fa-group-row')[2].children.map(b=>b.textContent),['－Zoom out','＋Zoom in','↔Fit width']);
+  // Zoom is small: − (the percentage) + and fit, no words (they are in the hover tips).
+  const zoomRow=c.root.querySelectorAll('.fa-group-row')[2].children;
+  assert.deepEqual(zoomRow.map(b=>b.textContent),['－','＋','↔']);
+  assert.deepEqual(zoomRow.map(b=>b.title),['Zoom out','Zoom in','Fit width: the whole page across the lesson']);
   assert.equal(c.action('more'),null,'no More button');
   // Shapes always shows a real shape drawing; Pointer is the first tool, the Undo is last.
   assert.match(c.tool('shape').querySelector('.fa-ico').innerHTML||c.tool('shape').querySelector('.fa-ico').textContent,/svg|<rect|▭|◻/i);

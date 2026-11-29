@@ -85,19 +85,26 @@ function init(){
  invite.title='Copy the student join link';
  const inviteText=invite.querySelector('span');
  holder.append(invite);
- /* Students: the one place to choose who can point, highlight or draw. Big and yellow so it cannot be missed. */
- const studentsBtn=el('button','cp-topbar-btn cp-students-toggle');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
+ /* Load text: Chumash, Mishna or Gemara with its translation (text-lesson.js). It takes the place of what is on the board. */
+ const loadTextBtn=el('button','cp-topbar-btn cp-loadtext-btn');loadTextBtn.type='button';loadTextBtn.id='cpLoadTextBtn';
+ loadTextBtn.append(el('span','cp-ico','📖'),el('span',null,'Load text'));
+ loadTextBtn.title='Load a Chumash, Mishna or Gemara text with its translation onto the board';
+ loadTextBtn.addEventListener('click',()=>$('openTextLesson')?.click());
+ function syncLoadText(){const real=$('openTextLesson');loadTextBtn.hidden=!real;loadTextBtn.disabled=!!real?.disabled}
+ setInterval(syncLoadText,600);syncLoadText();
+ /* Student permissions: the one place to choose who can point, highlight or draw. A small button beside Load text. */
+ const studentsBtn=el('button','cp-topbar-btn cp-students-toggle cp-students-small');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
  const studentsText=el('span','cp-students-text');
- studentsText.append(el('strong',null,'Let students draw'));
- studentsBtn.append(icon('users',26),studentsText);
- studentsBtn.setAttribute('aria-label','Let students draw: choose who can point and draw');
+ studentsText.append(el('strong',null,'Student permissions'));
+ studentsBtn.append(icon('users',18),studentsText);
+ studentsBtn.setAttribute('aria-label','Student permissions: choose who can point and draw');
  studentsBtn.title='Choose which students can point, highlight or draw on your lesson';
  studentsBtn.setAttribute('aria-controls','cpStudentsDrawer');
  /* A small tip points at the button the first time a lesson is live. It goes away for good on first use. */
  const studentsWrap=el('span','cp-students-wrap');
  const studentsHint=el('div','cp-students-hint');studentsHint.id='cpStudentsHint';studentsHint.hidden=true;studentsHint.setAttribute('role','status');
  const hintClose=el('button','cp-students-hint-x','✕');hintClose.type='button';hintClose.setAttribute('aria-label','Close this tip');
- studentsHint.append(el('span',null,'Let students point or draw: click here'),hintClose);
+ studentsHint.append(el('span',null,'Let students point or draw: Student permissions'),hintClose);
  studentsWrap.append(studentsBtn,studentsHint);
  /* Share Screen: starts sharing from the hidden Share my screen control. */
  const shareScreenBtn=el('button','cp-topbar-btn cp-sharescreen-btn');shareScreenBtn.type='button';shareScreenBtn.id='cpShareScreenBtn';
@@ -106,7 +113,7 @@ function init(){
  shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
  function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
  setInterval(syncShareScreen,600);syncShareScreen();
- topbar.append(shareScreenBtn,studentsWrap);
+ topbar.append(shareScreenBtn,loadTextBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
  function dismissHint(){studentsHint.hidden=true;if(hintSeen)return;hintSeen=true;try{localStorage.setItem(HINT_KEY,'1')}catch{}}
@@ -125,7 +132,7 @@ function init(){
  const steps=el('ol','cp-guide-steps');
  for(const [head,text] of [
   ['Show your lesson','In My screen, pick what to teach from: Share my screen, a PDF, a webpage or a whiteboard. Every student in this class sees it right away. Your pointer and drawing tools are in the white toolbar on the left. ➖ Hide shrinks it to a pencil button.'],
-  ['Let students point or draw on it','Click the big yellow Students button (top bar, or on the white toolbar in full screen). For Everyone, or for one student, choose Nothing, Pointer, + Highlight or + Pen. Each student’s pointer shows their name.'],
+  ['Let students point or draw on it','Click Student permissions (top bar, or on the white toolbar in full screen). For Everyone, or for one student, choose Nothing, Pointer, + Highlight or + Pen. Each student’s pointer shows their name.'],
   ['See your students’ screens','Click Student screens. Each student gets a blue Share My Screen button. They click it and choose Entire Screen. Their screen appears here as a tile, and the list on top shows who has not shared yet.'],
   ['Point or draw on a student’s screen','Click a student’s screen to open it large. Choose 👆 Point or ✏️ Pen. They see your marks on their own screen. 🧽 Clear takes them off.'],
   ['When you are done','Click the red Stop button (above the lesson, or on the white toolbar in full screen) to stop what students are watching. Student screen sharing: ON · turn off (top bar) stops all student screens. To end the class, close this page; students go back to what they were doing.']
@@ -153,9 +160,9 @@ function init(){
  const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
  function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
   let menuView='main';
- function menuItem(label,iconName,onClick,keepOpen){
+ function menuItem(label,iconName,onClick,keepOpen,emoji){
   const b=el('button','cp-topmenu-item');b.type='button';b.setAttribute('role','menuitem');
-  b.append(icon(iconName,28),el('span',null,label));
+  b.append(emoji?el('span','cp-topmenu-emoji',emoji):icon(iconName,28),el('span',null,label));
   b.addEventListener('click',()=>{if(!keepOpen)closeTopMenu();onClick()});return b;
  }
  function buildTopMenu(){
@@ -167,7 +174,12 @@ function init(){
     menuItem('Back','back',()=>{menuView='main';buildTopMenu()},true));
    return;
   }
+  /* Poll, Groups, Zones and Slides (classroom-annotate.js): each opens its panel under the Menu button. */
+  const classItems=(window.ClassPointerClassMenu?.items?.()||[]).map(item=>{
+   const b=menuItem(item.label,null,()=>window.ClassPointerClassMenu.open(item.id,menuBtn),false,item.icon);
+   b.title=item.title||item.label;b.dataset.top=item.id;b.setAttribute('aria-pressed',String(item.pressed));return b});
   topMenu.replaceChildren(
+   ...(classItems.length?[el('strong','cp-topmenu-head','Class'),...classItems,el('strong','cp-topmenu-head','More')]:[]),
    menuItem('Help','help',()=>guideBtn.click()),
    menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
    menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));

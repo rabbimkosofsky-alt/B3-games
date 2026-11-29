@@ -2057,6 +2057,16 @@
     finally{wbSwitching=false;renderPages(true)}
   }
   const showPage=index=>!wbPages||index===wbAt||index<0||index>=wbPages.length?Promise.resolve(false):guardedPageChange(async()=>{wbAt=index;await loadPage(index)});
+  // Before something else takes the whiteboard's place (Load text): it is saved to My files first, as New slides does,
+  // and when that cannot be done the teacher is asked. True: go ahead.
+  async function keepBoardFirst(question){
+    if(!isTeacher||!isBoardOpen())return true;
+    if(!wbSwitching&&wbPages)capturePage();
+    const used=(B.highlights?.()||[]).length>0||boardPictures.length>0||pictureEdits.length>0||(wbPages||[]).some(page=>page.strokes?.length||page.pictures?.length);
+    if(!used)return true;
+    const kept=await window.FTTSavedWork?.auto?.flush?.().catch(()=>null);
+    return !!kept?.ok||confirm(question);
+  }
   // New Slides: start a fresh, blank whiteboard for the class right from the board. The one on screen is saved to My files
   // first (the automatic save, see saved-work.js); when that cannot be done, the teacher is asked before it is lost.
   let startingSlides=false;
@@ -2471,7 +2481,7 @@
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
     close:closePdf,openSnapshot,reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
-    pagesInfo,exportPagePngs,exportPieces,showPage,addPage,newSlides,
+    pagesInfo,exportPagePngs,exportPieces,showPage,addPage,keepBoardFirst,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,

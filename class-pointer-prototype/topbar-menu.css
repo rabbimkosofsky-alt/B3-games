@@ -1,0 +1,31 @@
+/* Top bar, simpler: Load text where the big yellow button was, a small Student permissions button,
+   Poll / Groups / Zones / Slides inside the Menu drop-down, and a small zoom (− 100% +) on the bottom bar. */
+
+/* Load text: the main button of the top bar now. */
+.cp-topbar .cp-loadtext-btn{background:#ffd60a;border:2px solid #fff;color:#17233b;font-weight:800;border-radius:12px;box-shadow:0 2px 0 #0006}
+.cp-topbar .cp-loadtext-btn:hover:not(:disabled){background:#ffe45c}
+.cp-topbar .cp-loadtext-btn .cp-ico{font-size:18px;line-height:1}
+
+/* Student permissions: an ordinary small button, like Share screen. */
+.cp-topbar .cp-students-toggle.cp-students-small{min-height:34px;padding:0 10px;gap:6px;border-radius:10px;background:transparent;border:1px solid #3b4d74;color:#fff;box-shadow:none;animation:none}
+.cp-topbar .cp-students-toggle.cp-students-small:hover:not(:disabled){background:#ffffff1a}
+.cp-topbar .cp-students-toggle.cp-students-small[aria-expanded=true]{background:#2563eb;border-color:#93c5fd;box-shadow:none}
+.cp-topbar .cp-students-small .cp-students-text strong{font-size:14px;font-weight:600}
+.cp-topbar .cp-students-small svg{width:18px;height:18px}
+body.cp-is-live.cp-drawer-closed .cp-topbar .cp-students-toggle.cp-students-small{animation:none}
+
+/* The Menu drop-down: a Class row (Poll, Groups, Zones, Slides) and a More row (Help, Settings, Exit). */
+.cp-topmenu{grid-template-columns:repeat(4,104px)}
+.cp-topmenu .cp-topmenu-item{width:104px}
+.cp-topmenu-emoji{font-size:26px;line-height:1}
+.cp-topmenu-item[aria-pressed=true]{background:#dbeafe!important;box-shadow:inset 0 0 0 2px #2563eb}
+
+/* Zoom: − 100% + and a small fit button, no words. */
+#fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-title{display:none}
+#fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-row{gap:0;border:1px solid #e2e8f0;border-radius:999px;padding:1px 2px;background:#f8fafc}
+#fttAnnotate .fa-group:has(.cp-zoom-step){border-right:0;padding-right:0;justify-content:center}
+#fttAnnotate .fa-actions .fa-act.cp-zoom-step{min-width:30px;min-height:30px;width:30px;padding:0;border-radius:50%}
+#fttAnnotate .fa-actions .fa-act.cp-zoom-step .fa-ai{font-size:16px;line-height:1}
+#fttAnnotate .fa-actions .fa-act.cp-zoom-step .fa-al{display:none}
+#fttAnnotate .fa-actions .fa-act.cp-zoom-fit{margin-left:4px}
+#fttAnnotate .fa-actions .fa-act.cp-zoom-pct{min-width:44px;padding:0 2px}

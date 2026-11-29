@@ -268,11 +268,11 @@ test('New Slides starts a new blank whiteboard right from the board, and asks fi
   await page.evaluate(() => (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
   await expect(page.locator('#pdfContent iframe.lesson-webpage')).toHaveCount(1);
   const slidesTile = () => page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /New slides/ });
-  const newSlides = { first: () => ({ click: async () => { await page.locator('[data-top="slides"]').click(); await slidesTile().click(); } }) };
+  const newSlides = { first: () => ({ click: async () => { await page.locator('#cpTopMenuBtn').click(); await page.locator('#cpTopMenu [data-top="slides"]').click(); await slidesTile().click(); } }) };
   // An untouched board: New slides is in the Slides panel.
-  await page.locator('[data-top="slides"]').click();
+  await page.locator('#cpTopMenuBtn').click(); await page.locator('#cpTopMenu [data-top="slides"]').click();
   await expect(slidesTile()).toBeVisible();
-  await page.locator('[data-top="slides"]').click();
+  await page.locator('#cpTopMenuBtn').click(); await page.locator('#cpTopMenu [data-top="slides"]').click();
   const first = await page.evaluate(() => (window as any).ClassPointerPdf.boardId());
   expect(first).toBeTruthy();
   await pasteWords(page, 'First lesson');

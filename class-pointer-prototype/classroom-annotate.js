@@ -290,10 +290,10 @@
     if(!api?.isOpen?.())return[];
     const G='Zoom',pct=document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent?.trim()||'',out=[];
     const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{group:G,...extra});if(t)out.push(t)};
-    add('Zoom out',{icon:'－',label:'Zoom out'});
-    if(pct)out.push({group:G,label:pct,cls:'fa-plain',onClick(){}});
-    add('Zoom in',{icon:'＋',label:'Zoom in'});
-    add('Fit the page',{icon:'↔',label:'Fit width'});
+    add('Zoom out',{icon:'－',label:'',title:'Zoom out',cls:'cp-zoom-step'});
+    if(pct)out.push({group:G,label:pct,cls:'fa-plain cp-zoom-pct',onClick(){}});
+    add('Zoom in',{icon:'＋',label:'',title:'Zoom in',cls:'cp-zoom-step'});
+    add('Fit the page',{icon:'↔',label:'',title:'Fit width: the whole page across the lesson',cls:'cp-zoom-step cp-zoom-fit'});
     if(!isBoard()){add('Show two pages',{icon:'⧉',label:'Two pages'});add('Swap which side',{icon:'⇄',label:'Flip sides'});add('Show page 1',{icon:'◧',label:'Page 1 alone'})}
     return out;
   }
@@ -301,7 +301,9 @@
   function classSpecs(){
     const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
     return [
-      {id:'students',icon:'👥',label:'Let students draw',title:'Choose who can point and draw on your lesson',primary:true,fullOnly:true,hidden:!panel,pressed:!!panel?.isOpen?.(),badge:(panel?.waiting?.()||0)?String(panel.waiting()):'',onClick:()=>panel?.toggle()},
+      // Load text: the main button (on the top bar it is in teacher-dashboard.js; here it comes along in full screen).
+      {id:'loadtext',icon:'📖',label:'Load text',title:'Load a Chumash, Mishna or Gemara text with its translation onto the board',primary:true,fullOnly:true,hidden:!$('openTextLesson'),onClick:()=>click('openTextLesson')},
+      {id:'students',icon:'👥',label:'Student permissions',title:'Choose who can point and draw on your lesson',fullOnly:true,hidden:!panel,pressed:!!panel?.isOpen?.(),badge:(panel?.waiting?.()||0)?String(panel.waiting()):'',onClick:()=>panel?.toggle()},
       {id:'share',icon:'🖥️',label:'Share screen',title:'Share your screen with the class',fullOnly:true,hidden:!usable('shareScreen'),onClick:()=>click('shareScreen')},
       {id:'poll',icon:'📊',label:'Poll',title:'Ask the class a poll',onClick:()=>window.ClassPointerPoll?.open()},
       {id:'groups',icon:'\u{1F9D1}\u200D\u{1F91D}\u200D\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',pressed:!!groups?.active?.(),items:groupItems},
@@ -335,28 +337,35 @@
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
   FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
 
-  // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
+  // Poll, Groups, Zones and Slides are in the top bar's Menu drop-down. Choosing one opens its small panel under the Menu button.
+  const IN_MENU=new Set(['poll','groups','zones','slides']);
+  function openClass(id,anchor){
+    const spec=classSpecs().find(item=>item.id===id);if(!spec)return;
+    // Groups belong to the student whiteboards: from anywhere else, go there first.
+    if(id==='groups'&&!window.ClassPointerBoards?.groups?.available?.()){
+      document.querySelector?.('[data-workspace=whiteboards]')?.click();
+      setTimeout(()=>FA.openPanel?.('top:groups',anchor,()=>groupItems()),900);return;
+    }
+    if(spec.items)FA.openPanel?.('top:'+id,anchor,()=>classSpecs().find(item=>item.id===id)?.items?.()||[]);
+    else spec.onClick?.();
+  }
+  window.ClassPointerClassMenu={
+    items:()=>classSpecs().filter(spec=>IN_MENU.has(spec.id)&&!spec.hidden).map(({id,icon,label,title,pressed})=>({id,icon,label,title,pressed:!!pressed})),
+    open:openClass
+  };
+  // The other class buttons on the top bar (Lock, Full screen). Each opens a small labeled panel right under its button.
   function placeTopButtons(){
     const bar=document.querySelector?.('.cp-topbar'),menu=document.querySelector?.('.cp-topmenu-wrap');
     if(!bar)return;
     for(const spec of classSpecs()){
-      if(spec.fullOnly)continue;
-      let b=bar.querySelector('[data-top="'+spec.id+'"]');
+      if(spec.fullOnly||IN_MENU.has(spec.id)){bar.querySelector('.cp-top-class[data-top="'+spec.id+'"]')?.remove();continue}
+      let b=bar.querySelector('.cp-top-class[data-top="'+spec.id+'"]');
       if(!b){
         b=document.createElement('button');b.type='button';b.className='cp-topbar-btn cp-top-class';b.dataset.top=spec.id;
         const ico=document.createElement('span');ico.className='cp-ico';ico.setAttribute('aria-hidden','true');ico.textContent=spec.icon;
         const lbl=document.createElement('span');lbl.className='cp-lbl';lbl.textContent=spec.label;
         b.append(ico,lbl);b.title=spec.title||spec.label;
-        b.addEventListener('click',()=>{
-          const now=classSpecs().find(item=>item.id===spec.id);
-          // Groups belong to the student whiteboards: from anywhere else, go there first.
-          if(spec.id==='groups'&&!window.ClassPointerBoards?.groups?.available?.()){
-            document.querySelector?.('[data-workspace=whiteboards]')?.click();
-            setTimeout(()=>FA.openPanel?.('top:groups',b,()=>groupItems()),900);return;
-          }
-          if(now?.items)FA.openPanel?.('top:'+spec.id,b,()=>classSpecs().find(item=>item.id===spec.id)?.items?.()||[]);
-          else now?.onClick?.();
-        });
+        b.addEventListener('click',()=>openClass(spec.id,b));
         const holder=bar.querySelector('.cp-topbar-holder');
         if(spec.last)bar.insertBefore(b,holder||null);else if(menu)bar.insertBefore(b,menu);else bar.append(b);
       }

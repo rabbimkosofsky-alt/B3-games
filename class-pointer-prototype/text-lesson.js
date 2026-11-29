@@ -156,6 +156,9 @@
     return dlg;
   }
   async function openLesson(info,translation){
+    // The text takes the whiteboard's place: keep what is on the board first.
+    const go=await window.ClassPointerPdf?.keepBoardFirst?.('This whiteboard could not be saved to My files. If you load the text, what is on the board will be lost. Load the text anyway?');
+    if(go===false)throw Error('The whiteboard is still open. Save it with 💾 Save, then load the text.');
     B.status('Loading '+info.title+' from Sefaria…');
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
