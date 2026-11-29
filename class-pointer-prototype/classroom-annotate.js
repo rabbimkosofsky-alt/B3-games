@@ -298,6 +298,8 @@
     if(!isBoard()){add('Show two pages',{icon:'⧉',label:'Two pages'});add('Swap which side',{icon:'⇄',label:'Flip sides'});add('Show page 1',{icon:'◧',label:'Page 1 alone'})}
     return out;
   }
+  // Poll, Groups, Zones, Slides and the class tools are in the top bar's Menu drop-down (in full screen: the Class button).
+  const IN_MENU=new Set(['poll','groups','zones','slides','timer','wheel','quiz']);
   // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
   function classSpecs(){
     const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
@@ -310,6 +312,9 @@
       {id:'groups',icon:'\u{1F9D1}\u200D\u{1F91D}\u200D\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',pressed:!!groups?.active?.(),items:groupItems},
       {id:'zones',icon:'▦',label:'Zones',title:'Give each student their own box on the whiteboard',hidden:!zones?.available?.(),pressed:!!zones?.active?.(),items:()=>zones?.items?.()||[]},
       {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems},
+      {id:'timer',icon:'⏱️',label:'Timer',title:'A countdown the whole class sees',hidden:!window.ClassPointerTools,onClick:()=>window.ClassPointerTools?.open('timer')},
+      {id:'wheel',icon:'🎡',label:'Wheel',title:'Spin a wheel of names: every screen lands on the same name',hidden:!window.ClassPointerTools,onClick:()=>window.ClassPointerTools?.open('wheel')},
+      {id:'quiz',icon:'🏆',label:'Quiz board',title:'A team game: open tiles for points and surprises',hidden:!window.ClassPointerTools,onClick:()=>window.ClassPointerTools?.open('quiz')},
       {id:'lock',icon:'🔒',label:'Lock',title:'Class Access: choose what this class can open',hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
       {id:'fullscreen',icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',title:'Show the lesson across the whole screen',last:true,onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}
     ];
@@ -325,7 +330,7 @@
       {id:'quick-copy',group:'Share',icon:'📄',label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
       {id:'quick-clear',group:'Share',icon:ICONS.clear||'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
       // Full screen hides the top bar, so its buttons come along here.
-      ...(full?classSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
+      ...(full?fullScreenSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
       {spacer:true},
       ...zoomItems()
     ];
@@ -338,8 +343,16 @@
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
   FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
 
-  // Poll, Groups, Zones and Slides are in the top bar's Menu drop-down. Choosing one opens its small panel under the Menu button.
-  const IN_MENU=new Set(['poll','groups','zones','slides']);
+  // In full screen the Menu's class items are one Class button of tiles; each opens its own panel there.
+  function fullScreenSpecs(){
+    const all=classSpecs(),menu=all.filter(spec=>IN_MENU.has(spec.id)&&!spec.hidden),rest=all.filter(spec=>!IN_MENU.has(spec.id));
+    const anchor=()=>document.body?.querySelector?.('[data-action="classmenu"]');
+    const tiles=()=>classSpecs().filter(spec=>IN_MENU.has(spec.id)&&!spec.hidden).map(spec=>({icon:spec.icon,label:spec.label,title:spec.title,pressed:spec.pressed,onClick:()=>openClass(spec.id,anchor())}));
+    const at=rest.findIndex(spec=>spec.id==='fullscreen');
+    rest.splice(at<0?rest.length:at,0,{id:'classmenu',icon:'☰',label:'Class',title:menu.map(spec=>spec.label).join(', '),items:tiles});
+    return rest;
+  }
+  // Choosing one opens its small panel under the Menu button.
   function openClass(id,anchor){
     const spec=classSpecs().find(item=>item.id===id);if(!spec)return;
     // Groups belong to the student whiteboards: from anywhere else, go there first.

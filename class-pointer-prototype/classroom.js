@@ -339,7 +339,7 @@ function receiveStudent(connection){
         send(duplicate.connection,{type:'replaced'});
         setTimeout(()=>duplicate.connection.close(),300);
       }
-      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
+      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);window.ClassPointerText?.studentJoined(member);window.ClassPointerTools?.studentJoined(member);return;
   };
   let joinPending=false;
   connection.on('data',message=>{
@@ -418,7 +418,7 @@ function admitPresence(connection,verified,activity){
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
-  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerText?.studentJoined(entry);roster();
+  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerText?.studentJoined(entry);window.ClassPointerTools?.studentJoined(entry);roster();
   return entry;
 }
 function dropPresence(entry,notice){
@@ -670,7 +670,7 @@ function endClass(){
 }
 function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
-  window.ClassPointerPoll?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
+  window.ClassPointerPoll?.reset();window.ClassPointerTools?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
   state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
@@ -725,6 +725,7 @@ function joinClass(event){
       if(message.type==='lesson-zones'){window.ClassPointerPdf?.setStudentZones?.(message);return}
       if(message.type==='lesson-zone-denied'){status('That part of the board is locked for you. Write inside your own box.');return}
       if(window.ClassPointerText?.fromTeacher(message))return;
+      if(window.ClassPointerTools?.fromTeacher(message))return;
       if(window.ClassPointerPdf?.handleMessage(message))return;
       if(message.type==='pictures'){receivePictures(message.items);return}
       if(message.type==='highlights'){lastWireStrokes=message.strokes;highlighter?.receive(resolvePictures(message.strokes));return}

@@ -1,0 +1,76 @@
+/* Class tools (class-tools.js): timer chip, tool cards, wheel of names, quiz board. */
+.cp-tool-card{position:fixed;z-index:65;right:16px;top:120px;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 140px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 12px 34px #0f172a2e;font:14px/1.4 system-ui,"Segoe UI",sans-serif;color:#172033}
+.cp-tool-card[hidden]{display:none}
+.cp-tool-head{display:flex;align-items:center;gap:6px;padding:9px 10px 9px 12px;border-bottom:1px solid #eef2f7;cursor:move;touch-action:none;user-select:none}
+.cp-tool-head strong{flex:1;font-size:15px}
+.cp-tool-x{border:0;background:none;color:#64748b;font-size:15px;min-width:28px;min-height:28px;border-radius:8px;cursor:pointer}
+.cp-tool-x:hover{background:#f1f5f9}
+.cp-tool-card.cp-folded .cp-tool-body{display:none}
+.cp-tool-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+.cp-tool-body input:not([type=checkbox]),.cp-tool-body select,.cp-tool-body textarea{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;min-height:34px;box-sizing:border-box;width:100%}
+.cp-tool-body textarea{resize:vertical}
+.cp-tool-field{font-weight:700;font-size:13px;margin-bottom:-4px}
+.cp-tool-small{margin:0;color:#64748b;font-size:13px}
+.cp-tool-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cp-tool-row select{width:auto;flex:1}
+.cp-tool-body button,.cp-quiz button{font:inherit;font-weight:600;padding:6px 11px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#172033;cursor:pointer;min-height:34px}
+.cp-tool-body button:hover,.cp-quiz button:hover:enabled{background:#f1f5f9}
+.cp-tool-body button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.cp-tool-body button.danger{color:#b42318;border-color:#fecaca}
+.cp-tool-body .cp-tool-num{width:64px!important}
+.cp-tool-check{display:flex;gap:6px;align-items:center;font-size:13px}
+
+/* Timer: a chip at the top of everyone's screen. */
+.cp-timer-chip{position:fixed;z-index:66;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 16px 9px;border-radius:999px;background:#0f172a;color:#fff;box-shadow:0 6px 20px #0f172a55;font:600 15px system-ui,"Segoe UI",sans-serif;overflow:hidden;min-width:120px;justify-content:center}
+.cp-timer-chip[hidden]{display:none}
+.teacher-view .cp-timer-chip{top:64px;cursor:pointer}
+.cp-timer-time{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.cp-timer-label{opacity:.85;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-timer-bar{position:absolute;left:0;bottom:0;height:4px;background:#22c55e;transition:width .25s linear}
+.cp-timer-paused{background:#334155}
+.cp-timer-low{background:#b45309}.cp-timer-low .cp-timer-bar{background:#fde047}
+.cp-timer-done{background:#dc2626;animation:cpTimerDone 1s ease-in-out 3}
+@keyframes cpTimerDone{50%{transform:translateX(-50%) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.cp-timer-done{animation:none}}
+
+/* Wheel of names */
+.cp-wheel-card{right:auto;left:50%;transform:translateX(-50%);top:90px;width:380px}
+.cp-wheel-svg{width:100%;max-width:330px;align-self:center;display:block}
+.cp-wheel-spin{transform-origin:0 0}
+.cp-wheel-win{filter:brightness(1.15);stroke:#0f172a;stroke-width:3}
+.cp-wheel-result{margin:0;text-align:center;font-size:24px;font-weight:800;min-height:32px;color:#0f172a}
+.cp-wheel-controls{display:flex;flex-direction:column;gap:8px}
+.cp-wheel-controls:empty{display:none}
+
+/* Quiz board: over the lesson. */
+.cp-quiz{position:fixed;z-index:58;left:130px;right:16px;top:106px;bottom:96px;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:18px;background:#fffbeb;border:2px solid #fcd34d;box-shadow:0 18px 50px #0f172a40;font:15px/1.35 system-ui,"Segoe UI",sans-serif;color:#172033;overflow:auto}
+.cp-quiz[hidden]{display:none}
+body:not(.teacher-view) .cp-quiz{left:16px;top:16px;bottom:16px}
+.cp-quiz.cp-quiz-small{top:auto;bottom:100px;left:auto;right:16px;width:auto;max-width:calc(100vw - 32px);padding:8px 12px;gap:0;overflow:visible}
+body:not(.teacher-view) .cp-quiz.cp-quiz-small{top:auto;left:auto;bottom:16px}
+.cp-quiz-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cp-quiz-title{font-size:18px}
+.cp-quiz-scores{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.cp-quiz-team{display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:#fff;border:2px solid var(--team);font-weight:600}
+.cp-quiz-team strong{font-size:20px;color:var(--team);font-variant-numeric:tabular-nums}
+.cp-quiz-team.cp-lead::before{content:"👑"}
+.cp-quiz-tools{display:flex;gap:6px}
+.cp-quiz-grid{flex:1;display:grid;grid-template-columns:repeat(var(--cols,4),1fr);gap:10px;min-height:0}
+.cp-quiz .cp-quiz-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;border-radius:14px;border:3px solid #f59e0b;background:#f59e0b;color:#fff;font-size:clamp(20px,3vw,34px);font-weight:800;box-shadow:0 3px 0 #b45309}
+.cp-quiz .cp-quiz-tile:hover:enabled{background:#fbbf24;transform:translateY(-1px)}
+.cp-quiz .cp-quiz-tile:disabled{cursor:default}
+.cp-quiz .cp-quiz-tile.cp-open{background:#fff;color:#172033;box-shadow:none;font-size:15px;opacity:.9}
+.cp-quiz-icon{font-size:22px}
+.cp-quiz-prize{font-weight:800}
+.cp-quiz-by{font-size:12px;font-weight:600;color:#64748b}
+.cp-quiz-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:300px;max-width:calc(100% - 40px);padding:22px 26px;border-radius:20px;background:#fff;border:3px solid #f59e0b;box-shadow:0 20px 60px #0f172a55;text-align:center;animation:cpQuizPop .35s ease-out}
+@keyframes cpQuizPop{from{transform:translate(-50%,-50%) scale(.6) rotateY(90deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cp-quiz-pop{animation:none}}
+.cp-quiz-pop-icon{font-size:56px;line-height:1.1}
+.cp-quiz-pop-prize{font-size:32px;font-weight:900;margin:4px 0}
+.cp-quiz-pop p{margin:4px 0;color:#475569}
+.cp-quiz-ask{font-weight:700;color:#172033!important}
+.cp-quiz-who{justify-content:center;margin-top:8px}
+.cp-quiz .cp-quiz-teambtn{border:2px solid var(--team);color:var(--team);font-size:16px}
+.cp-quiz-names{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media (max-width:700px){.cp-quiz{left:8px;right:8px}.cp-quiz-grid{--cols:4!important}}

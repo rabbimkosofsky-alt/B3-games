@@ -280,21 +280,24 @@ test('teacher: the bottom bar has Pages and Share; the class buttons come along 
   assert.ok(!c.action('students').classList.contains('fa-primary'),'Student permissions is a small, ordinary button');
   c.action('students').click();assert.equal(c.state.panelOpen,true);
   assert.match(c.action('students').textContent,/Student permissions/);
-  c.action('slides').click();
+  // Poll, Groups, Zones, Slides and the class tools are one Class button of tiles in full screen.
+  const slides=()=>{c.action('classmenu').click();c.flyRow('Slides').click()};
+  assert.equal(c.action('slides'),null);assert.equal(c.action('poll'),null);
+  slides();
   const rows=c.flyRows().map(b=>b.textContent);
   for(const wanted of ['Share my screen','Share a still picture instead','Whiteboard','PDF','Webpage','Stop PDF'])
     assert.ok(rows.some(text=>text.includes(wanted)),'Slides has '+wanted+': '+rows.join(' | '));
   c.flyRow('Whiteboard').click();assert.equal(c.clicks.at(-1),'openWhiteboard');
-  c.action('slides').click();c.flyRow('Stop PDF').click();assert.equal(c.clicks.at(-1),'cpStopBtn');
+  slides();c.flyRow('Stop PDF').click();assert.equal(c.clicks.at(-1),'cpStopBtn');
   // The PDF library and the share-view buttons appear once those scripts have added their buttons.
   c.add('button','pointerPdfLibrary').addEventListener('click',()=>c.clicks.push('library'));
   for(const id of ['viewChooseArea','viewShareFull','viewZoomIn','viewZoomOut','viewMove'])c.add('button',id).addEventListener('click',()=>c.clicks.push(id));
   c.tick();
-  c.action('slides').click();c.flyRow('My library').click();assert.equal(c.clicks.at(-1),'library');
-  c.action('slides').click();c.flyRow('Zoom in').click();assert.equal(c.clicks.at(-1),'viewZoomIn');
+  slides();c.flyRow('My library').click();assert.equal(c.clicks.at(-1),'library');
+  slides();c.flyRow('Zoom in').click();assert.equal(c.clicks.at(-1),'viewZoomIn');
   assert.equal(c.fly.hidden,false,'zooming keeps the panel open');
   c.flyRow('Choose the part to share').click();assert.equal(c.clicks.at(-1),'viewChooseArea');
-  c.action('slides').click();c.flyRow('PDF').click();assert.equal(c.clicks.at(-1),'openPdf');
+  slides();c.flyRow('PDF').click();assert.equal(c.clicks.at(-1),'openPdf');
   // No More button: Full screen is a labeled button of the top bar (and of the bottom bar in full screen); Spotlight is in the Pointer panel.
   assert.equal(c.action('more'),null);
   c.action('fullscreen').click();assert.equal(c.clicks.at(-1),'exitFullScreenLesson');

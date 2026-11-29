@@ -130,7 +130,7 @@ test('words are opened for editing only with Text or a second click in Select; o
 
 test('the changed scripts get new cache versions',()=>{
  assert.match(html,new RegExp('"classroom-core\\.js\\?v=20261127-rt1"'),'classroom-core');
- assert.match(html,/"classroom\.js\?v=20261129-text1"/,'classroom');
+ assert.match(html,/"classroom\.js\?v=20261129-tools1"/,'classroom');
  assert.match(html,/"pdf-mode\.js\?v=20261129-menu1"/,'pdf-mode');
 });
 
