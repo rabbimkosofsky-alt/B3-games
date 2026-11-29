@@ -19,6 +19,7 @@ const P={
  screen:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
  board:'<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 13l3-3 2 2 4-4"/><path d="M9 21l3-4 3 4"/>',
  pdf:'<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+ book:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M8 7h7M8 11h5"/>',
  web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -418,7 +419,8 @@ function init(){
   ['shareScreen','screen','#2563EB','Share my screen','A tab, window or full screen'],
   ['openWhiteboard','board','#C2410C','Whiteboard','A blank page to write on'],
   ['openPdf','pdf','#15803D','PDF','Your library, or upload from your computer'],
-  ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file']
+  ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file'],
+  ['openTextLesson','book','#B45309','Chumash · Mishna · Gemara','A text with its translation, line by line']
  ];
  const tileButtons=[];
  for(const [id,ic,color,name,desc] of tiles){

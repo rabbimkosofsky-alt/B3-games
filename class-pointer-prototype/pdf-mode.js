@@ -1281,13 +1281,15 @@
     scroller.hidden=false;stage.classList.add('pdf-open');$('placeholder').hidden=true;
     relayout();scroller.scrollTop=0;scroller.scrollLeft=0;updateControls();return true;
   }
-  async function openWebpage(source,file){
+  // given (optional): {html,name,label,status}: a lesson page made in this browser (text-lesson.js: a Chumash / Mishna / Gemara text).
+  async function openWebpage(source,file,given){
     if(!isTeacher||!Web)return;
-    const token=++opening;B.clearError();showNote('Opening webpage…');
+    const token=++opening;B.clearError();showNote(given?'Opening '+(given.label||'lesson')+'…':'Opening webpage…');
     $('openWebpage').disabled=true;
     try{
       let html,base,name;
-      if(file){
+      if(given){html=String(given.html||'');base='https://invalid.invalid/';name=given.name||'Lesson'}
+      else if(file){
         if(!/\.html?$/i.test(file.name))throw Error('Please choose an HTML file (.html or .htm).');
         if(file.size>Web.MAX_BYTES)throw Error('Please choose an HTML file smaller than 8 MB.');
         html=await file.text();base='https://invalid.invalid/';name=file.name.replace(/\.html?$/i,'');
@@ -1311,8 +1313,9 @@
       if(token!==opening)return;
       closePdf(true);const committed=opening;if(B.sharing())B.stopSharing();
       docLabel='webpage';fitWhole=false;syncFit();await loadWebDoc(data);if(opening!==committed)return;bytes=data;docName=P.cleanName(name);docId=crypto.randomUUID();
-      showNote('');B.resetMarks();B.setPdf(true,'webpage');lastOpen={kind:'web',source,file};
-      B.status('Webpage open. The ↖ arrow is your mouse: scroll, drag the page, click a link to open it for the class. Students follow you. Pick another tool on the left to point or draw.');
+      showNote('');B.resetMarks();B.setPdf(true,'webpage');lastOpen={kind:'web',source,file,given};
+      document.dispatchEvent(new CustomEvent('classpointer:lesson-opened',{detail:{docId,given:given||null}}));
+      if(given?.status)B.status(given.status);else B.status('Webpage open. The ↖ arrow is your mouse: scroll, drag the page, click a link to open it for the class. Students follow you. Pick another tool on the left to point or draw.');
       for(const member of B.members().values())if(member.admitted)deliver(member);
     }catch(error){showNote('');B.fail(error.message||'Could not open this webpage.')}
     finally{$('openWebpage').disabled=false}
@@ -2453,7 +2456,7 @@
     if(!s||!isTeacher)return false;
     if(s.kind==='board')return importWhiteboard(s.saved);
     if(s.kind==='pdf'){const ok=await openFile(s.file);if(ok===false||!lay)return false;if(s.page)goToPage(s.page);return true}
-    if(s.kind==='web'){await openWebpage(s.source,s.file);if(!lay)return false;scroller.scrollTop=s.top;scroller.scrollLeft=s.left;return true}
+    if(s.kind==='web'){await openWebpage(s.source,s.file,s.given);if(!lay)return false;scroller.scrollTop=s.top;scroller.scrollLeft=s.left;return true}
     if(s.kind==='snap')return !!(await openSnapshot(...s.args));
     return false;
   }
@@ -2461,6 +2464,8 @@
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
     openFile,currentPage,goToPage,
+    // Open a lesson page made in this browser (HTML, 1000 px wide) for the whole class, like a webpage.
+    openHtml:(html,name,opts={})=>openWebpage(null,null,{...opts,html,name}),
     getLayout:()=>({spread:layoutOpts.spread,rtl:layoutOpts.rtl,shift:layoutOpts.shift}),
     setLayout:opts=>changeLayout(opts),
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},

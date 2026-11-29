@@ -1,0 +1,268 @@
+/* Text lessons in Class Pointer (screen part). Rules and the lesson page: text-lesson-core.js.
+   Teacher: "Chumash / Mishna / Gemara" opens a text as the lesson (sent to the class like a webpage), with a Text panel:
+   translation shown / blank lines / hidden, Change the lines, and the Select words permission (Nobody / Selected / Everyone,
+   plus "Choose" one student). The teacher types translations into the blank lines during class; the class sees them.
+   Students: tap words when allowed; everyone sees each student's words in that student's color.
+   The teacher is authoritative: a student's words are checked on receipt, as for pointers and drawings. */
+(function(){
+  'use strict';
+  const B=window.ClassPointerBridge,T=window.ClassPointerTextCore;
+  if(!B||!T)return;
+  const $=id=>document.getElementById(id);
+  const isTeacher=!!B.isTeacher;
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const stage=()=>$('stage');
+  const frame=()=>stage()?.querySelector('iframe.lesson-webpage')||null;
+  const inner=()=>{try{return frame()?.contentDocument||null}catch{return null}};
+  const keyOf=m=>m?.studentId?String(m.studentId):m?.name?'name:'+String(m.name).toLocaleLowerCase():null;
+
+  // ---------- shared: paint the lesson page (words in each student's color, filled-in translations) ----------
+  let view={id:null,on:false,fills:{},words:[],canPick:false,turn:false};
+  function paint(){
+    const doc=inner();if(!doc||!view.on)return;
+    if(!doc.getElementById('cp-text-style')){
+      const st=doc.createElement('style');st.id='cp-text-style';
+      st.textContent='.w.cp-hover{background-image:linear-gradient(#33415533,#33415533);box-shadow:0 0 0 2px #64748b88}.cp-picked{border-radius:5px}'
+        +'td.fill.cp-hover{background:#eff6ff;box-shadow:inset 0 0 0 2px #93c5fd}.cp-splitting .w:first-child{text-decoration:underline dotted #94a3b8}';
+      doc.head.appendChild(st);
+    }
+    for(const w of doc.querySelectorAll('.w.cp-picked')){w.classList.remove('cp-picked');w.style.backgroundColor='';w.title=''}
+    for(const entry of view.words)for(const id of entry.ids){
+      const w=doc.querySelector('.w[data-w="'+id+'"]');if(!w)continue;
+      w.classList.add('cp-picked');w.style.backgroundColor=hexA(entry.color,.35);w.title=entry.name||'';
+    }
+    for(const td of doc.querySelectorAll('td.fill[data-fill]'))if(td!==editingCell)td.textContent=view.fills[td.dataset.fill]||'';
+    doc.body.classList.toggle('cp-splitting',isTeacher&&splitting);
+  }
+  const hexA=(hex,a)=>{const m=/^#([0-9a-f]{6})$/i.exec(hex||'');if(!m)return 'rgba(250,204,21,'+a+')';const n=parseInt(m[1],16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')'};
+  // The lesson page is re-made by pdf-mode.js when it opens or a student joins: paint again when its frame appears.
+  let lastFrame=null;
+  new MutationObserver(()=>{const f=frame();if(f&&f!==lastFrame){lastFrame=f;f.addEventListener('load',()=>setTimeout(paint,30));setTimeout(paint,60)}})
+    .observe(document.documentElement,{childList:true,subtree:true});
+
+  // What is under the mouse in the lesson page (it is a still copy: clicks are looked up, as pdf-mode.js does for links).
+  function at(event){
+    const f=frame(),doc=inner();if(!f||!doc||!f.offsetWidth)return null;
+    const r=f.getBoundingClientRect(),k=r.width/f.offsetWidth;if(!k)return null;
+    const x=(event.clientX-r.left)/k,y=(event.clientY-r.top)/k;if(x<0||y<0||x>f.offsetWidth||y>f.offsetHeight)return null;
+    const node=doc.elementFromPoint(x,y);
+    return {word:node?.closest?.('.w')||null,fill:node?.closest?.('td.fill[data-fill]')||null,rect:r,k};
+  }
+  // Hover box and hand cursor, only where a click does something.
+  let hovered=null;
+  function setHover(node){if(hovered===node)return;hovered?.classList.remove('cp-hover');hovered=node;hovered?.classList.add('cp-hover');const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor=node?'pointer':''}
+  function clickable(hit){
+    if(!hit||!view.on)return null;
+    if(isTeacher){if(splitting&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
+    return view.canPick&&hit.word?hit.word:null;
+  }
+  let down=null;
+  document.addEventListener('pointermove',event=>{if(!view.on||!stage()?.contains(event.target))return setHover(null);setHover(clickable(at(event)))},true);
+  document.addEventListener('pointerdown',event=>{if(view.on&&stage()?.contains(event.target))down={x:event.clientX,y:event.clientY}},true);
+  document.addEventListener('pointerup',event=>{
+    const d=down;down=null;if(!d||!view.on||Math.hypot(event.clientX-d.x,event.clientY-d.y)>=6||!stage()?.contains(event.target))return;
+    const hit=at(event),target=clickable(hit);if(!target)return;
+    if(isTeacher){if(splitting&&hit.word)return splitAt(hit.word.dataset.w);if(hit.fill)return editFill(hit.fill,hit)}
+    else pickWord(target.dataset.w);
+  },true);
+
+  // ---------- student ----------
+  let mine=new Set();
+  function pickWord(id){
+    mine.has(id)?mine.delete(id):mine.add(id);
+    const me=view.words.find(w=>w.mine);
+    if(me)me.ids=[...mine];else view.words.push({mine:true,ids:[...mine],color:B.ownColor(),name:'You'});
+    paint();
+    B.sendTeacher({type:'text-words',id:view.id,ids:[...mine]});
+  }
+  function fromTeacher(message){
+    if(!message||message.type!=='text-state')return false;
+    if(isTeacher)return true;
+    view={id:message.id||null,on:message.on===true,fills:T.cleanFills(message.fills),canPick:message.canPick===true,turn:message.turn===true,
+      words:(Array.isArray(message.words)?message.words:[]).filter(w=>w&&Array.isArray(w.ids)).map(w=>({ids:w.ids.map(String).slice(0,T.LIMITS.wordsPerStudent),color:String(w.color||''),name:String(w.name||'').slice(0,40),mine:w.mine===true}))};
+    mine=new Set(view.words.find(w=>w.mine)?.ids||[]);
+    if(!view.canPick)setHover(null);
+    showStudentNote();paint();return true;
+  }
+  function showStudentNote(){
+    let note=$('cpTextNote');
+    if(!view.on||(!view.canPick&&!view.turn)){note?.remove();return}
+    if(!note){note=el('div','cp-text-note');note.id='cpTextNote';note.setAttribute('role','status');document.body.appendChild(note)}
+    note.textContent=view.turn?'Your teacher chose you: tap the words in the text. Tap a word again to take it back.':'You may choose words: tap them in the text.';
+  }
+
+  // ---------- teacher ----------
+  let lesson=null,splitting=false,editingCell=null,perm={policy:'nobody',selected:[],turn:null};
+  const chosen=new Map(); // key -> ids
+  if(isTeacher)init();
+  function init(){
+    // The card in "What are you teaching from?" (teacher-dashboard.js) clicks this hidden button.
+    const open=el('button',null,'📜 Chumash / Mishna / Gemara');open.id='openTextLesson';open.type='button';open.hidden=true;
+    open.title='Open a Chumash, Mishna or Gemara text with its translation as the lesson';
+    open.addEventListener('click',()=>void chooseText());
+    ($('openWebpage')?.parentNode||document.body).appendChild(open);
+    document.addEventListener('classpointer:lesson-opened',event=>{
+      const given=event.detail?.given;
+      if(given?.textLessonId&&lesson&&given.textLessonId===lesson.id){view.on=true;view.id=lesson.id;renderPanel();publish()}
+      else if(lesson)stop();
+    });
+    document.addEventListener('classpointer:roster',()=>{if(lesson)renderPanel()});
+    setInterval(()=>{if(lesson&&view.on&&!frame())stop()},1500);
+  }
+  function stop(){lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();setHover(null);publish(true)}
+  async function fetchVersion(ref,lang,titles){
+    let last=null;
+    for(const title of titles){
+      try{
+        const res=await fetch(T.apiUrl(ref,lang,title),{credentials:'omit'});
+        if(!res.ok){last=Error('Sefaria answered '+res.status);continue}
+        const j=await res.json(),v=j.versions?.[0];if(v)return v;
+      }catch(error){last=error}
+    }
+    if(lang==='english')return null;
+    throw last||Error('The text could not be loaded.');
+  }
+  async function chooseText(){
+    const d=dialog();d.showModal();
+  }
+  let dlg=null;
+  function dialog(){
+    if(dlg)return dlg;
+    dlg=el('dialog','cp-text-dialog');dlg.setAttribute('aria-labelledby','cpTextTitle');
+    const groups=Object.entries(T.KIND_NAMES).map(([kind,label])=>'<optgroup label="'+label+'">'+T.BOOKS.filter(b=>b.kind===kind).map(b=>'<option value="'+b.key+'">'+b.name+' · '+b.he+'</option>').join('')+'</optgroup>').join('');
+    dlg.innerHTML='<h2 id="cpTextTitle">Open a text</h2><form method="dialog" class="cp-text-form">'
+      +'<label>Sefer or masechta <select name="book">'+groups+'</select></label>'
+      +'<div class="cp-text-row" data-for="perek"><label>Perek <input name="chapter" type="number" min="1" value="1" required></label>'
+      +'<label>From <input name="from" type="number" min="1" placeholder="start"></label><label>To <input name="to" type="number" min="1" placeholder="end"></label></div>'
+      +'<div class="cp-text-row" data-for="daf" hidden><label>Daf and amud <input name="daf" placeholder="e.g. 21a" pattern="[0-9]{1,3}[abAB]"></label></div>'
+      +'<fieldset><legend>Translation</legend>'+Object.entries(T.TRANSLATION).map(([k,v],i)=>'<label class="cp-text-pill"><input type="radio" name="tr" value="'+k+'"'+(i===0?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>'
+      +'<p class="helper">The text comes from Sefaria with its translation. It is laid out as a table, one row per phrase; you can change where the lines break after it opens.</p>'
+      +'<p class="cp-text-error" role="alert" hidden></p>'
+      +'<div class="controls"><button type="submit" value="open" class="primary">Open for the class</button><button type="submit" value="cancel" formnovalidate>Cancel</button></div></form>';
+    document.body.appendChild(dlg);
+    const form=dlg.querySelector('form'),sync=()=>{const b=T.book(form.book.value),g=b?.kind==='gemara';
+      dlg.querySelector('[data-for=perek]').hidden=g;dlg.querySelector('[data-for=daf]').hidden=!g;form.chapter.required=!g;form.daf.required=g;form.chapter.max=b?.chapters||''};
+    form.book.addEventListener('change',sync);sync();
+    form.addEventListener('submit',event=>{
+      if(event.submitter?.value!=='open')return;
+      event.preventDefault();
+      const choice={book:form.book.value,chapter:form.chapter.value,from:form.from.value,to:form.to.value,daf:form.daf.value.toLowerCase()};
+      const info=T.refFor(choice),err=dlg.querySelector('.cp-text-error');
+      if(!info){err.textContent='Check the perek, pesukim or daf.';err.hidden=false;return}
+      err.hidden=true;form.querySelector('.primary').disabled=true;
+      openLesson(info,form.tr.value).then(()=>dlg.close()).catch(error=>{err.textContent=error.message||'The text could not be opened.';err.hidden=false})
+        .finally(()=>{form.querySelector('.primary').disabled=false});
+    });
+    return dlg;
+  }
+  async function openLesson(info,translation){
+    B.status('Loading '+info.title+' from Sefaria…');
+    const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
+    const text=T.fromSefaria(info,he,en);
+    if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
+    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,segments:text.segments,credits:text.credits,translation,splits:{},fills:{}};
+    chosen.clear();perm.turn=null;splitting=false;
+    await show();
+  }
+  // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
+  async function show(){
+    if(!lesson)return;
+    lesson.id=Math.random().toString(36).slice(2);
+    await window.ClassPointerPdf.openHtml(T.lessonHtml(lesson),lesson.title,{label:'text',textLessonId:lesson.id,
+      status:lesson.translation==='fill'?'Text open. With the ↖ arrow, click a blank line to type its translation; the class sees it.':'Text open. Point and draw as on any lesson. The Text panel has the translation and who may choose words.'});
+  }
+  // ---- filled-in translations ----
+  function editFill(td,hit){
+    const key=td.dataset.fill;editingCell=td;
+    const r=td.getBoundingClientRect(),k=hit.k,fr=hit.rect;
+    const input=el('input','cp-text-fill');input.dir='auto';input.value=lesson.fills[key]||'';input.maxLength=300;input.setAttribute('aria-label','Translation for this line');
+    Object.assign(input.style,{left:(fr.left+r.left*k)+'px',top:(fr.top+r.top*k)+'px',width:Math.max(160,r.width*k)+'px',height:Math.max(30,r.height*k)+'px',fontSize:Math.max(12,22*k)+'px'});
+    document.body.appendChild(input);input.focus();input.select();
+    const done=()=>{input.remove();editingCell=null;paint()};
+    input.addEventListener('input',()=>{setFill(key,input.value);td.textContent=input.value});
+    input.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();done()}
+      if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();done();const cells=[...(inner()?.querySelectorAll('td.fill[data-fill]')||[])],next=cells[cells.indexOf(td)+(e.shiftKey?-1:1)];if(next){const r2=at({clientX:fr.left+(next.getBoundingClientRect().left+4)*k,clientY:fr.top+(next.getBoundingClientRect().top+4)*k});if(r2)editFill(next,r2)}}
+    });
+    input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input&&input.isConnected)done()},0));
+  }
+  let fillTimer=null;
+  function setFill(key,value){const v=T.cleanFill(value);if(v)lesson.fills[key]=v;else delete lesson.fills[key];view.fills={...lesson.fills};clearTimeout(fillTimer);fillTimer=setTimeout(()=>publish(),150)}
+  // ---- change the lines ----
+  function splitAt(id){
+    const [seg,wi]=id.split(':').map(Number),s=lesson.segments[seg];if(!s)return;
+    const before=T.textRows(s.he,lesson.kind,lesson.splits[seg]);
+    lesson.splits[seg]=T.toggleSplit(s.he,lesson.kind,lesson.splits[seg],wi);
+    lesson.fills=T.remapFills(lesson.fills,seg,before,T.textRows(s.he,lesson.kind,lesson.splits[seg]));
+    void show().then(()=>{splitting=true;renderPanel();paint()});
+  }
+  // ---- choosing words ----
+  function fromStudent(member,message){
+    if(message?.type!=='text-words')return false;
+    if(!lesson||!view.on||message.id!==lesson.id)return true;
+    const key=keyOf(member);
+    if(!T.mayChooseWords(perm,key)){publishTo(member);return true}
+    const ids=T.cleanWords(message.ids,lesson);
+    if(ids.length)chosen.set(key,ids);else chosen.delete(key);
+    publish();renderPanel();return true;
+  }
+  const students=()=>[...B.members().values()].filter(m=>m.admitted);
+  function wordsList(forKey){
+    const byKey=new Map(students().map(m=>[keyOf(m),m]));
+    return [...chosen.entries()].map(([key,ids])=>{const m=byKey.get(key);return {ids,color:m?.color||'#facc15',name:m?.name||'',mine:key===forKey}});
+  }
+  function stateFor(member){
+    const key=keyOf(member);
+    return {type:'text-state',id:view.on?lesson?.id:null,on:!!(lesson&&view.on),fills:lesson?.fills||{},words:lesson?wordsList(key):[],canPick:!!lesson&&T.mayChooseWords(perm,key),turn:!!lesson&&perm.turn===key};
+  }
+  function publishTo(member){try{B.send(member.connection,stateFor(member))}catch{}}
+  function publish(off=false){
+    for(const m of students())publishTo(m);
+    if(!off){view.words=lesson?wordsList(null):[];view.fills={...(lesson?.fills||{})};paint()}
+  }
+  function studentJoined(member){if(lesson&&view.on)setTimeout(()=>publishTo(member),400)}
+  // ---- the Text panel ----
+  function renderPanel(){
+    if(!lesson){$('cpTextPanel')?.remove();return}
+    let p=$('cpTextPanel');
+    const collapsed=p?.classList.contains('collapsed');
+    if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');document.body.appendChild(p)}
+    const list=students();
+    p.innerHTML='<div class="cp-text-head"><strong>📜 '+escapeHtml(lesson.title)+'</strong><button type="button" data-a="fold" aria-label="Fold the Text panel">'+(collapsed?'▸':'▾')+'</button></div>'
+      +'<div class="cp-text-body">'
+      +'<label>Translation <select data-a="tr">'+Object.entries(T.TRANSLATION).map(([k,v])=>'<option value="'+k+'"'+(lesson.translation===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+      +(lesson.translation!=='hidden'?'<button type="button" data-a="split" aria-pressed="'+splitting+'" class="'+(splitting?'on':'')+'">✂ Change the lines</button>'
+        +(splitting?'<p class="helper">Click a word to start a new line there. Click the first word of a line to join it to the line above. (Drawings on the text start fresh.)</p>':''):'')
+      +'<fieldset><legend>Select words in the text</legend>'+Object.entries(T.POLICIES).map(([k,v])=>'<label><input type="radio" name="cpWordsPolicy" value="'+k+'"'+(perm.policy===k?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>'
+      +(perm.turn?'<p class="cp-text-turn">🔤 '+escapeHtml(list.find(m=>keyOf(m)===perm.turn)?.name||'A student')+' is choosing words. <button type="button" data-a="done">Done</button></p>':'')
+      +'<table class="cp-text-roster"><tbody>'+(list.length?list.map(m=>{const key=keyOf(m),n=chosen.get(key)?.length||0;
+        return '<tr><td><span class="cp-dot" style="background:'+escapeHtml(m.color||'#facc15')+'"></span>'+escapeHtml(m.name)+(n?' <small>('+n+')</small>':'')+'</td>'
+          +'<td>'+(perm.policy==='selected'?'<label title="May choose words"><input type="checkbox" data-sel="'+escapeHtml(key)+'"'+(perm.selected.includes(key)?' checked':'')+'> may</label>':'')+'</td>'
+          +'<td><button type="button" data-turn="'+escapeHtml(key)+'"'+(perm.turn===key?' class="on"':'')+'>Choose</button>'+(n?'<button type="button" data-clear="'+escapeHtml(key)+'" aria-label="Clear '+escapeHtml(m.name)+'\'s words">✕</button>':'')+'</td></tr>'}).join('')
+        :'<tr><td class="helper">No students yet.</td></tr>')+'</tbody></table>'
+      +(chosen.size?'<button type="button" data-a="clear-all">Clear everyone\'s words</button>':'')
+      +'</div>';
+    if(collapsed)p.classList.add('collapsed');
+  }
+  const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.addEventListener('click',event=>{
+    const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
+    const t=event.target.closest('button');if(!t)return;
+    const a=t.dataset.a;
+    if(a==='fold'){p.classList.toggle('collapsed');renderPanel();return}
+    if(a==='split'){splitting=!splitting;renderPanel();paint();if(splitting)B.status('Change the lines: click a word to start a new line there.');return}
+    if(a==='done'){perm.turn=null;publish();renderPanel();return}
+    if(a==='clear-all'){chosen.clear();publish();renderPanel();return}
+    if(t.dataset.turn){perm.turn=perm.turn===t.dataset.turn?null:t.dataset.turn;publish();renderPanel();return}
+    if(t.dataset.clear){chosen.delete(t.dataset.clear);publish();renderPanel()}
+  });
+  document.addEventListener('change',event=>{
+    const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
+    const t=event.target;
+    if(t.dataset.a==='tr'){lesson.translation=t.value;splitting=false;void show();return}
+    if(t.name==='cpWordsPolicy'){perm.policy=t.value;publish();renderPanel();return}
+    if(t.dataset.sel){const s=new Set(perm.selected);t.checked?s.add(t.dataset.sel):s.delete(t.dataset.sel);perm.selected=[...s];publish();renderPanel()}
+  });
+
+  window.ClassPointerText={fromTeacher,fromStudent,studentJoined,active:()=>!!(lesson&&view.on)||view.on};
+})();

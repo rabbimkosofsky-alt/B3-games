@@ -386,6 +386,7 @@ function receiveStudent(connection){
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
+    if(typeof message.type==='string'&&message.type.startsWith('text-')){if(member.admitted)window.ClassPointerText?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
     if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen)){
       if(['undo','clear'].includes(message.action)){if(zonesOn()&&zoneState.locked){send(member.connection,{type:'lesson-zone-denied'});return}highlightStore.edit(member.id,message.action);publishHighlights()}
@@ -417,7 +418,7 @@ function admitPresence(connection,verified,activity){
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
-  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);roster();
+  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerText?.studentJoined(entry);roster();
   return entry;
 }
 function dropPresence(entry,notice){
@@ -723,6 +724,7 @@ function joinClass(event){
       if(window.ClassPointerBoards?.fromTeacher(message))return;
       if(message.type==='lesson-zones'){window.ClassPointerPdf?.setStudentZones?.(message);return}
       if(message.type==='lesson-zone-denied'){status('That part of the board is locked for you. Write inside your own box.');return}
+      if(window.ClassPointerText?.fromTeacher(message))return;
       if(window.ClassPointerPdf?.handleMessage(message))return;
       if(message.type==='pictures'){receivePictures(message.items);return}
       if(message.type==='highlights'){lastWireStrokes=message.strokes;highlighter?.receive(resolvePictures(message.strokes));return}

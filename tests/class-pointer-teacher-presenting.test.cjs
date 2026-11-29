@@ -53,7 +53,7 @@ test('teacher: opening Student screens sets the presentation aside; Resume prese
   // pdf-mode keeps exactly what was open: whiteboard (pictures + marks), PDF file + page, webpage, tab picture
   assert.match(p,/snap=\{kind:'board',saved\}/);
   assert.match(p,/lastOpen=\{kind:'pdf',file\}/);
-  assert.match(p,/lastOpen=\{kind:'web',source,file\}/);
+  assert.match(p,/lastOpen=\{kind:'web',source,file,given\}/);
   assert.match(p,/if\(s\.kind==='pdf'\)\{const ok=await openFile\(s\.file\);[^}]*goToPage\(s\.page\)/);
   assert.match(p,/suspend:suspendDoc,resumeHeld,hasHeld/);
 });
