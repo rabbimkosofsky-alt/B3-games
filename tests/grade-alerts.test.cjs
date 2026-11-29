@@ -128,3 +128,25 @@ test('home page loads the alert scripts after the marks helpers, and the tool pa
   assert.match(fs.readFileSync('record_pesukim/student.html', 'utf8'), /get\('marks'\)/);
   assert.match(fs.readFileSync('rashi-letters/student.html', 'utf8'), /get\('gradeAlert'\)/);
 });
+
+test('opening a graded piece in the tool saves a note that clears its badge', () => {
+  const sub = posukSub({ wordReview: Object.assign({ markedAt: 2000 }, WM.build(TEXT, [1], [])) });
+  const [it] = G.fromPosuk({ a: sub }, WM);
+  const note = G.posukSeen(sub, 7);
+  assert.equal(note.key, it.key);
+  assert.deepEqual(G.plan([it], { [note.key]: note.value }, 0), { badge: [], popup: [] });
+  const [r] = G.fromRashi({ zayin: rashiEntry() }, LM);
+  const rn = G.rashiSeen('zayin', rashiEntry(), 7);
+  assert.equal(rn.key, r.key);
+  assert.deepEqual(G.plan([r], { [rn.key]: rn.value }, 0), { badge: [], popup: [] });
+  assert.equal(G.posukSeen(posukSub({ status: 'pending' }), 7), null);
+  assert.equal(G.rashiSeen('zayin', { status: 'pending' }, 7), null);
+});
+
+test('more than 5 new grades are summarised; the tool pages mark pieces as opened', () => {
+  assert.equal(G.SUMMARY_OVER, 5);
+  const page = fs.readFileSync('grade-alerts.js', 'utf8');
+  assert.match(page, /items\.length > Core\.SUMMARY_OVER/);
+  assert.match(fs.readFileSync('record_pesukim/student.html', 'utf8'), /B3GradeSeen\.markOpened/);
+  assert.match(fs.readFileSync('rashi-letters/recordings.js', 'utf8'), /markOpened/);
+});

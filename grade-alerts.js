@@ -111,6 +111,8 @@
       '#b3GradeDialog .wc{font:700 20px/1.3 serif;padding:1px 8px;border-radius:8px}#b3GradeDialog .wr{background:#ffd0d0;color:#b00020}#b3GradeDialog .wt{background:#ffe2b8;color:#8a4b00}' +
       '#b3GradeDialog .ok{color:#166534;font-weight:800}#b3GradeDialog .note{color:#334155;font-style:italic}' +
       '#b3GradeDialog a.see{justify-self:start;background:#1d4ed8;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;text-decoration:none}' +
+      '#b3GradeDialog .gs{gap:6px}#b3GradeDialog a.gr{display:flex;gap:8px;align-items:center;border:2px solid #fecaca;border-left:6px solid #dc2626;border-radius:10px;padding:8px 10px;background:#fff7f7;color:#1e293b;text-decoration:none}' +
+      '#b3GradeDialog a.gr .gt2{font-size:11px;font-weight:800;color:#b91c1c;text-transform:uppercase;min-width:44px}#b3GradeDialog a.gr .gn2{flex:1}#b3GradeDialog a.gr b{color:#14532d}' +
       '#b3GradeDialog footer{padding:12px 18px 16px;display:flex;justify-content:flex-end}' +
       '#b3GradeDialog footer button{border-radius:10px;padding:10px 18px;border:1px solid #cbd5e1;background:#fff;font:800 14px Arial,sans-serif;cursor:pointer;color:#1e293b}';
     document.head.appendChild(s);
@@ -158,10 +160,23 @@
     state.opener = document.activeElement;
     var overlay = el('div'); overlay.id = 'b3GradeOverlay';
     var dlg = el('div'); dlg.id = 'b3GradeDialog'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'b3GradeTitle');
-    var head = el('header'), h = el('h2', null, '📬 Your teacher graded your work!'); h.id = 'b3GradeTitle';
-    head.append(h, el('p', null, items.length === 1 ? 'Tap the button to see your marks.' : items.length + ' recordings were graded. Tap one to see your marks.'));
+    // More than a few new grades: one short summary with a compact list instead of a card for each.
+    var summary = items.length > Core.SUMMARY_OVER;
+    var head = el('header'), h = el('h2', null, summary ? '📬 You got ' + items.length + ' grades' + (items.every(function (i) { return Date.now() - i.at < 7 * Core.DAY; }) ? ' this week' : '') + '!' : '📬 Your teacher graded your work!'); h.id = 'b3GradeTitle';
+    var posukN = Core.countFor(items, 'posuk'), rashiN = Core.countFor(items, 'rashi');
+    head.append(h, el('p', null, summary ? [posukN ? posukN + ' Posuk Practice' : '', rashiN ? rashiN + ' Rashi Letters' : ''].filter(Boolean).join(' · ') + '. Tap one to see your marks.' : items.length === 1 ? 'Tap the button to see your marks.' : items.length + ' recordings were graded. Tap one to see your marks.'));
     var list = el('div', 'gl');
-    items.slice(0, 20).forEach(function (it) {
+    if (summary) {
+      list.className = 'gl gs';
+      items.slice(0, 40).forEach(function (it) {
+        var row = el('a', 'gr'); row.href = ROOT + it.href; row.setAttribute('data-grade-key', it.key);
+        row.append(el('span', 'gt2', it.tool === 'Rashi Letters' ? 'Rashi' : 'Posuk'), el('span', 'gn2', it.title), el('b', null, it.gradeText));
+        row.addEventListener('click', function () { mark(it, { shown: true, viewed: true }); });
+        list.appendChild(row);
+      });
+      if (items.length > 40) list.appendChild(el('div', null, '+' + (items.length - 40) + ' more. Open the tool to see them.'));
+    }
+    if (!summary) items.slice(0, 20).forEach(function (it) {
       var card = el('div', 'gc'); card.setAttribute('data-grade-key', it.key);
       var g = el('div', 'gg'); g.appendChild(el('b', null, it.gradeText));
       if (it.pointsText) g.appendChild(el('span', 'gp', it.pointsText));
@@ -185,7 +200,7 @@
     overlay.addEventListener('click', function (e) { if (e.target === overlay) closePopup(); });
     document.body.appendChild(overlay);
     document.addEventListener('keydown', onKey, true);
-    var first = dlg.querySelector('a.see') || later; first.focus();
+    var first = dlg.querySelector('a.see, a.gr') || later; first.focus();
     // The pop-up has now been shown: it will not pop up again by itself, but the badge stays until he opens the piece.
     if (markShown) items.forEach(function (it) { mark(it, { shown: true }); });
     paintBadges();

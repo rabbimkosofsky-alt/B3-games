@@ -7,6 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
@@ -7357,6 +7359,8 @@ async function loadCombinedState(keepMessage){
   }
   if(box.className.indexOf('hidden') < 0) box.classList.remove('hidden');
   applyCombinedOpenUi(openInfo, openProblem);
+  // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
+  if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
   if(mine.length){
     // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.

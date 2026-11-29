@@ -151,8 +151,25 @@
     return { badge: badge.sort(byNew), popup: popup.sort(byNew) };
   }
 
+  // The note saved when the student has opened a graded piece, so its badge clears. Same key and sig as the alert item.
+  function seenRecord(key, sig, now) { return { sig: String(sig), shown: true, viewed: true, at: now }; }
+  function posukSeen(sub, now) {
+    const gradedAt = num(sub && sub.gradedAt);
+    if (posukScore(sub) === null || gradedAt === null) return null;
+    const id = String(sub.id || '');
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
+    return { key: 'posuk_' + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0), now) };
+  }
+  function rashiSeen(id, e, now) {
+    if (!e || (e.status !== 'approved' && e.status !== 'rejected') || !/^[A-Za-z0-9_-]{1,100}$/.test(String(id))) return null;
+    const at = Math.max(num(e.reviewedAt) || 0, num(e.review && e.review.markedAt) || 0);
+    return at ? { key: 'rashi_' + id, value: seenRecord(null, String(at), now) } : null;
+  }
+  // More than this many new grades are shown as a short summary, not one card each.
+  const SUMMARY_OVER = 5;
+
   const firstRunSince = now => now - FIRST_RUN_DAYS * DAY;
   const countFor = (items, kind) => items.filter(i => i.kind === kind).length;
 
-  return { DAY, FIRST_RUN_DAYS, posukScore, posukWrongWords, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor };
+  return { DAY, FIRST_RUN_DAYS, posukScore, posukWrongWords, posukSeen, rashiSeen, SUMMARY_OVER, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor };
 });
