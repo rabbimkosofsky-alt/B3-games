@@ -43,10 +43,10 @@
   function allItems() {
     const out = [], seen = new Set();
     const add = (key, track, item) => { if (!item || seen.has(key)) return; seen.add(key); out.push({ key, track, front: item.front || item.hebrew || '', english: item.english || '', list: listLabel(item, track) }); };
-    ['shorashim', 'prefix', 'suffix'].forEach(track => ((state.catalog && state.catalog[track]) || []).forEach(it => { if (it && !it.hidden) add(track + ':' + it.id, track, it); }));
+    ['shorashim', 'prefix', 'suffix'].forEach(track => ((state.catalog && state.catalog[track]) || []).forEach(it => { if (it && (!window.ShorashimClass || window.ShorashimClass.isAvailable(it))) add(track + ':' + it.id, track, it); }));
     Object.values(studentMap()).forEach(s => {
       const keys = new Set([...Object.keys((s && s.cards) || {}), ...Object.keys((s && s.practice) || {})]);
-      keys.forEach(k => { if (!seen.has(k)) { const it = itemFor(k); if (it) add(k, k.split(':')[0], it); } });
+      keys.forEach(k => { if (!seen.has(k)) { const it = itemFor(k); if (it && (!window.ShorashimClass || window.ShorashimClass.isAvailable(it))) add(k, k.split(':')[0], it); } });
     });
     return out;
   }
@@ -119,7 +119,7 @@
         <label class="tm-check"><input id="tmFlagged" type="checkbox"${f.flagged ? ' checked' : ''}> Only possible duplicates (${flaggedTotal})</label>
       </div>
       <h3>Per boy</h3>
-      <div class="tm-note"><b>Mastered</b> = Learned, Tracing, Multiple choice and Matching all done at least once. <b>Not started</b> = no stage done at all. Numbers are words, out of the ${scoped.length} word${scoped.length === 1 ? '' : 's'} in the chosen list.</div>
+      <div class="tm-note"><b>Mastered</b> = Learned, Tracing, Multiple choice and Matching all done at least once (Find the Shoresh and Spot the Words are counted in their own columns). <b>Not started</b> = no stage done at all. Numbers are words, out of the ${scoped.length} word${scoped.length === 1 ? '' : 's'} in the chosen list.</div>
       <div class="tm-wrap"><table class="tm-table"><thead><tr><th class="tm-l">Boy</th><th>Class</th><th>Words</th><th>Mastered</th><th>Started</th><th>Not started</th>${M.STAGES.map(s => `<th title="Words with this stage done">${esc(s.short)}</th>`).join('')}</tr></thead><tbody>${sumRows || '<tr><td colspan="15" class="tm-no">No boys match.</td></tr>'}</tbody></table></div>
       <h3 style="margin-top:22px">Words <span class="tm-note">(${rows.length} shown${boys.length === 1 ? '' : ', cells show how many boys did each stage — hover for names'})</span></h3>
       <div class="tm-wrap"><table class="tm-table"><thead><tr><th class="tm-l">Hebrew</th><th class="tm-l">English</th><th class="tm-l">List</th>${M.STAGES.map(s => `<th>${esc(s.short)}</th>`).join('')}</tr></thead><tbody>${wordRows || `<tr><td colspan="${3 + M.STAGES.length}" class="tm-no">No words match these filters.</td></tr>`}</tbody></table></div>
@@ -129,6 +129,7 @@
     bind('tmBoy', 'boy'); bind('tmClass', 'cls'); bind('tmList', 'list'); bind('tmStage', 'stage'); bind('tmMode', 'mode'); bind('tmFlagged', 'flagged', 'onchange', el => el.checked);
     const sb = $('tmSearch'); if (sb) { sb.oninput = () => { f.q = sb.value; showAll = false; clearTimeout(render._t); render._t = setTimeout(() => { render(); const n = $('tmSearch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; }
     const all = $('tmAll'); if (all) all.onclick = () => { showAll = true; render(); };
+    if (window.renderShorashimPathProgress) window.renderShorashimPathProgress(boys);
     dirty = false;
   }
 
