@@ -51,6 +51,27 @@ test('local store keeps answers per class', async () => {
   assert.deepEqual(await st.load('c1'), {});
 });
 
+test('Attendance is one row per boy with ratings, no points box, no separate Daily Points list, and two buttons', () => {
+  const html = read('sync-to-nigri/index.html');
+  assert.doesNotMatch(html, /points-input/);
+  assert.doesNotMatch(html, /id="dpCard"|id="dpList"/);
+  assert.match(html, /Sync attendance to Nigri/);
+  assert.match(html, /Award daily points/);
+  assert.match(html, /Match names/);
+  assert.match(html, /\.period-select-wrap \{ width: 92px; \}/);
+  assert.match(html, /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/);   // the staging package swaps this block
+});
+
+test('teachers can open Attendance for their own classes; matches save centrally through the function', () => {
+  const html = read('sync-to-nigri/index.html');
+  assert.match(html, /attendanceAllowed = !!\(r && r\.allowed\)/);
+  assert.match(html, /NM\.apiStore\(dpApi\)/);
+  assert.match(html, /addNigriStudent/);
+  assert.match(html, /attendanceOwner \? API_KEY : null/);   // the shared key is for the owner only
+  for (const a of ['getNigriMatches', 'saveNigriMatch', 'removeNigriMatch', 'addNigriStudent']) assert.match(read('backend/functions/rewards-teacher-core.cjs'), new RegExp(a));
+  assert.equal(read('backend/functions/rewards-teacher-core.cjs'), read('backend/functions-staging/rewards-teacher-core.cjs'));
+});
+
 test('a name that only shares common words is not guessed', () => {
   const list = [{ id: 'b', name: 'Browser Test Student' }, { id: 'a', name: 'Test Student A1' }];
   assert.equal(NM.guess('Test Student A4 Yossi', list), null);
