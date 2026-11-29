@@ -76,7 +76,7 @@
     background: #fff;
     color: var(--ink);
   }
-  .wrap.wide { max-width: 1240px; }
+  .wrap.wide { max-width: 1320px; }
   .row-header {
     display: flex;
     justify-content: space-between;
@@ -544,7 +544,7 @@ function rowHtml(idx) {
 // Column layout depends on how many categories the teacher has set up.
 function applyColumns() {
   const n = dp.ready && dp.cats.length ? dp.cats.length : 1;
-  const cats = `repeat(${n}, ${dp.ready && dp.cats.length ? "minmax(165px, 185px)" : "190px"})`;
+  const cats = `repeat(${n}, ${dp.ready && dp.cats.length ? "minmax(150px, 170px)" : "190px"})`;
   const cols = `minmax(170px, 1.4fr) repeat(4, 92px) ${cats} 74px`;
   document.getElementById("attBox").style.setProperty("--cols", cols);
   const head = document.getElementById("catHead");
