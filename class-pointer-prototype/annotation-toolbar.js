@@ -1194,7 +1194,9 @@
     textbar.hidden=false;
     const w=textbar.offsetWidth||420,h=textbar.offsetHeight||44;
     let top=box.top-h-8;if(top<4)top=box.bottom+8;
-    const left=Math.max(4,Math.min(box.left+(box.right-box.left)/2-w/2,window.innerWidth-w-4));
+    // Never over the Draw panel on the left.
+    const barBox=!bar.hidden?bar.getBoundingClientRect():null,minLeft=barBox&&barBox.width?barBox.right+8:4;
+    const left=Math.max(minLeft,Math.min(box.left+(box.right-box.left)/2-w/2,window.innerWidth-w-4));
     textbar.style.left=Math.round(left)+'px';textbar.style.top=Math.round(Math.max(4,Math.min(top,window.innerHeight-h-4)))+'px';
   }
   // A click anywhere else (not on the strip, not in the words) finishes the words.

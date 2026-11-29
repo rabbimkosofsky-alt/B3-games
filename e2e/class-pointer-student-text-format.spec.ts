@@ -35,7 +35,6 @@ const strip = (page: Page) => page.locator('#fttAnnotate .fa-textbar');
 test('a student types words and the text strip changes size, bold, font, color and alignment right above them', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
-  page.on('pageerror', e => console.log('PAGEERROR ' + e.message));
   try {
     await openStudentBoard(page);
     await expect(strip(page)).toBeHidden();
