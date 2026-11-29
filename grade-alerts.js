@@ -71,6 +71,29 @@
     return Core.fromRashi(data.sections || {}, window.B3RashiLetterMarks);
   }
 
+  /* ---------- only for tools this class can open ---------- */
+  // A tool the teacher turned off for the class has a hidden or closed tile: no badge and no pop-up for it.
+  function tileUsable(kind) {
+    return Array.prototype.some.call(document.querySelectorAll(TILES[kind]), function (c) {
+      return !c.classList.contains('hidden') && !c.classList.contains('activity-closed');
+    });
+  }
+  function currentPlan() {
+    var p = Core.plan(state.items, state.store, state.since);
+    var ok = function (it) { return tileUsable(it.kind); };
+    return { badge: p.badge.filter(ok), popup: p.popup.filter(ok) };
+  }
+  // The home page shows or hides tiles once it has read the class settings: wait for that before deciding.
+  function homeReady() {
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function check() {
+        if (!document.documentElement.classList.contains('b3-home-auth-pending') && document.querySelector('a.game-card') || Date.now() - t0 > 8000) setTimeout(resolve, 900);
+        else setTimeout(check, 250);
+      })();
+    });
+  }
+
   /* ---------- the badges on the tool tiles ---------- */
   function css() {
     if (document.getElementById('b3GradeAlertCss')) return;
@@ -94,7 +117,7 @@
   }
   function paintBadges() {
     css();
-    var unopened = state.items.length ? Core.plan(state.items, state.store, state.since).badge : [];
+    var unopened = state.items.length ? currentPlan().badge : [];
     Object.keys(TILES).forEach(function (kind) {
       var count = Core.countFor(unopened, kind);
       Array.prototype.forEach.call(document.querySelectorAll(TILES[kind]), function (card) {
@@ -103,7 +126,7 @@
         if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
         if (!b) {
           b = document.createElement('span'); b.className = 'b3-grade-badge'; b.setAttribute('role', 'button'); b.tabIndex = 0;
-          var open = function (e) { e.preventDefault(); e.stopPropagation(); showPopup(Core.plan(state.items, state.store, state.since).badge, false); };
+          var open = function (e) { e.preventDefault(); e.stopPropagation(); showPopup(currentPlan().badge, false); };
           b.addEventListener('click', open);
           b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') open(e); });
           card.appendChild(b);
@@ -192,8 +215,10 @@
         rashiItems().catch(function (e) { console.warn('Rashi grades unavailable', e); return []; })]);
       state.items = got[0].concat(got[1]);
       state.lastRun = Date.now();
-      var plan = Core.plan(state.items, state.store, state.since);
+      await homeReady();
+      var plan = currentPlan();
       paintBadges();
+      setTimeout(paintBadges, 2500);   // tiles can still change once class settings finish loading
       window.dispatchEvent(new CustomEvent('b3-grade-alerts', { detail: { badge: plan.badge.length, popup: plan.popup.length } }));
       if (plan.popup.length) showPopup(plan.popup, true);
     } catch (e) { console.warn('Grade alerts unavailable', e); }
