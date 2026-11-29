@@ -33,7 +33,10 @@
   function paintBadges(count) {
     css();
     var links = document.querySelectorAll('a[href*="student-rewards/teacher.html"],[data-prize-badge-host]');
+    // The Prize Store page has its own count in its menu; the pop-up's Review button never gets one.
+    var onStorePage = /student-rewards\/teacher\.html/.test(location.pathname);
     Array.prototype.forEach.call(links, function (a) {
+      if (a.closest('#b3PrizePop') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
       var b = a.querySelector(':scope > .b3-prize-badge');
       if (!b) { b = document.createElement('span'); b.className = 'b3-prize-badge'; b.setAttribute('role', 'status'); a.appendChild(b); }
       b.hidden = !count; b.textContent = count > 99 ? '99+' : String(count);
