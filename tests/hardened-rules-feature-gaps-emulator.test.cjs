@@ -214,3 +214,16 @@ testEmulator('Index node: teachers read only their own row; nobody but the backe
     await denied(set(ref(who, idx('teacher_alpha')), null));
   }
 });
+
+testEmulator('Weekly Quiz class pointer: the class teacher sets it, the class students read it, other classes cannot', async () => {
+  const p = c => `b3Quiz/settings/activeLaunchByClass/${c}`;
+  await ok(set(ref(teacherAlpha(), p('alpha')), 'launch_1'));
+  await ok(get(ref(teacherAlpha(), p('alpha'))));
+  await ok(get(ref(studentAlpha(), p('alpha'))));
+  await denied(set(ref(studentAlpha(), p('alpha')), 'forged'));
+  await denied(get(ref(studentBeta(), p('alpha'))));
+  await denied(get(ref(teacherBeta(), p('alpha'))));
+  await denied(set(ref(teacherBeta(), p('alpha')), 'forged'));
+  await denied(get(ref(env.unauthenticatedContext().database(), p('alpha'))));
+  await ok(set(ref(owner(), p('alpha')), 'launch_2'));
+});
