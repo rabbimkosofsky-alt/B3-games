@@ -296,7 +296,8 @@
       if(groups.length>1||group.folderId||group.subject)container.append(h('h3','ftt-saved-group','📁 '+group.label));
       for(const file of group.files){
         const row=h('div','ftt-saved-row'),name=h('span','ftt-saved-name',file.name);
-        if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
+        if(file.starter)name.append(h('small',null,'⭐ Starter template · '+file.description));
+        else if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
         row.append(thumb(file),name,...actions(file));container.append(row);
       }
     }
@@ -537,7 +538,7 @@
         }
         const saved=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
         // Every teacher also gets the built-in starter templates (starter-templates.js) at the top of the list.
-        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
+        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,description:t.description,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
         const boards=[...starters,...saved];
         boards.templatesOnly=teacherPage&&onlyTemplates;
         fileList(list,boards,state,file=>teacherPage?teacherButtons(file,ui,showFiles):file.worksheet
