@@ -105,11 +105,65 @@
   const FILL_MAX=300;
   const cleanFill=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,FILL_MAX);
   // lesson: {title, heTitle, kind, segments:[{n,he,en}], credits, translation, splits:{seg:[...]}, fills:{"seg.row":text}}
+  // ---------- how the text looks (the teacher's choices; the same on every screen) ----------
+  // Fonts come from Google Fonts (as on other Fun Torah Tools pages) or this folder (fonts/). "Local" names are used
+  // when that computer has the font; the next name in the list is the free look-alike every computer gets.
+  const HE_FONTS={
+    frank:{label:'Frank Ruehl',css:"'Frank Ruhl Libre','Frank Ruehl CLM'",google:'Frank+Ruhl+Libre:wght@400;700'},
+    david:{label:'David',css:"'David Libre','David CLM'",google:'David+Libre:wght@400;700'},
+    noto:{label:'Noto Serif Hebrew',css:"'Noto Serif Hebrew'",google:'Noto+Serif+Hebrew:wght@400;700'},
+    stam:{label:'STaM (Ashkenaz)',css:"'Stam Ashkenaz CLM'",file:'StamAshkenazCLM.ttf'},
+    rashi:{label:'Rashi script',css:"'Noto Rashi Hebrew'",google:'Noto+Rashi+Hebrew:wght@400;700'},
+    heebo:{label:'Heebo (plain)',css:"'Heebo'",google:'Heebo:wght@400;700'},
+    times:{label:'Times New Roman',css:"'Times New Roman',Tinos",google:'Tinos:wght@400;700'}
+  };
+  const EN_FONTS={
+    times:{label:'Times New Roman',css:"'Times New Roman',Tinos",google:'Tinos:wght@400;700'},
+    calibri:{label:'Calibri',css:"Calibri,Carlito",google:'Carlito:wght@400;700'},
+    abadi:{label:'Abadi',css:"Abadi,'Abadi MT','Nunito Sans'",google:'Nunito+Sans:wght@400;700'},
+    arial:{label:'Arial',css:"Arial,Arimo",google:'Arimo:wght@400;700'},
+    georgia:{label:'Georgia',css:"Georgia,Gelasio",google:'Gelasio:wght@400;700'},
+    system:{label:'Plain (system)',css:'system-ui,"Segoe UI",sans-serif'}
+  };
+  const BACKGROUNDS={white:'Plain white',parchment:'Parchment',color:'A color'};
+  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'parchment',color:'#fffdf8',width:1000,plain:false};
+  const LOOK_LIMITS={heSize:[20,64],enSize:[12,40],width:[520,1000]};
+  const clampNum=(v,[lo,hi],d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d};
+  function cleanLook(look={}){
+    const d=LOOK_DEFAULT;
+    return {heFont:HE_FONTS[look.heFont]?look.heFont:d.heFont,enFont:EN_FONTS[look.enFont]?look.enFont:d.enFont,
+      heSize:clampNum(look.heSize,LOOK_LIMITS.heSize,d.heSize),enSize:clampNum(look.enSize,LOOK_LIMITS.enSize,d.enSize),
+      background:BACKGROUNDS[look.background]?look.background:d.background,color:/^#[0-9a-f]{6}$/i.test(look.color||'')?look.color.toLowerCase():d.color,
+      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true};
+  }
+  // Without nekudos and trope (for STaM, or for reading practice). The maqaf and sof pasuk stay.
+  const plainText=he=>String(he).replace(/[֑-ֽֿ-ׂׄ-ׇ]/g,'');
+  // CSS for the look. fontBase: the address of the fonts/ folder (fonts load from the site, like pictures).
+  function lookCss(look,fontBase){
+    const L=cleanLook(look),he=HE_FONTS[L.heFont],en=EN_FONTS[L.enFont];
+    const google=[he.google,en.google].filter(Boolean);
+    const imports=google.length?"@import url('https://fonts.googleapis.com/css2?"+google.map(f=>'family='+f).join('&')+"&display=block');":'';
+    const face=he.file&&/^https?:\/\//.test(fontBase||'')?"@font-face{font-family:"+he.css.split(',')[0]+";src:url('"+fontBase.replace(/'/g,'')+he.file+"')}":'';
+    const bg=L.background==='white'?'#ffffff':L.background==='color'?L.color
+      :'radial-gradient(ellipse at 18% 12%,#fbf4de 0,transparent 55%),radial-gradient(ellipse at 85% 80%,#e9d3a2 0,transparent 60%),radial-gradient(ellipse at 60% 40%,#f6eacb 0,transparent 70%),linear-gradient(#f4e6c3,#ecd8a8)';
+    return imports+face
+      +'html,body{margin:0;color:#1b2733}body{width:1000px;min-height:100%;padding:28px 44px 24px;box-sizing:border-box;background:'+bg+';font-family:'+he.css+',"Times New Roman",serif}'
+      +'.page{max-width:'+(L.width-88)+'px;margin:0 auto}'
+      +'h1{font-size:'+Math.round(L.heSize)+'px;margin:0 0 2px;text-align:center}.sub{font:15px system-ui,sans-serif;color:#64748b;text-align:center;margin:0 0 16px;direction:ltr}'
+      +'.grid{width:100%;border-collapse:collapse;table-layout:fixed}.grid td{border:1px solid #d6ccb4;padding:6px 14px;vertical-align:middle}.grid tr.first td{border-top:2px solid #9b8b68}'
+      +'.he{width:56%;font-size:'+L.heSize+'px;line-height:1.55;text-align:right}'
+      +'.en{direction:ltr;text-align:left;font-family:'+en.css+';font-size:'+L.enSize+'px;line-height:1.4;color:#33475b;vertical-align:top!important;padding-top:10px!important}'
+      +'.en.fill{color:#1d4ed8;vertical-align:middle!important;padding-top:6px!important;min-height:1.4em}.n{font-size:.8em;color:#7c6a46;font-family:'+he.css+',serif}'
+      +'.flow{font-size:'+Math.round(L.heSize*1.06)+'px;line-height:2;text-align:justify;margin:0}.w{border-radius:5px;padding:0 1px}'
+      +'.credits{direction:ltr;font:12px system-ui,sans-serif;color:#94a3b8;margin-top:18px}';
+  }
+
   function lessonHtml(lesson){
     const t=TRANSLATION[lesson.translation]?lesson.translation:'shown';
-    const kind=lesson.kind,splits=lesson.splits||{},fills=lesson.fills||{};
+    const kind=lesson.kind,splits=lesson.splits||{},fills=lesson.fills||{},look=cleanLook(lesson.look);
     const num=s=>kind==='gemara'?'':'<b class="n">'+esc(hebNum(s.n))+'</b> ';
-    const wordSpans=(s,i,a,b)=>words(s.he).slice(a,b+1).map((w,k)=>'<span class="w" data-w="'+wordId(i,a+k)+'">'+esc(w)+'</span>').join(' ');
+    const shown=w=>look.plain?plainText(w):w;
+    const wordSpans=(s,i,a,b)=>words(s.he).slice(a,b+1).map((w,k)=>'<span class="w" data-w="'+wordId(i,a+k)+'">'+esc(shown(w))+'</span>').join(' ');
     let body;
     if(t==='hidden'){
       body='<p class="flow">'+lesson.segments.map((s,i)=>'<span class="seg">'+num(s)+wordSpans(s,i,0,words(s.he).length-1)+'</span>').join(' ')+'</p>';
@@ -122,16 +176,9 @@
       }).join('')+'</tbody></table>';
     }
     const credits=(lesson.credits||[]).map(c=>esc(c.title)+(c.license?' · '+esc(c.license):'')).join('<br>');
-    return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>'
-      +'html,body{margin:0;background:#fffdf8;color:#1b2733}body{width:1000px;padding:28px 44px 24px;box-sizing:border-box;font-family:"David Libre","SBL Hebrew","Times New Roman",serif}'
-      +'h1{font-size:34px;margin:0 0 2px;text-align:center}.sub{font:15px system-ui,sans-serif;color:#64748b;text-align:center;margin:0 0 16px;direction:ltr}'
-      +'.grid{width:100%;border-collapse:collapse;table-layout:fixed}.grid td{border:1px solid #d6ccb4;padding:6px 14px;vertical-align:middle}.grid tr.first td{border-top:2px solid #9b8b68}'
-      +'.he{width:56%;font-size:34px;line-height:1.55;text-align:right}.en{direction:ltr;text-align:left;font:22px/1.4 system-ui,"Segoe UI",sans-serif;color:#33475b;vertical-align:top!important;padding-top:10px!important}'
-      +'.en.fill{color:#1d4ed8;vertical-align:middle!important;padding-top:6px!important;min-height:1.4em}.n{font-size:.8em;color:#7c6a46}'
-      +'.flow{font-size:36px;line-height:2;text-align:justify;margin:0}.w{border-radius:5px;padding:0 1px}'
-      +'.credits{direction:ltr;font:12px system-ui,sans-serif;color:#94a3b8;margin-top:18px}'
-      +'</style></head><body><h1>'+esc(lesson.heTitle)+'</h1><p class="sub">'+esc(lesson.title)+'</p>'+body
-      +'<p class="credits">Text from Sefaria: '+credits+'</p></body></html>';
+    return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>'+lookCss(look,lesson.fontBase)
+      +'</style></head><body><div class="page"><h1>'+esc(lesson.heTitle)+'</h1><p class="sub">'+esc(lesson.title)+'</p>'+body
+      +'<p class="credits">Text from Sefaria: '+credits+'</p></div></body></html>';
   }
 
   // ---------- the Select words permission (its own, beside Pointer / Highlight / Pen) ----------
@@ -155,7 +202,7 @@
     return out;
   }
 
-  const api={BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

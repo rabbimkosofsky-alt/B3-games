@@ -160,7 +160,8 @@
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
-    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,segments:text.segments,credits:text.credits,translation,splits:{},fills:{}};
+    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
+      look:savedLook(),fontBase:new URL('fonts/',location.href).href};
     chosen.clear();perm.turn=null;splitting=false;
     await show();
   }
@@ -226,7 +227,8 @@
     if(!lesson){$('cpTextPanel')?.remove();return}
     let p=$('cpTextPanel');
     const collapsed=p?.classList.contains('collapsed');
-    if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');document.body.appendChild(p)}
+    const viewBox=p?.querySelector('.cp-text-look');if(viewBox)lookOpen=viewBox.open;
+    if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');document.body.appendChild(p);placePanel(p)}
     const list=students();
     p.innerHTML='<div class="cp-text-head"><strong>📜 '+escapeHtml(lesson.title)+'</strong><button type="button" data-a="fold" aria-label="Fold the Text panel">'+(collapsed?'▸':'▾')+'</button></div>'
       +'<div class="cp-text-body">'
@@ -241,9 +243,51 @@
           +'<td><button type="button" data-turn="'+escapeHtml(key)+'"'+(perm.turn===key?' class="on"':'')+'>Choose</button>'+(n?'<button type="button" data-clear="'+escapeHtml(key)+'" aria-label="Clear '+escapeHtml(m.name)+'\'s words">✕</button>':'')+'</td></tr>'}).join('')
         :'<tr><td class="helper">No students yet.</td></tr>')+'</tbody></table>'
       +(chosen.size?'<button type="button" data-a="clear-all">Clear everyone\'s words</button>':'')
+      +lookHtml()
       +'</div>';
     if(collapsed)p.classList.add('collapsed');
   }
+  // ---- how the text looks: fonts, sizes, background, width (remembered in this browser for the next text) ----
+  function savedLook(){try{return T.cleanLook(JSON.parse(localStorage.getItem('cpTextLook')||'{}'))}catch{return T.cleanLook({})}}
+  let lookTimer=null,lookOpen=false;
+  function setLook(key,value){
+    const next={...lesson.look,[key]:value};
+    if(key==='color')next.background='color';
+    lesson.look=T.cleanLook(next);
+    try{localStorage.setItem('cpTextLook',JSON.stringify(lesson.look))}catch{}
+    renderPanel();
+    // Slide or pick, then the page is made again for everyone (drawings on it start fresh).
+    clearTimeout(lookTimer);lookTimer=setTimeout(()=>void show(),450);
+  }
+  function lookHtml(){
+    const L=T.cleanLook(lesson.look),opts=(list,cur)=>Object.entries(list).map(([k,v])=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+escapeHtml(v.label||v)+'</option>').join('');
+    const range=(key,label,[lo,hi],step,unit)=>'<label>'+label+' <span class="cp-text-val">'+L[key]+unit+'</span><input type="range" data-look="'+key+'" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+L[key]+'"></label>';
+    return '<details class="cp-text-look"'+(lookOpen?' open':'')+'><summary>View: fonts, size, background, width</summary>'
+      +'<label>Hebrew font <select data-look="heFont">'+opts(T.HE_FONTS,L.heFont)+'</select></label>'
+      +range('heSize','Hebrew size',T.LOOK_LIMITS.heSize,2,'')
+      +'<label class="cp-text-check"><input type="checkbox" data-look="plain"'+(L.plain?' checked':'')+'> Without nekudos and trope</label>'
+      +'<label>English font <select data-look="enFont">'+opts(T.EN_FONTS,L.enFont)+'</select></label>'
+      +range('enSize','English size',T.LOOK_LIMITS.enSize,1,'')
+      +'<fieldset><legend>Background</legend>'+Object.entries(T.BACKGROUNDS).map(([k,v])=>'<label><input type="radio" name="cpTextBg" data-look="background" value="'+k+'"'+(L.background===k?' checked':'')+'> '+v+(k==='color'?' <input type="color" data-look="color" value="'+L.color+'" aria-label="Background color">':'')+'</label>').join('')+'</fieldset>'
+      +range('width','Width of the text',T.LOOK_LIMITS.width,20,' px')
+      +'<p class="helper">Students see the same. Changing the view makes the page again, so drawings on it start fresh.</p></details>';
+  }
+  // Drag the panel by its title to see the text under it; the place is remembered in this browser.
+  function placePanel(p){
+    try{const at=JSON.parse(localStorage.getItem('cpTextPanelAt')||'null');if(at&&Number.isFinite(at.x)&&Number.isFinite(at.y))moveTo(p,at.x,at.y)}catch{}
+  }
+  function moveTo(p,x,y){
+    const w=p.offsetWidth||290;x=Math.min(Math.max(4,x),innerWidth-Math.min(w,innerWidth)-4);y=Math.min(Math.max(4,y),innerHeight-60);
+    Object.assign(p.style,{left:x+'px',top:y+'px',right:'auto'});return {x,y};
+  }
+  let drag=null;
+  document.addEventListener('pointerdown',event=>{
+    const head=event.target.closest?.('#cpTextPanel .cp-text-head');if(!head||event.target.closest('button'))return;
+    const p=$('cpTextPanel'),r=p.getBoundingClientRect();drag={dx:event.clientX-r.left,dy:event.clientY-r.top,id:event.pointerId};
+    head.setPointerCapture?.(event.pointerId);event.preventDefault();
+  });
+  document.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.at=moveTo($('cpTextPanel'),event.clientX-drag.dx,event.clientY-drag.dy)});
+  document.addEventListener('pointerup',event=>{if(!drag||event.pointerId!==drag.id)return;if(drag.at)try{localStorage.setItem('cpTextPanelAt',JSON.stringify(drag.at))}catch{};drag=null});
   const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.addEventListener('click',event=>{
     const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
@@ -260,6 +304,7 @@
     const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
     const t=event.target;
     if(t.dataset.a==='tr'){lesson.translation=t.value;splitting=false;void show();return}
+    if(t.dataset.look){setLook(t.dataset.look,t.type==='checkbox'?t.checked:t.value);return}
     if(t.name==='cpWordsPolicy'){perm.policy=t.value;publish();renderPanel();return}
     if(t.dataset.sel){const s=new Set(perm.selected);t.checked?s.add(t.dataset.sel):s.delete(t.dataset.sel);perm.selected=[...s];publish();renderPanel()}
   });

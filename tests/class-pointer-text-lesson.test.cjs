@@ -49,3 +49,19 @@ test('Select words: its own permission; a turn lets one student; only words of t
   assert.deepEqual(T.cleanWords(['0:1', '0:1', '0:99', '5:0', 'x', '0:2'], lesson), ['0:1', '0:2']);
   assert.deepEqual(T.cleanFills({'0.0': '  angry  ', 'x': 'no', '0.1': ''}), {'0.0': 'angry'});
 });
+
+test('the view: fonts, sizes, background and width are checked, and the same page goes to everyone', () => {
+  assert.deepEqual(T.cleanLook({heFont: 'comic', heSize: 500, enSize: 2, background: 'stripes', color: 'red', width: 50}),
+    {...T.LOOK_DEFAULT, heSize: 64, enSize: 12, width: 520});
+  const lesson = {title: 't', heTitle: 'h', kind: 'chumash', translation: 'shown', segments: [{n: 1, he: PASUK, en: 'x'}], fontBase: 'https://example.org/class-pointer-prototype/fonts/',
+    look: {heFont: 'stam', enFont: 'calibri', heSize: 40, background: 'color', color: '#E0F2FE', width: 760, plain: true}};
+  const html = T.lessonHtml(lesson);
+  assert.match(html, /@font-face\{font-family:'Stam Ashkenaz CLM';src:url\('https:\/\/example\.org\/class-pointer-prototype\/fonts\/StamAshkenazCLM\.ttf'\)\}/);
+  assert.match(html, /fonts\.googleapis\.com\/css2\?family=Carlito/);
+  assert.match(html, /background:#e0f2fe/);
+  assert.match(html, /\.page\{max-width:672px/);
+  assert.match(html, /\.he\{width:56%;font-size:40px/);
+  assert.doesNotMatch(html, /[\u05B0-\u05BC\u0591-\u05AF]/, 'without nekudos and trope');
+  assert.match(html, /כי־דבר/, 'the maqaf stays');
+  assert.equal(T.plainText('בְּרֵאשִׁ֖ית'), 'בראשית');
+});
