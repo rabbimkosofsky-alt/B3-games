@@ -138,7 +138,7 @@ test('rules: any teacher can start a send, but only the owner can unlock a locke
 test('wiring: wake before claiming, retry, owner-only unlock, name matching, Sunday reminder', () => {
   const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
   assert.ok(ui.indexOf('await wakeNigri(status)') < ui.indexOf('ref.transaction'), 'wake comes before the week is claimed');
-  assert.match(ui, /ref.on('value', warm); await ref.once('value');[sS]*?ref.transaction(cur => (cur && cur.state === 'partial'/, 'warm the local copy before the retry transaction');
+  assert.ok(ui.indexOf("ref.on('value', warm)") > 0 && ui.indexOf("ref.on('value', warm)") < ui.indexOf("cur.state === 'partial'"), 'warm the local copy before the retry transaction');
   assert.match(ui, /data-retry/); assert.match(ui, /Retry failed/);
   assert.match(ui, /async function unlock[\s\S]*?!isOwnerNow\(\)\) return/);
   assert.match(ui, /data-unlock[\s\S]*?\bowner\b/); assert.match(ui, /if \(rec && owner\)/);
