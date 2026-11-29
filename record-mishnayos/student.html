@@ -6818,8 +6818,8 @@ function initOpenForSending(){
    the page only shows it. */
 const LINE_MAX_MS = 3 * 60 * 1000;
 const COMBINED_SUBMIT_COST = 5;
-const MISHNAYOS_SEND_URL = window.B3_STAGING_FIREBASE_CONFIG && window.B3_STAGING_FIREBASE_CONFIG.projectId === 'fun-torah-tools-staging'
-  ? '' : 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
+// The staging build rewrites this host to the staging Functions host, so a staging test really sends (to staging only).
+const MISHNAYOS_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
 const SUBMISSION_OPEN_STATUS_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
 let lineRecs = [];            // one slot per line of the chosen part: null or { blob, mime, ext, durationMs, url, path, saved }
 let lineKey = null;           // the selection the slots belong to
