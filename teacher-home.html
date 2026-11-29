@@ -136,11 +136,12 @@ function nyToday(){const d=new Date();return{day:new Intl.DateTimeFormat('en-US'
 async function weeklyMarksReminder(user,ids,snaps){
  const box=q('weeklyMarksNote');box.classList.add('hidden');box.textContent='';
  const today=nyToday();if(today.day!=='Sun'||previewActive)return;
- const cls=ids.filter((id,i)=>(id==='et'||id==='wt')&&snaps[i]&&snaps[i].exists()&&(snaps[i].val()||{}).active!==false);
+ const stagingOff=!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
+ // The real rosters cover B3 ET and B3 WT only. On staging (Nigri sending is off) any class may try the dialog.
+ const cls=ids.filter((id,i)=>(stagingOff||id==='et'||id==='wt')&&snaps[i]&&snaps[i].exists()&&(snaps[i].val()||{}).active!==false);
  if(!cls.length)return;
  const key='b3-weekly-marks-reminder-'+today.date;
  try{if(localStorage.getItem(key)==='1')return;}catch(e){}
- const stagingOff=!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
  if(!stagingOff){try{const r=await window.B3SchoolScope.checkNigri({db,user,workspaceId:WS});if(!(r&&r.allowed))return;}catch(e){return;}}
  box.innerHTML='<b>📤 Weekly marks ready to send</b><span>Last week&#39;s Posuk Practice, Chidon and Rashi marks are ready to review.</span><button type="button" id="weeklyMarksOpen">Open weekly marks</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button>';
  box.classList.remove('hidden');
