@@ -336,3 +336,17 @@ body.teacher-view #pdfNav:not(:has(.pdf-textsize:not([hidden]),.pdf-arrange:not(
 body.teacher-view .board-pages-row{display:none!important}
 /* The bottom bar needs a strip under the board (outside full screen). */
 body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){margin-bottom:var(--cp-row-gap,64px)}
+/* One class picker: the page's own one in the top bar. The site-wide quick bar's class button would be a second one. */
+body.teacher-view .cp-topbar #fttTeacherClassBtn{display:none!important}
+/* The top bar stays on one line: labels shrink to icons as the window gets narrower. */
+body.teacher-view .cp-topbar{flex-wrap:nowrap;gap:8px;min-width:0}
+body.teacher-view .cp-topbar>*{flex:none}
+body.teacher-view .cp-topbar .pointer-class-picker{flex:0 1 auto;min-width:0}
+body.teacher-view .cp-topbar .pointer-class-picker select{min-width:0;max-width:170px}
+body.teacher-view .cp-topbar .cp-topbar-spacer{flex:1 1 0;min-width:0}
+body.teacher-view .cp-topbar .cp-joined{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1280px){.cp-topbar-brandname,.cp-sharescreen-btn span{display:none}.cp-sharescreen-btn{padding:0 12px}.cp-students-text small{display:none}}
+@media (max-width:1000px){.cp-students-text{display:none}.cp-students-toggle{padding:4px 12px}.cp-topbar-title h1{font-size:15px;padding:5px 10px}body.teacher-view .cp-topbar .cp-joined{max-width:110px}}
+@media (max-width:760px){.cp-topbar-title h1,body.teacher-view .cp-topbar .cp-joined{display:none}}
+/* The board fills the area between the tabs and the bottom bar (classroom-annotate.js works out the height). */
+body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){height:var(--cp-stage-fill,76dvh)!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important}

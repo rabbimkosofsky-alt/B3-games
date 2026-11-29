@@ -160,6 +160,7 @@
 
   // ---------- Teacher ----------
   FA.setRole('teacher');
+  FA.setHidePencil?.(true);
   const live=()=>hasClass('cp-is-live');
   const stopLabel=()=>$('cpStopBtn')?.textContent.trim()||'Stop';
   const SOURCES=[['shareScreen','🖥','Share my screen'],['openBrowserTab','📷','Share a still picture instead'],['openWhiteboard','📝','Whiteboard'],['openPdf','📄','PDF'],['pointerPdfLibrary','📚','My library'],['openWebpage','🌐','Webpage']];
@@ -294,12 +295,25 @@
   }});
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
   FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:6,title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!(isBoard()&&pdfApi()?.openUpload),onClick:()=>pdfApi()?.openUpload?.()}]);
-  function placeRow(){
-    const on=!!FA.actionsRect?.()&&!expanded()&&hasClass('teacher-view');
-    if(document.body.classList.contains('cp-actions-row')===on)return;
-    document.body.classList.toggle('cp-actions-row',on);
+  // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.
+  let fill=0;
+  function fillStage(on){
+    if(!on){if(fill){fill=0;document.body.style.removeProperty('--cp-stage-fill');setTimeout(()=>window.dispatchEvent(new Event('resize')),60)}return}
+    const top=stage.getBoundingClientRect().top+(window.scrollY||0);
+    const next=Math.max(360,Math.floor(window.innerHeight-top-68));
+    if(Math.abs(next-fill)<2)return;
+    fill=next;document.body.style.setProperty('--cp-stage-fill',next+'px');
     setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
   }
+  function placeRow(){
+    const on=!!FA.actionsRect?.()&&!expanded()&&hasClass('teacher-view');
+    if(document.body.classList.contains('cp-actions-row')!==on){
+      document.body.classList.toggle('cp-actions-row',on);
+      setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
+    }
+    fillStage(on);
+  }
+  window.addEventListener('resize',()=>{if(hasClass('cp-actions-row'))fillStage(true)});
   // Everything the buttons and menus show, as one string: the toolbar is redrawn only when it changes.
   function signature(){
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;

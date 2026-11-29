@@ -470,3 +470,18 @@ test('layout: the classroom hands the toolbar the board position and reserves th
   for(const id of ['cpShareScreenBtn','cpTopMenuBtn'])assert.ok(dash.includes(id),id);
   for(const text of ['SOLS Tools','Share Screen','Help','Exit'])assert.ok(dash.includes(text),text);
 });
+
+test('layout: no floating pencil, one class picker, a one-line top bar, and a board that fills the room above the bottom bar',()=>{
+  const t=withToolbar();
+  t.FA.setRole('teacher');t.FA.open();t.FA.minimize();
+  assert.equal(t.root.querySelector('.fa-pencil').hidden,false,'the pencil is the default when shrunk');
+  t.FA.setHidePencil(true);
+  assert.equal(t.root.querySelector('.fa-pencil').hidden,true,'a page can turn the floating pencil off for good');
+  assert.match(adapterSrc,/FA\.setHidePencil\?\.\(true\)/);
+  assert.match(adapterSrc,/--cp-stage-fill/);
+  const css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(css,/\.cp-topbar #fttTeacherClassBtn\{display:none!important\}/,'the site-wide quick bar has its own class button: hidden here');
+  assert.match(css,/body\.teacher-view \.cp-topbar\{flex-wrap:nowrap/);
+  assert.match(css,/@media \(max-width:1280px\)/);
+  assert.match(css,/#stage:not\(\.lesson-fullscreen\)\{height:var\(--cp-stage-fill,76dvh\)!important/);
+});

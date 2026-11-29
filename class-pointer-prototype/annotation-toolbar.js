@@ -417,6 +417,7 @@
   const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-clear',()=>clearClick());
   // The class buttons (Students, Save, Send, Poll...) are a row of their own along the top of the board, not part of the tool column.
   const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;actionBox.setAttribute('role','toolbar');actionBox.setAttribute('aria-label','Class actions');
+  let hidePencil=false;          // setHidePencil: a page that never wants the floating pencil
   let extraFn=null;               // setToolActions: extra buttons in the tool column (Insert)
   let actionsAnchor=null;        // setActions: where the row goes ({left,top,width} of the board), or null for the top of the screen
   const minBtn=btn('fa-small fa-min','➖ Hide','Shrink the toolbar to a pencil button. Clicks go to the page.',()=>minimize());
@@ -591,7 +592,7 @@
       applyDelegate();
     }
     const open=mode==='open';
-    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare||!!s.noPencil;if(!open||s.bare){closeFly();tip.hidden=true}
+    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare||!!s.noPencil||hidePencil;if(!open||s.bare){closeFly();tip.hidden=true}
     for(const [tool,b] of toolButtons){
       const kinds=variantsOf(s,tool),kind=kinds&&kinds.find(k=>k[0]===variantOf(tool));
       b.disabled=!supports(s,tool);b.setAttribute('aria-pressed',String(tool===st.tool));
@@ -1243,6 +1244,8 @@
     // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, top, width} on the screen,
     // or null when the page gives no place (the row then sits at the top of the screen).
     // setToolActions(fn) — the same kind of items, as buttons in the tool column (after the tools, or in the order each item's `order` says).
+    // setHidePencil(true) — never show the floating pencil button (the classroom has its own way back to the tools).
+    setHidePencil(on){hidePencil=!!on;sync()},
     setToolActions(fn){extraFn=typeof fn==='function'?fn:null;sync()},
     setActions(fn,opts){actionsFn=typeof fn==='function'?fn:null;actionsAnchor=opts&&typeof opts.anchor==='function'?opts.anchor:null;sync()},
     // Where the row of class buttons is on the screen (null while it is hidden).
