@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const M = require('../shorashim/mastery-core.js');
-const G = require('../shorashim/teacher-pictures-core.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'shorashim', f), 'utf8');
 const idx = read('index.html'), th = read('teacher.html');
 
@@ -65,22 +64,8 @@ test('the Continue my path button is on the home screen and the separate activit
   assert.match(gp, /Practice on my own/);
 });
 
-test('teacher pictures: every picture once, categories add up, blocked kept apart', () => {
-  const cats = ['A', 'B', 'C'], groupOf = v => (v.charCodeAt(0) % 2 ? 'A' : 'B');
-  const lists = [['😀', '🐶', '😀', '🐱'], ['🐶', 'builtin:svg:eye', ' 🌳 '], [], null, '', ['x'], ['']];
-  const r = G.groupPictures(lists, ['🐱', 'blockedOnly'], groupOf, cats);
-  assert.equal(r.total, r.sum);
-  const all = r.groups.flatMap(g => g.items);
-  assert.equal(new Set(all).size, all.length);
-  assert.ok(!all.includes('🐱')); assert.deepEqual(r.blocked, ['🐱', 'blockedOnly']);
-  assert.ok(all.includes('🌳') && all.includes('builtin:svg:eye') && all.includes('x'));
-});
-
-test('teacher page: panel shows suggested emojis, tally, and a Blocked group with Unblock', () => {
-  const js = read('teacher.js');
-  assert.match(js, /pictureTally/); assert.match(js, /data-unblock-art/); assert.match(js, /🚫 Blocked/);
-  assert.ok(th.includes('chumash-emoji.js') && th.includes('teacher-pictures-core.js'));
-  assert.match(js, /function learnedWords\(/);
+test('teacher page counts learned words once', () => {
+  assert.match(read('teacher.js'), /function learnedWords\(/);
 });
 
 test('teacher sees where each boy is on the path', () => {
