@@ -169,6 +169,8 @@ button,input,select,textarea{font:inherit}
 @media(max-width:650px){.power-grid{grid-template-columns:1fr}.power-status-hud{left:10px;top:104px;max-width:calc(100vw - 20px)}.power-head-row{align-items:flex-start;flex-direction:column}.power-balance{align-self:flex-start}}
 
 
+/* Tag and Manhunt moved to the Multiplayer Arcade: hide the old hallway controls (the code behind them stays inert). */
+#tagJoinBtn,#manhuntJoinBtn,#tagHud,#tagPop,#tagGameToggleBtn,#teacherJoinTagBtn,#teacherJoinManhuntBtn,.teacher-live-controls:has(#tagGameToggleBtn),.teacher-live-controls:has(#teacherJoinTagBtn){display:none!important}
 /* Regular Tag + Manhunt mode chooser */
 .glass-btn.manhunt-join{background:rgba(88,60,137,.92)}
 .glass-btn.manhunt-join.playing{background:rgba(126,57,93,.96)}
@@ -189,6 +191,7 @@ button,input,select,textarea{font:inherit}
     <span class="tag-pop" id="tagPop"></span>
     <button class="glass-btn tag-join" id="tagJoinBtn" aria-pressed="false">Regular Tag</button>
     <button class="glass-btn tag-join manhunt-join" id="manhuntJoinBtn" aria-pressed="false">Manhunt</button>
+    <a class="glass-btn" id="playgroundLink" href="../multiplayer/playground.html" style="text-decoration:none">🏃 Tag &amp; Manhunt: now in the Arcade</a>
     <button class="glass-btn power-shop-btn" id="powerShopBtn" aria-haspopup="dialog">⚡ Powers</button>
     <button class="glass-btn primary" id="openModalBtn">＋ Pin Work</button>
     <button class="glass-btn" id="avatarBtn">Avatar</button>
