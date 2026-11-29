@@ -938,7 +938,7 @@
     if(!selecting()||notReady())return false;
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
     if(picked&&at){
-      if(picked.tool==='text'){if(isTeacher&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
+      if(picked.tool==='text'){if((isTeacher||zoneSelectable(picked))&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
       else if(G?.handleAt(picked,at.px,at.py,at.w,at.h,12))return true;
     }
     const point=normalized(event);
@@ -962,14 +962,14 @@
   // Starts picking, dragging or resizing. False when nothing was under the pointer (then the click is the mouse's).
   function startSelect(event,p){
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
-    if(picked?.tool==='text'&&at&&isTeacher){
+    if(picked?.tool==='text'&&at&&(isTeacher||zoneSelectable(picked))){
       const group=textBlock(picked),frame=blockFrame(group),grip=textHandles(frame).find(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12);
       if(grip){edit={kind:'text',handle:grip.id,stroke:picked,group,frame,preview:new Map(),swap:null,start:at,moved:false,pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     }
-    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text')?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
+    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text'||zoneSelectable(picked))?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
     if(handle){edit={kind:'resize',handle:handle.id,stroke:picked,group:[picked],preview:new Map(),start:at,moved:false,zone:studentZoneOf(picked),pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     // A student with a box of their own can pick anything inside it (the teacher's words and pictures too); every other mark stays locked.
-    const zoneHit=!isTeacher&&Z&&Z.studentActive(myZones)?teacherMarkAt(event,p,true,true):null;
+    const zoneHit=piecesOpen()?teacherMarkAt(event,p,true,true):null;
     const hit=isTeacher?teacherMarkAt(event,p,true,true):zoneHit&&zoneSelectable(zoneHit)?zoneHit:[...strokes].reverse().find(mark=>mark.owner===B.owner()&&C.isHighlightShape(mark.tool)&&zoneAllowsStudent(mark)&&markHits(mark,p,true));
     // Words that were already picked: a click that does not drag opens them for typing (see endSelect).
     const again=!!hit&&hit.tool==='text'&&!!picked&&textBlock(picked).some(item=>item.id===hit.id);
@@ -2321,7 +2321,13 @@
   }
   const zoneAllowsStudent=stroke=>isTeacher||!Z||Z.studentAllows(myZones,stroke);
   // Student: may this mark (anyone's) be picked, moved and resized? Only while zones are on and unlocked, and only wholly inside their own box.
-  function zoneSelectable(stroke){return !isTeacher&&!!Z&&Z.studentActive(myZones)&&!myZones.locked&&Z.studentAllows(myZones,stroke)}
+  function zoneSelectable(stroke){
+    if(isTeacher)return false;
+    // Zones on: only wholly inside a box of their own, and not while the zones are locked. No zones: the Select permission covers every piece the teacher made.
+    if(Z&&Z.studentActive(myZones))return !myZones.locked&&Z.studentAllows(myZones,stroke);
+    return !!B.selectsPieces?.()&&(stroke.owner==='teacher'||stroke.owner==='saved');
+  }
+  const piecesOpen=()=>!isTeacher&&((!!Z&&Z.studentActive(myZones))||!!B.selectsPieces?.());
   // The student's own box that holds this mark (or null: no zones, or the teacher).
   const studentZoneOf=mark=>isTeacher||!Z||!Z.studentActive(myZones)?null:Z.studentZoneAt(myZones,mark.points[0]);
 
@@ -2400,6 +2406,34 @@
     updateControls();
     return true;
   }
+  // ---------- Import slides (a PowerPoint or Google Slides deck, see slide-import.js) ----------
+  // Each slide arrives as a list of marks (words, pictures, shapes), so every piece can be picked, moved, resized and edited like
+  // anything else on the board. The first slide goes on the page that is open when that page is empty; every other slide gets a new page.
+  const importInfo=()=>{
+    if(!isBoardOpen()||!Pages||!wbPages)return null;
+    const empty=(B.highlights?.()||[]).length===0&&boardPictures.length===0&&pictureEdits.length===0;
+    return{ratio:boardSize.w/boardSize.h,room:Pages.MAX_PAGES-wbPages.length+(empty?1:0),maxMarks:399,aspect:W/Math.max(1,H),textScale:TEXT_SCALE};
+  };
+  async function addImportedPages(list){
+    const info=importInfo();
+    if(!info||!Array.isArray(list)||!list.length||info.room<1)return{added:0};
+    const pages=list.slice(0,info.room).map(item=>(item&&item.strokes||[]).map(value=>C.cleanStroke(value)).filter(Boolean).slice(0,info.maxMarks).map(mark=>({...mark,owner:'teacher'})));
+    let added=0;
+    await guardedPageChange(async()=>{
+      // guardedPageChange has just copied the screen into wbPages[wbAt], so this says whether the open page is empty.
+      const open=wbPages[wbAt],reuse=!open.strokes.length&&!(open.pictures||[]).length;
+      let at=wbAt,first=wbAt;
+      pages.forEach((strokes,i)=>{
+        if(i===0&&reuse){open.strokes=strokes;first=wbAt;return}
+        const page=newWbPage();page.strokes=strokes;
+        wbPages=Pages.insert(wbPages,at+1,page);at=wbPages.indexOf(page);if(i===0)first=at;
+      });
+      added=pages.length;wbAt=first;
+      await loadPage(wbAt);
+      B.status(added+' slide'+(added===1?'':'s')+' added. Every word, picture and shape can be moved and changed.');
+    });
+    return{added};
+  }
   if(isTeacher){
     const hookClipboard=()=>{window.ClassPointerClipboard?.register(clipTarget);updateControls()};
     if(window.ClassPointerClipboard)hookClipboard();else document.addEventListener('class-pointer-clipboard-ready',hookClipboard,{once:true});
@@ -2471,6 +2505,8 @@
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,
     zones:zoneApi,setStudentZones,
+    // Import slides (slide-import.js): where a slide's pieces may go, the words laid out the way the board lays them out, and the pages added.
+    importInfo,addImportedPages,flowText:(text,opts)=>flow(text,opts),
     // The bottom bar of the classroom page: one place for the pages of a whiteboard or a PDF.
     pageNav:()=>{const board=pagesInfo();if(board)return{kind:'board',count:board.count,current:board.current,max:Pages?Pages.MAX_PAGES:board.count};return lay&&!webMode&&!scroller.hidden?{kind:'pdf',count:lay.count,current:currentPage(),max:lay.count}:null},
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),
