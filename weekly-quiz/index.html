@@ -84,7 +84,7 @@
   .listen-btn:hover{background:#ffec8f}
   .read-all{background:#dff1ff;border-color:#9cc9ea;color:#17476b;margin-left:6px}.read-all:hover{background:#c9e8fc}
   .audio-note{margin-top:8px;font-size:13.5px;color:#7a5200;background:#fff8e1;border:1px solid #ecd270;border-radius:10px;padding:6px 10px;display:inline-block}
-  .msg-audio{margin-left:8px;min-width:40px;height:40px;padding:0 8px;background:var(--sun);color:#5b4a00;border:1.5px solid var(--sun-line);border-radius:12px;font-size:18px;vertical-align:middle}.msg-audio[hidden]{display:none}
+  .msg-audio{display:block;margin:6px auto 0;min-width:40px;height:40px;padding:0 8px;background:var(--sun);color:#5b4a00;border:1.5px solid var(--sun-line);border-radius:12px;font-size:18px;vertical-align:middle}.msg-audio[hidden]{display:none}
   .choices{display:grid;gap:12px}
   .choice-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}
   .choice{width:100%;text-align:left;background:#fff;border:2px solid var(--line2);color:var(--ink);font-size:20px;padding:16px 18px;border-radius:16px;font-weight:600;min-height:62px}
@@ -1113,7 +1113,7 @@ async function openPastQuiz(launchId){
 function closePastQuiz(){document.getElementById('reviewCard').classList.add('hidden');document.getElementById('pastQuizzesCard').scrollIntoView({behavior:'smooth',block:'start'});}
 
 ['classPinInput','studentNameInput'].forEach(id=>{const input=document.getElementById(id);if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinQuiz();}})});
-['answerStatus','completeMessage','completeScore','waitingTitle','waitingText','reviewNotice','qmeta','loadingQuizCard .sub','noQuizCard .sub','quizErrorText'].forEach(id=>{if(document.getElementById(id))attachMessageSpeaker(id);});
+['answerStatus','completeMessage','completeScore','waitingTitle','waitingText','reviewNotice','quizErrorText'].forEach(id=>{if(document.getElementById(id))attachMessageSpeaker(id);});
 restoreLogin().catch(error=>console.warn('Could not restore quiz session:',error)).finally(()=>{
   quizAuthPending=false;
   document.getElementById('quizAuthLoading').classList.add('hidden');
