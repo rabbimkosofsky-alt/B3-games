@@ -1955,14 +1955,39 @@
     if(!value)return null;
     return[{strokes:[{tool:'text',color:COLORS[0],size:.05,text:value,points:[{x:.1,y:.4},{x:.9,y:.4}]}],hasBackground:false}];
   }
+  // The teacher's words come as one mark per line, and are drawn 2.4 times their mark size. A block of words (lines that share a block id,
+  // for example a text box from an imported slide) reaches a student as ONE piece at the size the teacher sees, so a student moves
+  // the whole text box, not a line of it. A piece holds up to 200 letters; a longer block continues in another piece. Marks that did
+  // not come from the teacher's board (no owner) are left exactly as they were.
+  const TEACHER_TEXT_SCALE=2.4,PIECE_TEXT_MAX=200,PIECE_TEXT_LINES=8;
+  function mergeTextBlocks(list){
+    const out=[];
+    const flush=run=>{
+      if(!run)return;
+      const xs=run.marks.flatMap(m=>m.points.map(p=>p.x)),ys=run.marks.flatMap(m=>m.points.map(p=>p.y));
+      const first=run.marks[0],box=Math.max(...xs)-Math.min(...xs);
+      out.push({tool:'text',owner:first.owner,color:first.color,size:Math.min(.08,Math.max(.01,first.size*TEACHER_TEXT_SCALE)),text:run.text,...(first.align?{align:first.align}:{}),
+        points:[{x:Math.min(...xs),y:Math.min(...ys)},{x:Math.min(1,Math.min(...xs)+Math.max(.05,box)),y:Math.max(...ys)}],src:run.marks});
+    };
+    let run=null;
+    for(const raw of list){
+      const text=raw&&raw.tool==='text'&&raw.owner&&typeof raw.text==='string'&&Array.isArray(raw.points)&&raw.points.length>=2&&raw.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+      if(!text||!raw.block){flush(run);run=null;out.push(text?{...raw,size:Math.min(.08,Math.max(.01,raw.size*TEACHER_TEXT_SCALE)),src:[raw]}:raw);continue}
+      const same=run&&run.block===raw.block&&run.owner===raw.owner,join=same?(raw.soft?' ':'\n'):'';
+      if(same&&run.text.length+join.length+raw.text.length<=PIECE_TEXT_MAX&&run.marks.length<PIECE_TEXT_LINES){run.text+=join+raw.text;run.marks.push(raw);continue}
+      flush(run);run={block:raw.block,owner:raw.owner,text:raw.text,marks:[raw]};
+    }
+    flush(run);
+    return out;
+  }
   async function sendPieces(pieces,info={}){
     if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;
     const clean=[];
     for(const piece of pieces.slice(0,Pages.MAX_PAGES)){
       const strokes=[],left=[];let images=0;
-      for(const raw of piece.strokes||[]){
+      for(const raw of mergeTextBlocks(piece.strokes||[])){
         const s=strokes.length<MAX_STROKES-1?markToBoardMark(raw):null;
-        if(s&&(!s.image||images<MAX_IMAGES)){if(s.image)images++;strokes.push(s)}else left.push(raw);
+        if(s&&(!s.image||images<MAX_IMAGES)){if(s.image)images++;strokes.push(s)}else left.push(...(raw.src||[raw]));
       }
       let bg='';
       if(left.length||piece.hasBackground){
