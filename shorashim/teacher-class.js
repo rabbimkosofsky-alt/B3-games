@@ -10,7 +10,26 @@
   if (!C || !M) return;
 
   const STAGE_NAME = { learned: 'Learned', trace: 'Tracing', mc: 'Multiple choice', match: 'Matching' };
-  let sortKey = 'name', sortDir = 1, openId = null, cache = [];
+  let sortKey = 'name', sortDir = 1, openId = null, cache = [], roster = null, rosterAt = 0, loading = false, classes = [], clsFilter = '';
+
+  /* A teacher whose rules do not allow reading the whole student list gets her boys the way the Mastery tab does:
+     the class rosters, then each boy's record. Owners and principals still use state.students. */
+  const haveAll = () => !!(state.students && Object.keys(state.students).length);
+  const source = () => haveAll() ? state.students : (roster || {});
+  async function loadRoster() {
+    if (haveAll() || loading || (roster && Date.now() - rosterAt < 60000)) return;
+    loading = true;
+    try {
+      if (window.B3TeacherClassRosters && window.B3TeacherClassRosters.load) {
+        const r = await window.B3TeacherClassRosters.load();
+        classes = ((r && r.classes) || []).map(c => ({ id: c.id, name: c.name, studentIds: c.studentIds || [] }));
+      }
+      const ids = [...new Set(classes.flatMap(c => c.studentIds))], got = {};
+      await Promise.all(ids.map(async id => { try { const v = (await db.ref(`${SPACE}/students/${id}`).once('value')).val(); if (v) got[id] = v; } catch (e) { /* not readable: skip */ } }));
+      roster = got; rosterAt = Date.now();
+    } catch (e) { console.warn('Class view: could not load the class list', e); }
+    loading = false; renderClass();
+  }
 
   const style = document.createElement('style');
   style.textContent = `
@@ -98,8 +117,13 @@
       <p class="cd-note">Learned and Mastered use the same count as the student's own page. Accuracy, trouble words and time are counted from the moment the boys' pages started keeping them, so they fill in as the boys practise. A shaded row means no practice for ${C.INACTIVE_DAYS}+ days.</p>`;
   }
 
+  function classPicker() {
+    if (classes.length < 2) return '';
+    return `<label class="cd-note" style="display:block;margin:0 0 8px">Class <select id="cdClass"><option value="">All my classes</option>${classes.map(c => `<option value="${esc(c.id)}"${c.id === clsFilter ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
+  }
+
   function renderClass() {
-    const now = Date.now(), entries = Object.entries(state.students || {});
+    const now = Date.now(), all = source(), inClass = clsFilter ? new Set(((classes.find(c => c.id === clsFilter) || {}).studentIds) || []) : null, entries = Object.entries(all).filter(([id]) => !inClass || inClass.has(id));
     cache = entries.map(([id, s]) => C.boyMetrics(id, s, itemFor, now));
     const sum = C.classSummary(cache, now);
     const totalTime = entries.reduce((n, [, s]) => n + (s.totalActiveSeconds || 0), 0);
@@ -107,8 +131,8 @@
     $('teacherStats').innerHTML = [['Students', entries.length], ['Learned words', cache.reduce((n, b) => n + b.learned, 0)], ['Mastered words', cache.reduce((n, b) => n + b.mastered, 0)], ['Class study time', fmtSec(totalTime)], ['Review complete today', `${done}/${entries.length}`]]
       .map(([a, b]) => `<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');
     $('classSummary').innerHTML = summaryHTML(cache, sum);
-    $('classTable').innerHTML = tableHTML(cache);
-    if (openId && state.students[openId]) openBoy(openId, true);
+    $('classTable').innerHTML = classPicker() + tableHTML(cache);
+    if (openId && source()[openId]) openBoy(openId, true);
   }
 
   /* ---------- one boy ---------- */
@@ -134,7 +158,7 @@
   }
 
   function openBoy(id, quiet) {
-    const b = cache.find(x => x.id === id) || C.boyMetrics(id, state.students[id], itemFor, Date.now()); if (!b) return;
+    const b = cache.find(x => x.id === id) || C.boyMetrics(id, source()[id], itemFor, Date.now()); if (!b) return;
     openId = id; const s = b.rec, box = $('studentDetail'), now = Date.now(), days = C.dailyActivity(s, now, 14), cat = b.cat;
     const total14 = days.reduce((n, d) => n + d.answers, 0), mins14 = Math.round(days.reduce((n, d) => n + d.seconds, 0) / 60);
     const pathBlock = b.path
@@ -165,13 +189,14 @@
   /* ---------- wiring ---------- */
   document.addEventListener('click', e => {
     const th = e.target.closest && e.target.closest('.cd-table th[data-sort]');
-    if (th) { const k = th.dataset.sort; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } $('classTable').innerHTML = tableHTML(cache); return; }
+    if (th) { const k = th.dataset.sort; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } $('classTable').innerHTML = classPicker() + tableHTML(cache); return; }
     const o = e.target.closest && e.target.closest('[data-open]');
     if (o && ($('tab-dashboard') || document).contains(o)) openBoy(o.dataset.open);
   });
 
-  renderDashboard = function classRenderDashboard() { try { renderClass(); } catch (err) { console.error('Class view failed', err); } };
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'cdClass') { clsFilter = e.target.value; renderClass(); } });
+  renderDashboard = function classRenderDashboard() { try { renderClass(); loadRoster(); } catch (err) { console.error('Class view failed', err); } };
   openStudent = function classOpenStudent(id) { openBoy(id); };
   window.B3ClassView = { render: renderClass, open: openBoy, metrics: () => cache };
-  if (typeof state !== 'undefined' && state && state.students && Object.keys(state.students).length) renderClass();
+  if (typeof state !== 'undefined' && state && state.students && Object.keys(state.students).length) renderClass(); else setTimeout(loadRoster, 1500);
 })();
