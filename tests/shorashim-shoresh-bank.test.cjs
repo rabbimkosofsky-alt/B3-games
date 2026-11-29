@@ -86,3 +86,31 @@ test('highlight wraps exactly the marked letters', () => {
   assert.equal(html.replace(/<[^>]+>/g, ''), f.he);
   assert.equal((html.match(/<span/g) || []).length, f.spans.length);
 });
+
+test('the bank covers most Chumash Vocab words that have a root, and look-alike spellings go to the right root', () => {
+  globalThis.window = globalThis; delete require.cache[require.resolve('../shorashim/chumash-vocab.js')];
+  require('../shorashim/chumash-vocab.js');
+  const vocab = globalThis.FTT_CHUMASH_VOCAB, rootOf = front => { const i = vocab.find(v => v.front === front); assert.ok(i, front + ' is not in the vocab'); const r = B.rootOfItem(i); return r && r.id; };
+  const mapped = vocab.filter(i => B.rootOfItem(i)).length;
+  assert.ok(mapped >= 440, 'only ' + mapped + ' of ' + vocab.length + ' words map to a root');
+  assert.equal(rootOf('בְּרָכָה'), 'ברך'); assert.equal(rootOf('מִזְבֵּחַ'), 'זבח'); assert.equal(rootOf('כֻּתּוֹנֶת'), 'כתנ');
+  assert.equal(rootOf('שַׁעַר'), 'שער'); assert.equal(rootOf('שֵׂעָר'), 'שׂער'); // gate vs hair
+  assert.equal(rootOf('בֹּקֶר'), 'בקר'); assert.equal(rootOf('בָּקָר'), 'בקרׂ'); // morning vs cattle
+  assert.equal(rootOf('חֹשֶׁך'), 'חשך'); assert.equal(rootOf('חָשַׂךְ'), 'חשׂך'); // darkness vs held back
+  assert.equal(rootOf('שָׂבָע'), 'שׂבע'); assert.equal(rootOf('שִׁבְעָה'), 'שבע'); // full vs seven
+  assert.equal(rootOf('עִוֵּר'), 'עורׂ'); assert.equal(rootOf('עוֹר'), 'עור'); // blind vs skin
+  ['עַד', 'אֲבָל', 'אֵלֶה', 'עוּר', 'גָמָל', 'אַמָה', 'אֻמָה', 'פָּרָה'].forEach(w => assert.equal(rootOf(w), null, w + ' belongs to another root'));
+  const same = (a, b) => assert.notEqual(B.BY_ID.get(a), undefined, a);
+  same('שׂער'); same('חשׂך');
+});
+
+test('two roots with the same letters never show up together as answers or as Spot decoys', () => {
+  B.QUIZ_ROOTS.forEach(r => {
+    for (let k = 0; k < 3; k++) {
+      const q = B.buildFindQuestion({ learned: [r.id] });
+      assert.equal(new Set(q.choices.map(c => B.BY_ID.get(c.id).key)).size, 4, r.id + ' has two answers with the same letters');
+      const s = B.buildSpotRound({ rootId: r.id });
+      s.tiles.filter(t => !t.has).forEach(t => assert.notEqual(B.BY_ID.get(t.root).key, r.key, r.id + ' got a same-letters decoy'));
+    }
+  });
+});
