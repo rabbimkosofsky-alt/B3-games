@@ -1962,17 +1962,23 @@
   const TEACHER_TEXT_SCALE=2.4,PIECE_TEXT_MAX=200,PIECE_TEXT_LINES=8;
   function mergeTextBlocks(list){
     const out=[];
+    // A student's words are measured in their own font, which is a little different from the teacher's, so the box is made a bit
+    // wider than the teacher's words (on the side the words do not line up with) so a line never wraps in two for no reason.
+    const roomy=(points,align,rtl)=>{
+      const xs=points.map(p=>p.x),left=Math.min(...xs),right=Math.max(...xs),extra=Math.max(.01,(right-left)*.16),edge=align||(rtl?'right':'left');
+      return edge==='right'?[Math.max(0,left-extra),right]:edge==='center'?[Math.max(0,left-extra/2),Math.min(1,right+extra/2)]:[left,Math.min(1,right+extra)];
+    };
     const flush=run=>{
       if(!run)return;
-      const xs=run.marks.flatMap(m=>m.points.map(p=>p.x)),ys=run.marks.flatMap(m=>m.points.map(p=>p.y));
-      const first=run.marks[0],box=Math.max(...xs)-Math.min(...xs);
+      const ys=run.marks.flatMap(m=>m.points.map(p=>p.y)),first=run.marks[0],rtl=first.points[0].x>first.points[1].x;
+      const[x1,x2]=roomy(run.marks.flatMap(m=>m.points),first.align,rtl);
       out.push({tool:'text',owner:first.owner,color:first.color,size:Math.min(.08,Math.max(.01,first.size*TEACHER_TEXT_SCALE)),text:run.text,...(first.align?{align:first.align}:{}),
-        points:[{x:Math.min(...xs),y:Math.min(...ys)},{x:Math.min(1,Math.min(...xs)+Math.max(.05,box)),y:Math.max(...ys)}],src:run.marks});
+        points:[{x:x1,y:Math.min(...ys)},{x:Math.max(x2,x1+.05),y:Math.max(...ys)}],src:run.marks});
     };
     let run=null;
     for(const raw of list){
       const text=raw&&raw.tool==='text'&&raw.owner&&typeof raw.text==='string'&&Array.isArray(raw.points)&&raw.points.length>=2&&raw.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
-      if(!text||!raw.block){flush(run);run=null;out.push(text?{...raw,size:Math.min(.08,Math.max(.01,raw.size*TEACHER_TEXT_SCALE)),src:[raw]}:raw);continue}
+      if(!text||!raw.block){flush(run);run=null;if(text){const[x1,x2]=roomy(raw.points,raw.align,raw.points[0].x>raw.points[1].x),y=raw.points.map(p=>p.y);out.push({...raw,size:Math.min(.08,Math.max(.01,raw.size*TEACHER_TEXT_SCALE)),points:[{x:x1,y:Math.min(...y)},{x:Math.max(x2,x1+.05),y:Math.max(...y)}],src:[raw]})}else out.push(raw);continue}
       const same=run&&run.block===raw.block&&run.owner===raw.owner,join=same?(raw.soft?' ':'\n'):'';
       if(same&&run.text.length+join.length+raw.text.length<=PIECE_TEXT_MAX&&run.marks.length<PIECE_TEXT_LINES){run.text+=join+raw.text;run.marks.push(raw);continue}
       flush(run);run={block:raw.block,owner:raw.owner,text:raw.text,marks:[raw]};

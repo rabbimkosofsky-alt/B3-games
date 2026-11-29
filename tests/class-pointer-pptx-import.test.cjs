@@ -130,7 +130,8 @@ test('sending to students merges a block of lines into one piece at the teacher\
   assert.equal(out.length,2);
   assert.equal(out[0].text,'שורה ראשונה ממשיכה\nשורה שנייה','soft lines join with a space, hard lines stay lines');
   assert.equal(out[0].size,.024,'0.01 x 2.4: students draw words at the size the teacher sees');
-  assert.equal(out[0].points[0].x,.5);assert.equal(out[0].points[1].x,.8);
+  // Hebrew lines line up on the right, so the box grows on the left (students measure words a little wider than the teacher).
+  assert.ok(Math.abs(out[0].points[0].x-(.5-.3*.16))<1e-9);assert.equal(out[0].points[1].x,.8);
   assert.equal(out[1].tool,'rectangle');
   // A long block continues in a second piece; nothing is cut off.
   const long=mergeTextBlocks(Array.from({length:12},(_,i)=>line('מילה '+i,.1+i*.02)));
