@@ -91,6 +91,12 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
       const response=await route.fetch({url:url.href});
       return route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':origin()}});
     }
+    // The Arcade "I'm online" ping goes to the page's own Firebase project, which is a demo project in these tests.
+    if(/^us-central1-[a-z0-9-]+\.cloudfunctions\.net$/.test(url.hostname)&&url.pathname.endsWith('/multiplayerGameAction')){
+      const cors={'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST, OPTIONS'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({result:{ok:true}})});
+    }
     if(url.hostname==='us-central1-b3-games.cloudfunctions.net'){
       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':origin(),'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization,content-type'}});
       const syntheticFunctions:Record<string,unknown>={
@@ -99,8 +105,6 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
         privateMediaUrl:{url:'data:audio/webm;base64,AA=='},
         // Teacher Home asks for new Prize Store purchases (not in the emulator): none.
         studentRewardsTeacher:{ok:true,count:0,items:[]},
-        // Student pages tell the Arcade "I'm online" about once a minute (not in the emulator): acknowledged, nothing else.
-        multiplayerGameAction:{result:{ok:true}},
       };
       const functionName=path.basename(url.pathname);
       if(functionName in syntheticFunctions)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(syntheticFunctions[functionName]),headers:{'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type'}});
