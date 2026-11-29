@@ -310,8 +310,9 @@
   // after the list is shown; a missing picture just leaves the icon.
   const thumbQueue=[];let thumbBusy=false;
   function thumb(file){
-    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':'📝');
+    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':file.starter?'▦':'📝');
     box.setAttribute('aria-hidden','true');
+    if(file.starter)return box;   // built-in starter templates have no stored picture
     if(file.kind==='pdf')box.classList.add('pdf');
     else{thumbQueue.push({file,box});setTimeout(pumpThumbs,0)}
     return box;
@@ -438,7 +439,9 @@
     // The automatic save waits while the file is put on the board, so it never saves the half-opened board.
     auto.pause();
     try{
-      if(!await api.write(await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
+      const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
+      if(file.starter&&!starter)throw Core.plain('This starter template could not be opened.');
+      if(!await api.write(starter||await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
       current=file.template?null:{id:file.id,name:file.name,folderId:file.folderId,subject:file.subject,template:false};
       fromTemplate=file.template?{name:file.name+' – '+new Date().toLocaleDateString(),subject:file.subject}:null;
       // The opened file is this board's file now (a template is not: its copy gets a new file at the first change).
@@ -494,6 +497,8 @@
 
   // The teacher's buttons for one whiteboard: open (a template opens fresh), send, folder and template.
   function teacherButtons(file,ui,refresh){
+    // Starter templates are built in: they can only be used (a copy opens; the template never changes).
+    if(file.starter)return[button('Use template',()=>openBoard(file,ui),'main')];
     return[
       button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
       button('📤 Send to students',()=>sendFile(file,ui)),
@@ -530,7 +535,10 @@
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
-        const boards=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        const saved=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        // Every teacher also gets the built-in starter templates (starter-templates.js) at the top of the list.
+        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
+        const boards=[...starters,...saved];
         boards.templatesOnly=teacherPage&&onlyTemplates;
         fileList(list,boards,state,file=>teacherPage?teacherButtons(file,ui,showFiles):file.worksheet
           ?[button('Continue in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'),...manageButtons(file,ui,showFiles)]
