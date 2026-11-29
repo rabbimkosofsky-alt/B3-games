@@ -99,6 +99,8 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
         privateMediaUrl:{url:'data:audio/webm;base64,AA=='},
         // Teacher Home asks for new Prize Store purchases (not in the emulator): none.
         studentRewardsTeacher:{ok:true,count:0,items:[]},
+        // Student pages tell the Arcade "I'm online" about once a minute (not in the emulator): acknowledged, nothing else.
+        multiplayerGameAction:{result:{ok:true}},
       };
       const functionName=path.basename(url.pathname);
       if(functionName in syntheticFunctions)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(syntheticFunctions[functionName]),headers:{'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type'}});
