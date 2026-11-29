@@ -358,3 +358,6 @@ body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){flex:0 0 auto!im
 body.teacher-view.cp-actions-row main{overflow-x:hidden}
 /* A whiteboard fills its area edge to edge: whatever the page does not cover is white too, never grey. The floating text controls take no room from the board. */
 body.teacher-view #stage.board-whole #pdfView{background:#fff}
+/* One Groups button: the one on the top bar. The gallery's own copy of it is hidden on the teacher page. */
+body.teacher-view .boards-bar button[title^="Put the students in small groups"]{display:none}
+body.teacher-view #stage.board-whole .pdf-page{box-shadow:none}
