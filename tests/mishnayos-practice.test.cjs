@@ -104,7 +104,9 @@ test('the student page never fetches Sefaria or sends a translation', () => {
   assert.ok(!/posukTranslation:\s*\(part/.test(studentHtml));
   assert.ok(/generateMishnahTranslationChunks/.test(studentHtml));
   assert.ok(/'posukPractice\/mishnayos\/attempts\/'/.test(studentHtml));
-  assert.ok(!/'posukPractice\/attempts\//.test(studentHtml), 'Mishnayos never writes Posuk attempts');
+  // Since the Posuk-style recording (one clip per line, one send) the draft lines live where the shared send function reads them.
+  const sharedAttempts = studentHtml.match(/'posukPractice\/attempts\//g) || [];
+  assert.ok(sharedAttempts.length >= 1 && sharedAttempts.length <= 4, 'only the line-recording code uses the shared attempts path');
 });
 
 /* ---------- Cloud Function handlers, with Firebase + AI mocked ---------- */
