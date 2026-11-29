@@ -5,8 +5,8 @@
  * by Student Rewards student id. A saved answer is used every time after that, for every teacher on the same class.
  *
  * Saved matches live at studentRewards/nigriNameMatches/<classId>/<nigriNameKey> = { studentId, nigriName, savedAt }.
- * Only the owner account can write there (same rule as the rest of studentRewards). Other accounts keep their answers
- * in this browser only (localStore) until a function exists for them to save centrally.
+ * The owner account writes there directly (dbStore); every teacher goes through the studentRewardsTeacher function
+ * (apiStore), which only lets him use his own classes. localStore (this browser only) is a last-resort fallback.
  */
 (function (root) {
   'use strict';
@@ -98,6 +98,17 @@
       remove: (classId, key) => db.ref(`${base(classId)}/${key}`).remove()
     };
   }
+  // A teacher account: the studentRewardsTeacher function reads and writes the same records, for his own classes only.
+  // call(action, extra) -> Promise of the function's JSON answer.
+  function apiStore(call) {
+    return {
+      kind: 'api',
+      load: async classId => (await call('getNigriMatches', { classId })).matches || {},
+      loadAll: async () => ({}),
+      save: (classId, key, studentId, nigriName) => call('saveNigriMatch', { classId, key, studentId, nigriName: String(nigriName || '') }),
+      remove: (classId, key) => call('removeNigriMatch', { classId, key })
+    };
+  }
   function localStore(storage, owner) {
     const KEY = 'nigriNameMatches:' + (owner || 'local');
     const read = () => { try { return JSON.parse(storage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -111,7 +122,7 @@
     };
   }
 
-  const api = { tokens, nameKey, storeKey, wordSim, score, guess, resolve, dbStore, localStore };
+  const api = { tokens, nameKey, storeKey, wordSim, score, guess, resolve, dbStore, apiStore, localStore };
   root.NigriNameMatch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -289,6 +289,7 @@
   <div id="attendanceApp" class="hidden">
   <button class="back-btn" type="button" onclick="backToChoices()">← Back to Sync choices</button>
   <h1>Attendance → Nigri</h1>
+  <div data-nigri-connect hidden></div>
   <div class="sub">Everyone starts Present for all 4 periods with a Good rating. Change any period or rating as needed. Then sync the attendance to Nigri and award the Student Rewards daily points; both are saved from this one screen.</div>
 
   <div class="card">
@@ -345,14 +346,17 @@
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
-let attendanceOwner = false;
+// The owner syncs with the service's own account. A teacher whose school syncs to Nigri can open it too, for his own
+// Student Rewards classes (Daily Points, name matching); his Nigri sync uses his own connected Nigri login.
+let attendanceOwner = false, attendanceAllowed = false;
 if (window.B3NigriGate) window.B3NigriGate.ready.then(function (r) {
   attendanceOwner = !!(r && r.allowed && r.reason === 'owner');
+  attendanceAllowed = !!(r && r.allowed);
   const choice = document.getElementById("attendanceChoice");
-  if (choice) choice.hidden = !attendanceOwner;
+  if (choice) choice.hidden = !attendanceAllowed;
 });
 function openAttendance(){
-  if (!attendanceOwner) return;
+  if (!attendanceAllowed) return;
   document.getElementById("modeChooser").classList.add("hidden");
   document.getElementById("attendanceApp").classList.remove("hidden");
   document.querySelector(".wrap").classList.add("wide");
@@ -416,7 +420,7 @@ const clearAllSyncBtn = document.getElementById("clearAllSyncBtn");
 // Student Rewards student and a rating for every Daily Points category. The screen is drawn from this.
 let rows = [];
 // Student Rewards side for the class + date on screen.
-const dp = { token: 0, ready: false, loading: false, error: "", saving: false, classId: "", cats: [], students: [], matchRows: [], store: null, world: null };
+const dp = { teacherClasses: [], token: 0, ready: false, loading: false, error: "", saving: false, classId: "", cats: [], students: [], matchRows: [], store: null, world: null };
 
 // --- Draft autosave -------------------------------------------------
 // Every attendance change is saved to localStorage as you go, keyed by class + date, so an accidental refresh
@@ -447,7 +451,7 @@ function getCurrentDraft() {
 }
 function saveCurrentDraft() {
   const section = classSelect.value;
-  if (!ROSTERS[section]) return;
+  if (!section) return;
   const students = {};
   rows.forEach(r => {
     const lateMinutes = {};
@@ -469,6 +473,41 @@ function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// Which names Nigri uses for the class on screen: the fixed B3 ET / B3 WT lists, or (a teacher's class linked to
+// ET / WT) the same list. Any other class has no Nigri list here, so its rows are its Student Rewards students.
+function nigriRoster() {
+  const v = classSelect.value;
+  if (ROSTERS[v]) return ROSTERS[v];
+  const c = dp.teacherClasses.find(x => x.id === v);
+  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
+  return ROSTERS[section] || null;
+}
+function sectionLabel() {
+  const v = classSelect.value;
+  if (ROSTERS[v]) return v;
+  const c = dp.teacherClasses.find(x => x.id === v);
+  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
+  return ROSTERS[section] ? section : ((c && c.name) || v);
+}
+
+// A teacher's own Student Rewards classes (from the studentRewardsTeacher function) instead of the fixed list.
+async function initTeacher() {
+  const world = await dpWorld(todayStr());
+  dp.teacherClasses = world.classes;
+  world.classes.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.id; opt.textContent = c.name;
+    classSelect.appendChild(opt);
+  });
+  const G = window.B3ClassGate;
+  const linked = (new URLSearchParams(location.search).get("class") || "").trim().toLowerCase();
+  const site = linked || (G ? (G.getSite() === "all" ? G.getLast() : G.getSite()) : "");
+  const wanted = [ "b3_" + site, localStorage.getItem(LAST_CLASS_KEY) ].find(id => id && world.classes.some(c => c.id === id));
+  if (wanted) classSelect.value = wanted;
+  dateInput.value = todayStr();
+  renderStudents();
+}
 
 function init() {
   Object.keys(ROSTERS).forEach(section => {
@@ -569,14 +608,29 @@ function drawRow(idx) {
 
 function renderStudents(options) {
   const opts = options || {};
-  const section = classSelect.value;
-  const names = ROSTERS[section];
+  const names = nigriRoster() || [];
   const draft = opts.skipDraft ? null : getCurrentDraft();
+  dp.fromRewards = !nigriRoster();
 
   statusEl.className = "";
   statusEl.textContent = "";
 
-  rows = names.map(name => {
+  rows = makeRows(names, draft);
+  if (draft && draft.students) {
+    statusEl.className = "pending";
+    statusEl.textContent = "Restored your unsaved attendance for this class and date.";
+  }
+  dp.draft = draft;
+  // A new class or date starts a fresh Daily Points load (the first one is started once sign-in is known).
+  dp.token++; dp.ready = false; dp.error = ""; dp.matchRows = []; dp.students = []; dp.cats = [];
+  document.getElementById("matchCard").classList.add("hidden");
+  dpStatus.className = ""; dpStatus.textContent = "";
+  document.getElementById("dpNote").textContent = "";
+  drawRows();
+  if (dp.started) dpLoad();
+}
+function makeRows(names, draft) {
+  return names.map(name => {
     const saved = draft && draft.students && draft.students[name];
     const att = {}, late = {};
     PERIOD_KEYS.forEach(key => {
@@ -586,17 +640,6 @@ function renderStudents(options) {
     });
     return { name, att, late, sid: "", rating: {}, saved: null };
   });
-  if (draft && draft.students) {
-    statusEl.className = "pending";
-    statusEl.textContent = "Restored your unsaved attendance for this class and date.";
-  }
-  // A new class or date starts a fresh Daily Points load (the first one is started once sign-in is known).
-  dp.token++; dp.ready = false; dp.error = ""; dp.matchRows = []; dp.students = []; dp.cats = [];
-  document.getElementById("matchCard").classList.add("hidden");
-  dpStatus.className = ""; dpStatus.textContent = "";
-  document.getElementById("dpNote").textContent = "";
-  drawRows();
-  if (dp.started) dpLoad();
 }
 
 function getSelectedSyncFields() {
@@ -644,7 +687,7 @@ resetBtn.addEventListener("click", () => { clearCurrentDraft(); renderStudents({
 
 // --- Sync attendance to Nigri ------------------------------------------------
 syncBtn.addEventListener("click", async () => {
-  const section = classSelect.value;
+  const section = sectionLabel();
   const date = dateInput.value;
 
   const selectedFields = getSelectedSyncFields();
@@ -676,13 +719,18 @@ syncBtn.addEventListener("click", async () => {
   statusEl.textContent = `Connecting to Nigri. Syncing only: ${selectedLabel}`;
 
   try {
-    if (!attendanceOwner) throw new Error("Attendance is for the owner. Use School Marks to sync your own marks.");
-    // The owner's Google sign-in first; the old key only if the service refuses the sign-in (401).
+    if (!attendanceAllowed) throw new Error("Nigri sync is not turned on for your school.");
+    if (!attendanceOwner) {
+      // A teacher syncs with his own connected Nigri login, never the owner's account or the shared key.
+      const blocked = await (window.NigriConnect ? window.NigriConnect.cannotSync() : "The Nigri sync helper did not load. Refresh the page.");
+      if (blocked) throw new Error(blocked);
+    }
+    // The Google sign-in first; the old key (owner only) only if the service refuses the sign-in (401).
     const sent = await window.NigriAuth.request("/sync-points", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ class_section: section, date: date, students: students })
-    }, API_KEY);
+    }, attendanceOwner ? API_KEY : null);
     const res = sent.response;
     if (!res) throw new Error("Please sign in with your owner Google account first.");
     const data = await res.json();
@@ -773,8 +821,8 @@ async function dpWorld(date) {
 function matchStore() {
   const NM = window.NigriNameMatch;
   if (!dpTeacherMode()) return NM.dbStore(window.firebase.database(), DP_ROOT);
-  const u = dpUser();
-  return NM.localStore(window.localStorage, u && u.uid);
+  // A teacher's answers are saved centrally (for his class), through the studentRewardsTeacher function.
+  return NM.apiStore(dpApi);
 }
 
 dp.started = false;
@@ -786,21 +834,23 @@ async function dpLoad(keepMessage) {
   if (!keepMessage) { dpStatus.className = ""; dpStatus.textContent = ""; }
   try {
     const g = await (window.B3NigriGate ? window.B3NigriGate.ready : Promise.resolve(null));
-    if (!(g && g.allowed && g.reason === "owner")) throw new Error("Daily Points are not available for this account.");
+    if (!(g && g.allowed)) throw new Error("Daily Points are not available for this account.");
     const section = classSelect.value, date = dateInput.value;
     const world = await dpWorld(date);
     if (token !== dp.token) return;
     // B3 ET / B3 WT are the legacy "et" / "wt" Student Rewards classes.
     const short = section.replace(/^B3\s+/i, "").toLowerCase();
-    const cls = world.classes.find(c => String(c.b3ClassId || "").toLowerCase() === short)
+    const cls = dpTeacherMode() ? world.classes.find(c => c.id === section) : (world.classes.find(c => String(c.b3ClassId || "").toLowerCase() === short)
       || world.classes.find(c => String(c.id || "").toLowerCase() === short)
-      || world.classes.find(c => dpNameKey(c.name) === dpNameKey(section));
+      || world.classes.find(c => dpNameKey(c.name) === dpNameKey(section)));
     if (!cls) throw new Error(`No Student Rewards class found for ${section}.`);
     const details = await world.details(cls.id);
     const store = matchStore();
     const saved = await store.load(cls.id).catch(() => ({}));
     if (token !== dp.token) return;
     dp.classId = cls.id; dp.cats = world.cats; dp.store = store;
+    // A class with no Nigri list here: the rows are simply its Student Rewards students.
+    if (dp.fromRewards && !rows.length) rows = makeRows(details.map(d => d.stu.name), dp.draft);
     dp.students = details.map(d => ({ id: d.sid, name: d.stu.name, detail: d }));
     dp.matchRows = window.NigriNameMatch.resolve(rows.map(r => r.name), dp.students, saved);
     const byId = new Map(details.map(d => [d.sid, d]));
@@ -864,16 +914,19 @@ document.getElementById("matchSaveBtn").addEventListener("click", async () => {
   const already = new Set(dp.matchRows.filter(m => m.studentId).map(m => m.studentId));
   if (new Set(existing).size !== existing.length || existing.some(id => already.has(id))) { say("error", "Each Student Rewards student can match only one Nigri name. Change the duplicate and try again."); return; }
   const adding = choices.filter(c => c.value === NEW_STUDENT);
-  if (adding.length && matchStore().kind !== "db") { say("error", "Only the administrator can add a student. Pick an existing student, or ask the administrator."); return; }
   btn.disabled = true; say("", "Saving…");
   try {
     const store = matchStore();
     for (const c of choices) {
       let sid = c.value;
       if (sid === NEW_STUDENT) {
-        const stu = newStudentRecord(c.m.name, dp.classId);
-        await window.firebase.database().ref().update({ [`${DP_ROOT}/students/${stu.id}`]: stu, [`${DP_ROOT}/enrollments/${dp.classId}/${stu.id}`]: true });
-        sid = stu.id;
+        if (store.kind === "db") {
+          const stu = newStudentRecord(c.m.name, dp.classId);
+          await window.firebase.database().ref().update({ [`${DP_ROOT}/students/${stu.id}`]: stu, [`${DP_ROOT}/enrollments/${dp.classId}/${stu.id}`]: true });
+          sid = stu.id;
+        } else {
+          sid = (await dpApi("addNigriStudent", { classId: dp.classId, name: c.m.name })).studentId;
+        }
       }
       await store.save(dp.classId, c.m.key, sid, c.m.name);
     }
@@ -897,7 +950,7 @@ dpBtn.addEventListener("click", async () => {
   if (!targets.length) { say("error", "Nothing to save. Match the names first."); return; }
   const skipped = rows.length - targets.length;
   const replacing = targets.filter(t => t.row.saved).length;
-  const msg = `Award Daily Points for ${classSelect.value} on ${C.formatDate(date)}?\n\n${targets.length} student(s) will be saved.`
+  const msg = `Award Daily Points for ${sectionLabel()} on ${C.formatDate(date)}?\n\n${targets.length} student(s) will be saved.`
     + (skipped ? `\n${skipped} name(s) are not matched yet and will be left out.` : "")
     + (replacing ? `\n${replacing} already have Daily Points saved for this date; their day will be replaced (balance adjusted by the difference).` : "");
   if (!confirm(msg)) return;
@@ -954,9 +1007,19 @@ dpBtn.addEventListener("click", async () => {
   }
 });
 
-init();
 updateButtons();
-if (window.B3NigriGate) window.B3NigriGate.ready.then(() => { dp.started = true; dpLoad(); });
+// Once the sign-in is known: the owner starts on B3 ET / B3 WT; a teacher on his own Student Rewards classes.
+if (window.B3NigriGate) window.B3NigriGate.ready.then(async r => {
+  if (!(r && r.allowed)) return;
+  try {
+    if (dpTeacherMode()) await initTeacher(); else init();
+  } catch (err) {
+    dp.error = err.message;
+    dpStatus.className = "error"; dpStatus.textContent = "Could not load Student Rewards: " + err.message;
+    return;
+  }
+  dp.started = true; dpLoad();
+});
 </script>
 </body>
 </html>
