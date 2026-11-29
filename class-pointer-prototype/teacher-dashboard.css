@@ -353,7 +353,7 @@ body.teacher-view .cp-topbar .cp-joined{flex:0 1 auto;min-width:0;white-space:no
  .cp-topbar-title h1{font-size:13px;padding:4px 9px}
  .cp-topbar-title{gap:6px}
  body.teacher-view .cp-topbar .pointer-class-picker select{min-width:112px;max-width:150px;padding:4px 6px;min-height:32px;font-size:13px}
- body.teacher-view .cp-topbar .cp-joined{min-width:64px;font-size:12px}
+ body.teacher-view .cp-topbar .cp-joined{min-width:78px;font-size:12px}
  .cp-menu-dots{font-size:18px}
 }
 @media (max-width:1280px){
