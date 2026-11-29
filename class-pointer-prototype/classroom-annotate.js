@@ -88,7 +88,7 @@
     // Only the tools this lesson has are shown; words have their own size control under the lesson.
     hideUnused:true,ownTextSize:true,
     // Teacher: the tools in the order of the classroom layout; no floating pencil, no Hide, and Clear lives in the More menu.
-    toolOrder:teacher?{pen:1,highlight:2,shape:3,text:4,select:5,pointer:7,eraser:8}:undefined,toolNames:teacher?{highlight:'Highlighter'}:undefined,noPencil:teacher,noHide:teacher,noClear:teacher,
+    alwaysLabels:teacher,toolOrder:teacher?{pen:1,highlight:2,shape:3,text:4,select:5,eraser:6,pointer:7}:undefined,toolNames:teacher?{highlight:'Highlighter'}:undefined,noPencil:teacher,noHide:teacher,noClear:teacher,
     // A color of your own, and Fill for shapes (the teacher's whiteboard, PDF and webpage marks).
     customColor:teacher,
     keys:{p:{tool:'pointer'},h:{tool:'highlight',variant:'highlight'},b:{tool:'highlight',variant:'box'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
@@ -168,10 +168,10 @@
   const VIEW=[['viewChooseArea','✂️','Choose the part to share'],['viewShareFull','🖥','Share the whole screen'],['viewZoomIn','➕','Zoom in',true],['viewZoomOut','➖','Zoom out',true],['viewMove','✋','Move the zoomed view',true]];
   function lessonItems(){
     const out=[{heading:live()?'Switch to':'Teach from'}];
-    for(const [id,icon,label] of SOURCES)if($(id))out.push({icon,label,disabled:!usable(id),onClick:()=>click(id)});
+    for(const [id,icon,label] of SOURCES)if($(id))out.push({icon,label,hidden:!usable(id),onClick:()=>click(id)});
     if($('viewChooseArea')){
       out.push({heading:'What students see'+($('viewZoomLabel')?' · '+$('viewZoomLabel').textContent:'')});
-      for(const [id,icon,label,keepOpen] of VIEW)if($(id))out.push({icon,label,keepOpen,disabled:!usable(id),pressed:id==='viewMove'?$(id).getAttribute('aria-pressed')==='true':undefined,onClick:()=>click(id)});
+      for(const [id,icon,label,keepOpen] of VIEW)if($(id))out.push({icon,label,keepOpen,hidden:!usable(id),pressed:id==='viewMove'?$(id).getAttribute('aria-pressed')==='true':undefined,onClick:()=>click(id)});
     }
     if(live())out.push({heading:'Finished'},{icon:'⏹',label:stopLabel(),danger:true,onClick:()=>click('cpStopBtn')});
     return out;
@@ -180,47 +180,50 @@
     // A whiteboard with several pages: send the page on the screen (one picture, as always) or every page (one page each).
     const pages=window.ClassPointerPdf?.pagesInfo?.(),send=window.FTTSavedWork?.sendCurrent;
     const board=pages&&pages.count>1?[
-      {icon:'📝',label:'This page (page '+(pages.current+1)+')',disabled:!send,onClick:()=>window.FTTSavedWork?.sendCurrent?.({page:pages.current+1})},
-      {icon:'📚',label:'All '+pages.count+' pages',disabled:!send,onClick:()=>window.FTTSavedWork?.sendCurrent?.({all:true})}
-    ]:[{icon:'📝',label:'This whiteboard',disabled:!window.FTTSavedWork?.sendCurrent,onClick:()=>window.FTTSavedWork?.sendCurrent?.()}];
+      {icon:'📝',label:'This page (page '+(pages.current+1)+')',hidden:!send,onClick:()=>window.FTTSavedWork?.sendCurrent?.({page:pages.current+1})},
+      {icon:'📚',label:'All '+pages.count+' pages',hidden:!send,onClick:()=>window.FTTSavedWork?.sendCurrent?.({all:true})}
+    ]:[{icon:'📝',label:'This whiteboard',hidden:!window.FTTSavedWork?.sendCurrent,onClick:()=>window.FTTSavedWork?.sendCurrent?.()}];
     return [
       ...board,
-      {icon:'📄',label:'A PDF from my library',disabled:!window.PointerPdfLibrary?.openForSend,onClick:()=>window.PointerPdfLibrary?.openForSend?.()}
+      {icon:'📄',label:'A PDF from my library',hidden:!window.PointerPdfLibrary?.openForSend,onClick:()=>window.PointerPdfLibrary?.openForSend?.()}
     ];
   }
-  // ---------- The bottom bar: pages, Templates, Save, Send to Students, More ----------
+  // ---------- The bottom bar (Pages, Share) and the class buttons on the top bar ----------
   const pdfApi=()=>window.ClassPointerPdf;
   const isBoard=()=>B.lessonKind?.()==='whiteboard';
+  const panelApi=()=>window.ClassPointerStudentsPanel;
+  // "📋 Paste" -> icon 📋, label Paste. A glyph-only button (－ ＋) takes its label from its title.
+  function iconAndLabel(node){
+    const text=node.textContent.trim(),m=/^([^\p{L}\p{N}\s]+)\s+(\S.*)$/u.exec(text);
+    if(m)return{icon:m[1],label:m[2]};
+    if(!/[\p{L}\p{N}]/u.test(text))return{icon:text,label:(node.title||'').split(/[.(]/)[0].trim()};
+    return{icon:'',label:text};
+  }
   function pageItems(){
-    const api=pdfApi(),nav=api?.pageNav?.();
-    if(!nav||nav.count<1)return[];
-    const go=index=>{if(nav.kind==='board')void api.showPage?.(index);else api.goToPage?.(index)};
-    const n=nav.count,from=Math.max(0,Math.min(nav.current-3,n-7)),to=Math.min(n,from+7);
-    const out=[
-      {id:'page-prev',icon:'‹',title:'Previous page',cls:'fa-step',disabled:nav.current<=0,onClick:()=>go(nav.current-1)},
-      {id:'page-label',label:'Page '+(nav.current+1)+' of '+n,cls:'fa-plain'}
-    ];
-    for(let i=from;i<to;i++)out.push({id:'page-'+(i+1),label:String(i+1),title:'Go to page '+(i+1),cls:'fa-chip',pressed:i===nav.current,onClick:()=>go(i)});
-    out.push({id:'page-next',icon:'›',title:'Next page',cls:'fa-step',disabled:nav.current>=n-1,onClick:()=>go(nav.current+1)});
-    if(nav.kind==='board')out.push({id:'page-add',icon:'+',title:'Add a blank page after this one',cls:'fa-step',disabled:n>=nav.max,onClick:()=>void api.addPage?.(false)});
+    const api=pdfApi(),nav=api?.pageNav?.(),G='Pages',out=[];
+    if(nav&&nav.count>0){
+      const go=index=>{if(nav.kind==='board')void api.showPage?.(index);else api.goToPage?.(index)};
+      const n=nav.count,from=Math.max(0,Math.min(nav.current-3,n-7)),to=Math.min(n,from+7);
+      out.push({group:G,id:'page-prev',icon:'◀',label:'Previous',title:'Previous page',hidden:nav.current<=0,onClick:()=>go(nav.current-1)});
+      for(let i=from;i<to;i++)out.push({group:G,id:'page-'+(i+1),label:String(i+1),title:'Go to page '+(i+1),cls:'fa-chip',pressed:i===nav.current,onClick:()=>go(i)});
+      out.push({group:G,id:'page-next',icon:'▶',label:'Next',title:'Next page',hidden:nav.current>=n-1,onClick:()=>go(nav.current+1)});
+      if(nav.kind==='board'){
+        out.push({group:G,id:'page-add',icon:'➕',label:'Add page',title:'Add a blank page after this one',hidden:n>=nav.max,onClick:()=>void api.addPage?.(false)},
+          {group:G,id:'page-all',icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',pressed:!!api.pagesPanelOpen?.(),onClick:()=>api.togglePagesPanel?.()});
+      }
+    }
+    out.push({group:G,id:'quick-templates',icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
     return out;
   }
-  // What was on the old row of buttons under the lesson (zoom, Paste, Copy board, two pages...), read live from that row so they stay the same buttons.
+  // The buttons of the old row under the lesson (zoom, Paste, Copy board, two pages...), read live from that row so they stay the same buttons.
   const SKIP_NAV=/^(Previous page|Next page|Jump to this page|Hide these buttons)/;
   function navButtons(){
     const nav=document.getElementById('pdfNav');if(!nav)return[];
     const spread=!!pdfApi()?.getLayout?.().spread;
-    return Array.from(nav.children).filter(b=>b.tagName==='BUTTON'&&!SKIP_NAV.test(b.title||'')&&!b.classList.contains('pdf-upload-btn')&&(spread||!b.classList.contains('pdf-spread-only')));
+    return Array.from(nav.children).filter(b=>b.tagName==='BUTTON'&&!SKIP_NAV.test(b.title||'')&&!b.classList.contains('pdf-upload-btn')&&!b.classList.contains('pdf-close')&&(spread||!b.classList.contains('pdf-spread-only')));
   }
   function navItems(){
-    const nav=document.getElementById('pdfNav'),zoom=nav?.querySelector('.pdf-zoom-label')?.textContent?.trim();
-    const list=navButtons().filter(b=>!b.hidden).map(b=>({label:b.textContent.trim(),title:b.title,disabled:b.disabled,onClick:()=>b.click()}));
-    return list.length?[{heading:'The page on screen'+(zoom?' · '+zoom:'')},...list]:[];
-  }
-  const everyoneLevel=()=>$('cpEveryoneLevel')?.dataset?.level||'none';
-  function giveControl(){
-    const group=$('cpEveryoneLevel'),on=everyoneLevel()==='pen';
-    group?.querySelector('[data-level="'+(on?'none':'pen')+'"]')?.click();
+    return navButtons().filter(b=>!b.hidden).map(b=>({...iconAndLabel(b),title:b.title,disabled:b.disabled,hidden:b.disabled,onClick:()=>b.click()}));
   }
   // Export PDF: every page as a picture, through the browser's own print window (choose "Save as PDF" there).
   async function exportPdf(){
@@ -242,65 +245,96 @@
     const groups=window.ClassPointerBoards?.groups,active=!!groups?.active?.();
     return [
       {icon:'\u{1F3B2}',label:active?'Change groups':'Make groups',title:'Split the students into groups, move a student, or rename a group',onClick:()=>groups?.open?.()},
-      {icon:'\u{1F4BE}',label:'Save group boards',title:'Save every group’s board in your whiteboard files',disabled:!active,onClick:()=>groups?.save?.()}
+      {icon:'\u{1F4BE}',label:'Save group boards',title:'Save every group’s board in your whiteboard files',hidden:!active,onClick:()=>groups?.save?.()}
     ];
   }
+  // What am I teaching from: a new whiteboard, a PDF, a webpage or my screen (and, while a screen is shared, what students see of it).
+  function slidesItems(){
+    const api=pdfApi(),items=lessonItems().map((item,i)=>i===0&&item.heading?{heading:'Teach from'}:item);
+    if(isBoard()&&api?.newSlides)items.splice(1,0,{icon:'🆕',label:'New slides',title:'Start a new, blank whiteboard for the class. This one is saved in My files first.',onClick:()=>void api.newSlides()});
+    return items;
+  }
+  function clearItems(){
+    const board=isBoard();
+    return [
+      {icon:'🧽',label:board?'Clear whiteboard':'Clear my drawings',title:'Erase all my drawings here',onClick:()=>click('clearTeacherHighlights')},
+      {icon:'🔴',label:'Clear my pointer',onClick:()=>click('clearTeacher')},
+      {icon:'👥',label:'Clear students’ drawings',title:'Erase everyone’s drawings on my lesson',danger:true,onClick:()=>click('clearAllHighlights')},
+      {icon:'🧹',label:'Clear all pointers',danger:true,onClick:()=>click('clearAll')}
+    ];
+  }
+  // A small panel of big labeled tiles for what does not have a button of its own.
   function moreItems(){
-    const api=pdfApi(),full=expanded(),spot=$('spotlight'),pages=api?.pagesInfo?.(),board=isBoard()&&!!pages;
-    const out=[{heading:'Students'},
-      {icon:'🙋',label:'Give all students control',title:'Let every student point, highlight and draw on your lesson (or turn it off again)',pressed:everyoneLevel()==='pen',disabled:!$('cpEveryoneLevel'),onClick:giveControl}];
-    out.push({heading:board?'This whiteboard':'Drawings'});
-    out.push({icon:'🧽',label:board?'Clear whiteboard':'Clear my drawings',title:'Erase all my drawings here',onClick:()=>click('clearTeacherHighlights')});
-    if(board){
-      out.push({icon:'⧉',label:'Duplicate page',disabled:pages.count>=(api.pageNav?.()?.max||20),onClick:()=>void api.addPage?.(true)},
-        {icon:'🗑',label:'Delete page',danger:true,disabled:pages.count<=1,onClick:()=>{if(confirm('Delete page '+(pages.current+1)+' of this whiteboard?'))void api.deleteCurrentPage?.()}},
-        {icon:'🗂',label:api.pagesPanelOpen?.()?'Hide all pages':'See all pages',title:'Small pictures of every page: jump to, copy, delete or move a page',onClick:()=>api.togglePagesPanel?.()},
-        {icon:'⬇',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',onClick:()=>void exportPdf()},
-        {icon:'🆕',label:'New Slides',title:'Start a new, blank whiteboard for the class. This one is saved in My files first.',disabled:!api?.newSlides,onClick:()=>void api.newSlides()});
-    }
-    out.push({heading:'Class'},{icon:'📊',label:'Poll',title:'Ask the class a poll',onClick:()=>window.ClassPointerPoll?.open()});
-    if(window.ClassPointerBoards?.groups?.available?.())out.push(...groupItems());
-    if(window.ClassPointerZoneTools?.available?.())out.push({heading:'Zones'},...(window.ClassPointerZoneTools?.items?.()||[]));
-    out.push({heading:'My files'},{icon:'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()});
-    out.push(...navItems());
-    out.push(...lessonItems().map((item,i)=>i===0&&item.heading?{heading:'Switch presentation'}:item));
-    out.push({heading:'Clear'},
-      {icon:'🔴',label:'My pointer',onClick:()=>click('clearTeacher')},
-      {icon:'🧽',label:'Everyone’s drawings',danger:true,onClick:()=>click('clearAllHighlights')},
-      {icon:'🧹',label:'All pointers',danger:true,onClick:()=>click('clearAll')});
-    out.push({heading:'View'},{icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()});
+    const full=expanded(),spot=$('spotlight'),out=[
+      {icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}];
     if(spot)out.push({icon:'🔦',label:spot.checked?'Spotlight: on':'Spotlight',title:'Dim the lesson around your pointer',pressed:spot.checked,
       onClick(){spot.checked=!spot.checked;spot.dispatchEvent(new Event('change',{bubbles:true}))}});
+    out.push(...navItems());
     return out;
   }
+  // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
+  function classSpecs(){
+    const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi();
+    return [
+      {id:'students',icon:'👥',label:'Let students draw',title:'Choose who can point and draw on your lesson',primary:true,fullOnly:true,hidden:!panel,pressed:!!panel?.isOpen?.(),badge:(panel?.waiting?.()||0)?String(panel.waiting()):'',onClick:()=>panel?.toggle()},
+      {id:'share',icon:'🖥️',label:'Share screen',title:'Share your screen with the class',fullOnly:true,hidden:!usable('shareScreen'),onClick:()=>click('shareScreen')},
+      {id:'poll',icon:'📊',label:'Poll',title:'Ask the class a poll',onClick:()=>window.ClassPointerPoll?.open()},
+      {id:'groups',icon:'\u{1F9D1}‍\u{1F91D}‍\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',hidden:!groups?.available?.(),pressed:!!groups?.active?.(),items:groupItems},
+      {id:'zones',icon:'▦',label:'Zones',title:'Give each student their own box on the whiteboard',hidden:!zones?.available?.(),pressed:!!zones?.active?.(),items:()=>zones?.items?.()||[]},
+      {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems}
+    ];
+  }
   function actions(){
+    const full=expanded();
     return [
       ...pageItems(),
-      // Full screen hides the top bar, so the Students button comes along on the bottom bar there.
-      {id:'students',icon:'👥',label:'Students',primary:true,hidden:!window.ClassPointerStudentsPanel||!expanded(),pressed:!!window.ClassPointerStudentsPanel?.isOpen?.(),badge:(window.ClassPointerStudentsPanel?.waiting?.()||0)?String(window.ClassPointerStudentsPanel.waiting()):'',
-        title:'Students: choose who can point and draw',onClick:()=>window.ClassPointerStudentsPanel?.toggle()},
+      {id:'quick-save',group:'Share',icon:'💾',label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
+      {id:'quick-files',group:'Share',icon:'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
+      {id:'quick-send',group:'Share',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
+      {id:'quick-export',group:'Share',icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
+      {id:'quick-clear',group:'Share',icon:'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
+      // Full screen hides the top bar, so its buttons come along here.
+      ...(full?classSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
       {spacer:true},
-      {id:'quick-templates',icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.({templates:true})},
-      {id:'quick-save',icon:'💾',label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
-      {id:'quick-send',icon:'📤',label:'Send to Students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
-      {id:'more',icon:'⋯',label:'More',title:'More: everything else',items:moreItems}
+      {id:'more',icon:'⋯',label:'More',title:'More: full screen, spotlight, zoom and the rest',items:moreItems}
     ];
   }
   FA.setActions?.(actions,{anchor:()=>{
-    // The bar sits just under the board (in full screen it floats over the bottom of the lesson).
+    // The bar runs along the bottom of the window, as wide as the board.
     const r=stage.getBoundingClientRect();
-    if(!r.width)return null;
-    const H=52;
-    return{left:r.left,top:expanded()?r.bottom-H-10:Math.min(r.bottom+8,window.innerHeight-H-6),width:r.width};
+    return r.width?{left:r.left,width:r.width}:null;
   }});
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
-  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:6,title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!(isBoard()&&pdfApi()?.openUpload),onClick:()=>pdfApi()?.openUpload?.()}]);
+  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!(isBoard()&&pdfApi()?.openUpload),onClick:()=>pdfApi()?.openUpload?.()}]);
+
+  // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
+  function placeTopButtons(){
+    const bar=document.querySelector('.cp-topbar'),menu=document.querySelector('.cp-topmenu-wrap');
+    if(!bar)return;
+    for(const spec of classSpecs()){
+      if(spec.fullOnly)continue;
+      let b=bar.querySelector('[data-top="'+spec.id+'"]');
+      if(!b){
+        b=document.createElement('button');b.type='button';b.className='cp-topbar-btn cp-top-class';b.dataset.top=spec.id;
+        const ico=document.createElement('span');ico.className='cp-ico';ico.setAttribute('aria-hidden','true');ico.textContent=spec.icon;
+        const lbl=document.createElement('span');lbl.className='cp-lbl';lbl.textContent=spec.label;
+        b.append(ico,lbl);b.title=spec.title||spec.label;
+        b.addEventListener('click',()=>{
+          const now=classSpecs().find(item=>item.id===spec.id);
+          if(now?.items)FA.openPanel?.('top:'+spec.id,b,()=>classSpecs().find(item=>item.id===spec.id)?.items?.()||[]);
+          else now?.onClick?.();
+        });
+        if(menu)bar.insertBefore(b,menu);else bar.append(b);
+      }
+      b.hidden=!!spec.hidden;b.setAttribute('aria-pressed',String(!!spec.pressed));
+    }
+  }
   // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.
   let fill=0;
   function fillStage(on){
     if(!on){if(fill){fill=0;document.body.style.removeProperty('--cp-stage-fill');setTimeout(()=>window.dispatchEvent(new Event('resize')),60)}return}
-    const top=stage.getBoundingClientRect().top+(window.scrollY||0);
-    const next=Math.max(360,Math.floor(window.innerHeight-top-68));
+    const top=stage.getBoundingClientRect().top+(window.scrollY||0),rowHeight=FA.actionsRect?.()?.height||74;
+    const next=Math.max(320,Math.floor(window.innerHeight-top-rowHeight-22));
     if(Math.abs(next-fill)<2)return;
     fill=next;document.body.style.setProperty('--cp-stage-fill',next+'px');
     setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
@@ -312,6 +346,7 @@
       setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
     }
     fillStage(on);
+    placeTopButtons();
   }
   window.addEventListener('resize',()=>{if(hasClass('cp-actions-row'))fillStage(true)});
   // Everything the buttons and menus show, as one string: the toolbar is redrawn only when it changes.
@@ -319,7 +354,7 @@
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;
     return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
       !!window.ClassPointerBoards?.groups?.available?.(),!!window.ClassPointerBoards?.groups?.active?.(),window.ClassPointerZoneTools?.signature?.()||'',
-      JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),everyoneLevel(),
+      JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),usable('shareScreen'),
       navButtons().map(b=>(b.hidden?'h':'')+(b.disabled?'d':'')+b.textContent).join('~'),document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent||'',
       SOURCES.map(s=>$(s[0])?usable(s[0]):'-').join(),VIEW.map(v=>$(v[0])?usable(v[0]):'-').join(),$('viewZoomLabel')?.textContent||'',$('viewMove')?.getAttribute('aria-pressed')||''].join('|');
   }

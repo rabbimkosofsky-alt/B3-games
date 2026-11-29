@@ -25,7 +25,9 @@ const P={
  close:'<path d="M6 6l12 12M18 6L6 18"/>',
  stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>',
- exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>'
+ exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ back:'<path d="M15 6l-6 6 6 6"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -85,9 +87,9 @@ function init(){
  /* Students: the one place to choose who can point, highlight or draw. Big and yellow so it cannot be missed. */
  const studentsBtn=el('button','cp-topbar-btn cp-students-toggle');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
  const studentsText=el('span','cp-students-text');
- studentsText.append(el('strong',null,'Students'),el('small',null,'who can point & draw'));
+ studentsText.append(el('strong',null,'Let students draw'));
  studentsBtn.append(icon('users',26),studentsText);
- studentsBtn.setAttribute('aria-label','Students: choose who can point and draw');
+ studentsBtn.setAttribute('aria-label','Let students draw: choose who can point and draw');
  studentsBtn.title='Choose which students can point, highlight or draw on your lesson';
  studentsBtn.setAttribute('aria-controls','cpStudentsDrawer');
  /* A small tip points at the button the first time a lesson is live. It goes away for good on first use. */
@@ -98,10 +100,10 @@ function init(){
  studentsWrap.append(studentsBtn,studentsHint);
  /* Share Screen: starts sharing from the hidden Share my screen control. */
  const shareScreenBtn=el('button','cp-topbar-btn cp-sharescreen-btn');shareScreenBtn.type='button';shareScreenBtn.id='cpShareScreenBtn';
- shareScreenBtn.append(icon('screen',22),el('span',null,'Share Screen'));
+ shareScreenBtn.append(icon('screen',22),el('span',null,'Share screen'));
  shareScreenBtn.title='Share your screen with the class';
  shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
- function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.disabled=!real||real.disabled}
+ function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
  setInterval(syncShareScreen,600);syncShareScreen();
  topbar.append(shareScreenBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
@@ -148,20 +150,27 @@ function init(){
  menuBtn.setAttribute('aria-haspopup','true');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Settings, Help and Exit');menuBtn.title='Settings, Help and Exit';
  const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
  function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
- function menuItem(label,iconName,onClick){
+  let menuView='main';
+ function menuItem(label,iconName,onClick,keepOpen){
   const b=el('button','cp-topmenu-item');b.type='button';b.setAttribute('role','menuitem');
-  b.append(icon(iconName,20),el('span',null,label));
-  b.addEventListener('click',()=>{closeTopMenu();onClick()});return b;
+  b.append(icon(iconName,28),el('span',null,label));
+  b.addEventListener('click',()=>{if(!keepOpen)closeTopMenu();onClick()});return b;
  }
  function buildTopMenu(){
-  const real=$('cpShareEnabled'),on=real?.getAttribute('aria-pressed')==='true';
+  if(menuView==='settings'){
+   const real=$('cpShareEnabled'),on=real?.getAttribute('aria-pressed')==='true';
+   topMenu.replaceChildren(el('strong','cp-topmenu-head','Settings'),
+    menuItem(real?.disabled?'Student screen sharing: waiting for class':on?'Student screen sharing: ON (turn off)':'Student screen sharing: off (turn on)','screen',()=>{shareState.click();setTimeout(buildTopMenu,50)},true),
+    menuItem('Copy student join link','link',()=>invite.click()),
+    menuItem('Back','back',()=>{menuView='main';buildTopMenu()},true));
+   return;
+  }
   topMenu.replaceChildren(
-   menuItem(real?.disabled?'Student screen sharing: waiting for class':on?'Student screen sharing: ON · turn off':'Student screen sharing: off · turn on','screen',()=>shareState.click()),
-   menuItem('Copy student join link','link',()=>invite.click()),
    menuItem('Help','help',()=>guideBtn.click()),
+   menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
    menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));
  }
- menuBtn.addEventListener('click',event=>{event.stopPropagation();if(topMenu.hidden){buildTopMenu();topMenu.hidden=false;menuBtn.setAttribute('aria-expanded','true')}else closeTopMenu()});
+ menuBtn.addEventListener('click',event=>{event.stopPropagation();if(topMenu.hidden){menuView='main';buildTopMenu();topMenu.hidden=false;menuBtn.setAttribute('aria-expanded','true')}else closeTopMenu()});
  document.addEventListener('click',event=>{if(!topMenu.hidden&&!topMenu.contains(event.target)&&event.target!==menuBtn)closeTopMenu()});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!topMenu.hidden){closeTopMenu();menuBtn.focus?.()}});
  const menuWrap=el('span','cp-topmenu-wrap');menuWrap.append(menuBtn,topMenu);

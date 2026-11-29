@@ -284,22 +284,22 @@
 #fttAnnotate .fa-capture[data-tool="eraser"]{cursor:cell}
 #fttAnnotate .fa-capture[data-tool="select"]{cursor:default}
 #fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
-#fttAnnotate .fa-grip{cursor:grab;color:#94a3b8;font-size:12px;letter-spacing:-2px;padding:0 0 2px;touch-action:none}
+#fttAnnotate .fa-grip{cursor:grab;color:#1e3a8a;font:800 13px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:0 0 3px;touch-action:none}
 #fttAnnotate button{font:inherit;color:inherit;margin:0;box-shadow:none;text-transform:none;letter-spacing:normal}
 #fttAnnotate .fa-tools{display:flex;flex-direction:column;align-items:center;gap:3px}
-#fttAnnotate .fa-tool.fa-more::after{content:"";position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-right-color:#64748b;border-bottom-color:#64748b}
+#fttAnnotate .fa-tool.fa-more::after{content:none}
 #fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;min-height:44px;padding:3px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
 #fttAnnotate .fa-tool:hover:enabled{background:#eef2ff}
-#fttAnnotate .fa-tool[aria-pressed="true"]{background:#dbeafe;color:#1e3a8a;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-tool[aria-pressed="true"]{background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
 #fttAnnotate .fa-tool:disabled{opacity:.35;cursor:default}
 #fttAnnotate .fa-ico{font-size:19px;line-height:22px}
 #fttAnnotate .fa-tool[data-tool="text"] .fa-ico{font:800 20px Georgia,serif}
 #fttAnnotate .fa-name{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-sep{width:40px;height:1px;background:#e2e8f0;margin:3px 0;flex:none}
-#fttAnnotate .fa-colors{display:grid;grid-template-columns:repeat(2,22px);gap:5px;padding:2px 0}
-#fttAnnotate .fa-color{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;background:var(--c);padding:0;cursor:pointer}
-#fttAnnotate .fa-colors.fa-many{grid-template-columns:repeat(3,19px);gap:4px}
-#fttAnnotate .fa-colors.fa-many .fa-color{width:19px;height:19px}
+#fttAnnotate .fa-colors{display:grid;grid-template-columns:repeat(4,20px);gap:4px;padding:2px 0}
+#fttAnnotate .fa-color{width:20px;height:20px;border-radius:50%;border:2px solid #cbd5e1;background:var(--c);padding:0;cursor:pointer}
+#fttAnnotate .fa-colors.fa-many{grid-template-columns:repeat(4,20px);gap:4px}
+#fttAnnotate .fa-colors.fa-many .fa-color{width:20px;height:20px}
 #fttAnnotate .fa-custom{position:relative;box-sizing:border-box;display:block;overflow:hidden;background:conic-gradient(#f44336,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#e91e63,#f44336)}
 #fttAnnotate .fa-custom[data-active=true]{background:var(--c)}
 #fttAnnotate .fa-custom input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer;padding:0;border:0}
@@ -327,16 +327,14 @@
 #fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
 #fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}
 #fttAnnotate .fa-undo .fa-al{font-size:12px;font-weight:800}
-#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:6px;height:52px;padding:4px 8px;overflow-x:auto;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
-#fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:62px;min-height:42px;padding:2px 10px;border-radius:10px}
+#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:4px 10px;min-height:66px;padding:5px 10px;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
+#fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:56px;min-height:44px;padding:2px 8px;border-radius:10px}
 #fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;white-space:nowrap}
 #fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:20px}
-#fttAnnotate .fa-act{position:relative;min-height:36px}
-#fttAnnotate .fa-ai{font-size:16px;line-height:19px}
-#fttAnnotate .fa-al:empty,#fttAnnotate .fa-ai:empty{display:none}
-#fttAnnotate .fa-act.fa-primary{min-height:46px;background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
-#fttAnnotate .fa-act.fa-primary:hover:enabled{background:#ffe45c}
-#fttAnnotate .fa-actions .fa-act.fa-primary{min-height:42px}
+#fttAnnotate .fa-group{display:flex;flex-direction:column;gap:1px;padding-right:10px;border-right:1px solid #e2e8f0}
+#fttAnnotate .fa-group:last-of-type{border-right:0}
+#fttAnnotate .fa-group-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#64748b;padding-left:4px}
+#fttAnnotate .fa-group-row{display:flex;flex-wrap:nowrap;align-items:center;gap:3px}
 #fttAnnotate .fa-spacer{flex:1 1 8px;min-width:4px}
 #fttAnnotate .fa-actions .fa-act.fa-chip{min-width:34px;width:34px;padding:2px 0;border-radius:9px;background:#f1f5f9;font-weight:800}
 #fttAnnotate .fa-actions .fa-act.fa-chip[aria-pressed="true"]{background:#dbeafe;color:#1e3a8a;box-shadow:inset 0 0 0 2px #3b82f6}
@@ -355,6 +353,14 @@
 #fttAnnotate .fa-fly button:hover:enabled{background:#eef2ff}
 #fttAnnotate .fa-fly button:disabled{opacity:.4;cursor:default}
 #fttAnnotate .fa-fly button[aria-pressed="true"]{background:#dbeafe;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-fly.fa-tiles{display:grid;grid-template-columns:repeat(var(--cols,3),112px);gap:8px;padding:10px;max-width:none;max-height:calc(100vh - 12px);overflow:visible;border-radius:14px}
+#fttAnnotate .fa-fly.fa-tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:112px;height:84px;min-width:0;padding:6px;border-radius:12px;background:#f1f5f9;font-size:14px;font-weight:700;line-height:1.15;text-align:center;white-space:normal}
+#fttAnnotate .fa-fly.fa-tiles button:hover:enabled{background:#e0e7ff}
+#fttAnnotate .fa-fly.fa-tiles button[aria-pressed="true"]{background:#2563eb;color:#fff}
+#fttAnnotate .fa-fly.fa-tiles .fa-ai{font-size:28px;line-height:32px;width:auto}
+#fttAnnotate .fa-fly.fa-tiles .fa-al{font-size:13px}
+#fttAnnotate .fa-fly.fa-tiles .fa-danger{color:#b91c1c}
+#fttAnnotate .fa-fly.fa-tiles small{grid-column:1/-1;padding:2px 4px 0}
 #fttAnnotate .fa-fly.fa-list{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:6px;width:max-content;min-width:200px}
 #fttAnnotate .fa-fly.fa-list button{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:38px;padding:6px 10px;font-size:14px;font-weight:700;text-align:left;flex:none}
 #fttAnnotate .fa-fly.fa-list .fa-ai{width:22px;text-align:center;flex:none}
@@ -381,7 +387,7 @@
   const capture=document.createElement('div');capture.className='fa-capture';capture.hidden=true;
   capture.setAttribute('aria-label','Drawing area');
   const bar=document.createElement('div');bar.className='fa-bar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Drawing tools');bar.setAttribute('aria-orientation','vertical');
-  const grip=document.createElement('div');grip.className='fa-grip';grip.textContent='⠿⠿';grip.title='Drag to move the toolbar';
+  const grip=document.createElement('div');grip.className='fa-grip';grip.textContent='Draw';grip.title='Draw: drag to move the toolbar';
   const pencil=document.createElement('button');pencil.type='button';pencil.className='fa-pencil';pencil.textContent='✏️';
   pencil.title='Open drawing tools (drag to move)';pencil.setAttribute('aria-label','Open drawing tools');
   const fly=document.createElement('div');fly.className='fa-fly';fly.hidden=true;fly.setAttribute('role','group');fly.setAttribute('aria-label','More choices');
@@ -486,17 +492,18 @@
   function runItem(item){try{item.onClick?.()}catch(e){console.warn('Drawing tools:',e)}}
   function closeFly(){flyOpen=null;flySig='';fly.hidden=true;root.classList.remove('fa-fly-open')}
   // Opens a menu; asking for the menu that is already open closes it.
-  function openFly(key,anchor,items,list){
+  function openFly(key,anchor,items,list,anyMode){
     if(flyOpen&&flyOpen.key===key)return closeFly();
-    flyOpen={key,anchor,items,list:!!list};flySig='';renderFly();
+    flyOpen={key,anchor,items,list:list||false,anyMode:!!anyMode};flySig='';renderFly();
   }
   function renderFly(){
     if(!flyOpen)return;
     const items=listOf(flyOpen.items),anchor=flyOpen.anchor();
-    if(mode!=='open'||!items.length||!anchor||!anchor.isConnected)return closeFly();
+    if((mode!=='open'&&!flyOpen.anyMode)||!items.length||!anchor||!anchor.isConnected)return closeFly();
     const sig=flyOpen.key+'#'+itemSig(items);
     if(sig!==flySig){
-      flySig=sig;fly.className='fa-fly'+(flyOpen.list?' fa-list':'');
+      flySig=sig;fly.className='fa-fly'+(flyOpen.list==='tiles'?' fa-tiles':flyOpen.list?' fa-list':'');
+      fly.style.setProperty('--cols',String(Math.max(1,Math.min(3,items.filter(i=>!i.heading).length))));
       fly.replaceChildren(...items.map(item=>{
         if(item.heading){const h=document.createElement('small');h.textContent=item.heading;return h}
         return itemButton(item,'',()=>{if(!item.keepOpen)closeFly();runItem(item);sync()});
@@ -509,32 +516,36 @@
     if(fly.hidden||!flyOpen)return;
     const anchor=flyOpen.anchor();if(!anchor)return;
     const r=anchor.getBoundingClientRect(),b=bar.getBoundingClientRect(),w=fly.offsetWidth||190,h=fly.offsetHeight||40;
-    if(actionBox.contains(anchor)){
-      // A class button's menu opens just under the button.
-      const below=r.bottom+6,top=below+h>window.innerHeight-6?Math.max(4,r.top-h-6):below;
-      fly.style.left=Math.round(Math.max(4,Math.min(r.left,window.innerWidth-w-6)))+'px';fly.style.top=Math.round(top)+'px';return;
-    }
+    const place=(left,top)=>{fly.style.left=Math.round(Math.max(4,Math.min(left,window.innerWidth-w-6)))+'px';fly.style.top=Math.round(Math.max(4,Math.min(top,window.innerHeight-h-6)))+'px'};
+    // A bottom-bar button: the panel opens just above it. A top-bar button: just under it.
+    if(actionBox.contains(anchor)){place(r.left,r.top-h-8);return}
+    if(!bar.contains(anchor)){place(r.left,r.bottom+8);return}
     const left=b.left+b.width/2>window.innerWidth/2?b.left-w-8:b.right+8;
-    fly.style.left=Math.round(Math.max(4,left))+'px';fly.style.top=Math.round(Math.max(4,Math.min(r.top,window.innerHeight-h-6)))+'px';
+    place(left,r.top);
   }
   function variantItems(tool){
-    return (variantsOf(surface(),tool)||[]).map(([id,icon,name])=>({id,icon,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
+    return (variantsOf(surface(),tool)||[]).map(([id,icon,name])=>({id,icon,label:name,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
   }
-  const openVariants=tool=>openFly('tool:'+tool,()=>toolButtons.get(tool),()=>variantItems(tool));
+  const openVariants=tool=>openFly('tool:'+tool,()=>toolButtons.get(tool),()=>variantItems(tool),'tiles');
   function actionClick(item){
     if(!item.items){closeFly();runItem(item);sync();return}
     // The menu is read again each time it is shown, so its rows are always up to date.
     openFly('act:'+item.id,()=>actionBox.querySelector('[data-action="'+item.id+'"]'),
-      ()=>{const now=listOf(actionsFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},true);
+      ()=>{const now=listOf(actionsFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},'tiles');
   }
   const actionContext=()=>({surface:surface().id,role,mode});
   function clearClick(){
     const s=surface();
-    if(isDelegate(s)&&s.delegate.clearMenu)openFly('clear',()=>clearBtn,()=>listOf(surface().delegate?.clearMenu),true);
+    if(isDelegate(s)&&s.delegate.clearMenu)openFly('clear',()=>clearBtn,()=>listOf(surface().delegate?.clearMenu),'tiles');
     else clearAll();
   }
   // A click anywhere else closes the little menu.
-  document.addEventListener('pointerdown',e=>{if(flyOpen&&!bar.contains(e.target)&&!actionBox.contains(e.target)&&!fly.contains(e.target))closeFly()},true);
+  document.addEventListener('pointerdown',e=>{
+    if(!flyOpen)return;
+    const opener=flyOpen.anchor?.();
+    if((opener&&opener.contains&&opener.contains(e.target))||bar.contains(e.target)||actionBox.contains(e.target)||fly.contains(e.target))return;
+    closeFly();
+  },true);
 
   // ---------- Toolbar state ----------
   const colorKey=(s,tool)=>s.variantColor?.(tool,variantOf(tool))?.key||tool;
@@ -550,8 +561,8 @@
     const color=toolColors[colorKey(s,tool)]||s.variantColor?.(tool,variantOf(tool))?.defaultColor;
     if(color&&colorsOf(s).some(c=>c[0]===color))st.color=color;
     applyDelegate();
-    // Shapes show their kinds straight away.
-    if(tool==='shape'&&fromClick)openVariants(tool);
+    // A tool with kinds (shapes, highlighter, pointer) shows them in a labeled panel next to its button straight away.
+    if(fromClick&&variantsOf(s,tool))openVariants(tool);
     sync();
   }
   // Choosing a color (a swatch or the custom picker). Select: the color goes to the picked mark and the tool stays Select.
@@ -648,9 +659,22 @@
     const acts=actionsFn?listOf(actionsFn,actionContext()):[],actSig=itemSig(acts);
     if(actionBox.dataset.sig!==actSig){
       actionBox.dataset.sig=actSig;
-      actionBox.replaceChildren(...acts.map(item=>{
-        if(item.spacer){const sp=document.createElement('span');sp.className='fa-spacer';return sp}
-        const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');return b}));
+      // Items that say `group` sit together under a small title (Pages, Share); the others stand alone.
+      const nodes=[];let groupName=null,groupRow=null;
+      for(const item of acts){
+        if(item.spacer){groupName=null;const sp=document.createElement('span');sp.className='fa-spacer';nodes.push(sp);continue}
+        const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');
+        if(item.group){
+          if(groupName!==item.group){
+            groupName=item.group;
+            const box=document.createElement('div');box.className='fa-group';box.setAttribute('role','group');box.setAttribute('aria-label',item.group);
+            const title=document.createElement('span');title.className='fa-group-title';title.textContent=item.group;
+            groupRow=document.createElement('div');groupRow.className='fa-group-row';box.append(title,groupRow);nodes.push(box);
+          }
+          groupRow.append(b);
+        }else{groupName=null;nodes.push(b)}
+      }
+      actionBox.replaceChildren(...nodes);
     }
     actionBox.hidden=!acts.length||!!s.bare||mode==='hidden';layoutActions();
     // Extra buttons in the tool column (a lesson's Insert), rebuilt only when something about them changed.
@@ -664,7 +688,7 @@
     clearBtn.hidden=!!s.noClear;minBtn.hidden=!!s.noHide;
     // On a short screen the tools sit two in a row with no names, so the toolbar still fits without scrolling.
     root.classList.remove('fa-compact');
-    if(open&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
+    if(open&&!s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
     renderFly();layoutCapture();scheduleRender();
   }
   // The row of class buttons sits along the top of the board (or the top of the screen when the page gives no place).
@@ -672,8 +696,10 @@
     if(actionBox.hidden)return;
     let a=null;try{a=actionsAnchor?.()}catch(e){console.warn('Drawing tools:',e)}
     const box=actionBox.style;
-    if(a&&a.width>0){box.left=Math.round(a.left)+'px';box.top=Math.round(Math.max(0,a.top))+'px';box.width=Math.round(a.width)+'px';box.right='auto'}
-    else{box.left='84px';box.top='8px';box.right='12px';box.width='auto'}
+    // Always along the bottom of the window, as wide as the board.
+    box.top='auto';box.bottom='8px';
+    if(a&&a.width>0){box.left=Math.round(a.left)+'px';box.width=Math.round(a.width)+'px';box.right='auto'}
+    else{box.left='84px';box.right='12px';box.width='auto'}
   }
   window.addEventListener('resize',()=>layoutActions());
   window.addEventListener('scroll',()=>layoutActions(),true);
@@ -1241,10 +1267,13 @@
     //   {id, icon, label, title, onClick} or {id, icon, label, title, items} where items is a list (or a function
     //   that returns one) of menu rows: {icon, label, onClick, heading?, danger?, pressed?, disabled?, hidden?, keepOpen?}.
     // Extra item switches: primary (stands out), danger (red), badge (small count), disabled, hidden.
-    // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, top, width} on the screen,
+    // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, width} on the screen,
     // or null when the page gives no place (the row then sits at the top of the screen).
     // setToolActions(fn) — the same kind of items, as buttons in the tool column (after the tools, or in the order each item's `order` says).
     // setHidePencil(true) — never show the floating pencil button (the classroom has its own way back to the tools).
+    // openPanel(key, anchorElement, items) — a small labeled panel of big tiles right next to any button of the page (items as in setActions).
+    openPanel(key,anchorElement,items){openFly(key,()=>anchorElement,items,'tiles',true)},
+    closePanel(){closeFly()},
     setHidePencil(on){hidePencil=!!on;sync()},
     setToolActions(fn){extraFn=typeof fn==='function'?fn:null;sync()},
     setActions(fn,opts){actionsFn=typeof fn==='function'?fn:null;actionsAnchor=opts&&typeof opts.anchor==='function'?opts.anchor:null;sync()},
