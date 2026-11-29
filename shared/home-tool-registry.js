@@ -51,6 +51,8 @@
     {id:"class-pointer",icon:"👆",title:"Classroom Pointer",href:"class-pointer-prototype/dashboard.html?teacher=1",grant:"class-pointer",audiences:["admin","teacher"]},
     // Straight to a live whiteboard for the class (Class Pointer's followTeacherWhiteboard start), without the Class Pointer page first.
     {id:"whiteboard",icon:"📝",title:"Whiteboard",href:"class-pointer-prototype/classroom.html?dashboard=teacher&followTeacherWhiteboard=1",grant:"class-pointer",audiences:["admin","teacher"],noPreview:true},
+    // A live test with its own page (live-test/): students join with the teacher's link or code. See live-test/README.md.
+    {id:"live-test",icon:"📋",title:"Live Test",href:"live-test/teacher.html",audiences:["admin","teacher"],noPreview:true},
     {id:"send-everyone-share",icon:"🖥",title:"Send Everyone to Share Screen",href:"class-pointer-prototype/classroom.html?dashboard=teacher&sendEveryoneShare=1",grant:"class-pointer",audiences:["teacher"],noPreview:true},
     {id:"follow-teacher",icon:"👣",title:"Follow the Teacher",href:"follow-teacher/teacher.html",newTab:true,audiences:["admin","teacher"],noPreview:true},
     {id:"game-show-host",icon:"🏆",title:"Game Show — Host",href:"game-show/teacher.html",audiences:["admin"]},

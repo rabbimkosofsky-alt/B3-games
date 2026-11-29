@@ -21,6 +21,8 @@ const STUDENT_PAGES = {
   "gematria/index.html": "gematria",
   "halacha/index.html": "halacha",
   "index.html": "home",
+  // The Weekly Quiz lock covers the Live Test until it has a lock of its own (that needs the server copy of the lock list).
+  "live-test/index.html": "weekly-quiz",
   "mishnayos/student.html": "mishnayos-practice",
   "multiplayer/game.html": "multiplayer-center",
   "multiplayer/index.html": "multiplayer-center",
@@ -54,6 +56,7 @@ const EXEMPT_PAGES = {
   "chayus-meter/teacher.html": "teacher",
   "chayus-meter/teacher-preview.html": "fictional teacher layout preview, no student data",
   "chazara/teacher.html": "teacher",
+  "live-test/teacher.html": "teacher",
   "class-dashboard/index.html": "teacher dashboard",
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
