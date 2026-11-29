@@ -52,7 +52,10 @@
       tb.forEach((x, i) => { if (used.has(i)) return; const s = wordSim(w, x); if (s > best) { best = s; at = i; } });
       if (at >= 0) { used.add(at); sum += best; hits++; }
     }
-    return (sum / ta.length) * 0.9 + 0.1 * (hits / tb.length);
+    const base = (sum / ta.length) * 0.9 + 0.1 * (hits / tb.length);
+    // A word of the shorter name that is nowhere in the longer one ("Browser Test Student" vs "Test Student A4 Yossi")
+    // is a different person, even when the other words are shared.
+    return hits < ta.length ? base * 0.6 : base;
   }
 
   // Best Student Rewards student for one Nigri name, or null when nothing is close. `skip` = ids already taken.

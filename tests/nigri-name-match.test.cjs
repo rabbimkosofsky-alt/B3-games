@@ -71,3 +71,9 @@ test('teachers can open Attendance for their own classes; matches save centrally
   for (const a of ['getNigriMatches', 'saveNigriMatch', 'removeNigriMatch', 'addNigriStudent']) assert.match(read('backend/functions/rewards-teacher-core.cjs'), new RegExp(a));
   assert.equal(read('backend/functions/rewards-teacher-core.cjs'), read('backend/functions-staging/rewards-teacher-core.cjs'));
 });
+
+test('a name that only shares common words is not guessed', () => {
+  const list = [{ id: 'b', name: 'Browser Test Student' }, { id: 'a', name: 'Test Student A1' }];
+  assert.equal(NM.guess('Test Student A4 Yossi', list), null);
+  assert.equal(NM.guess('Test Student A1 Yisroel', list).id, 'a');
+});
