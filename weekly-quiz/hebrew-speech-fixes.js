@@ -32,5 +32,9 @@ window.WQ_HEBREW_FIXES = {
   "ארץ": "eretz",
   "תורה": "toyroh",
   "משה": "Moyshe",
-  "אהרן": "Aharon"
+  "אהרן": "Aharon",
+  // ----- letter names (a single letter on its own is read as the letter) -----
+  "א": "alef", "ב": "bais", "ג": "gimmel", "ד": "daled", "ה": "hay", "ו": "vov", "ז": "zayin", "ח": "ches", "ט": "tes",
+  "י": "yud", "כ": "kaf", "ל": "lamed", "מ": "mem", "נ": "nun", "ס": "samech", "ע": "ayin", "פ": "pay", "צ": "tzadi",
+  "ק": "kuf", "ר": "raish", "ש": "shin", "ת": "sav"
 };
