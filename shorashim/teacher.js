@@ -138,7 +138,10 @@ teacherArtStyle.textContent=`
 .lib-share{font-size:.8rem;font-weight:700;display:flex;align-items:center;gap:4px}
 .danger-text{color:#b91c1c}
 .lib-empty{color:#94a3b8;padding:18px}
-.lib-opt{display:block;margin:8px 0}
+.lib-opt{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}
+.lib-opt input{width:auto;margin:0;flex:none}
+.lib-share input{width:auto;margin:0}
+.lib-dialog h3{margin:0 0 8px}
 .lib-students{margin:4px 0 8px 22px;max-height:240px;overflow:auto}
 .lib-preview{max-height:320px;overflow:auto;margin:8px 0}
 .lib-prow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef0f7}
