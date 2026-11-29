@@ -376,7 +376,8 @@ body.teacher-view .cp-topbar .cp-joined{flex:0 1 auto;min-width:0;white-space:no
 }
 /* Tabs: My Whiteboard, Student Whiteboards, Student Screens. */
 body.teacher-view .cp-workspace-tabs{grid-template-columns:repeat(3,auto);width:max-content;max-width:100%}
-.cp-live-chip,.cp-live-wrap>.cp-stop-btn,.cp-live-wrap #fullScreenLesson{display:none!important}
+.cp-live-chip,.cp-live-wrap #fullScreenLesson{display:none!important}
+/* Stop shows only while something is live (the red button, as before): ending a share must always be one click away. */
 /* The old button row under the lesson is gone. Its text controls (size, bold, font, color, layers) show only while words or a picture are picked, right above them. */
 body.teacher-view #pdfNav>:not(.pdf-textsize):not(.pdf-arrange){display:none!important}
 body.teacher-view #pdfNav:not(.near-selection){display:none!important}

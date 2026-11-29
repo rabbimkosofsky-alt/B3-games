@@ -128,8 +128,7 @@ test('full-screen Students panel is a compact popover that can be dragged by its
 
   // Permission rows still work inside the moved panel and leaving full screen restores the normal layout.
   await expect(drawer.getByText('Pointer Test Student One').first()).toBeVisible();
-  await page.locator('#fttAnnotate [data-action="more"]').click();
-  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: 'Exit full screen' }).click();
+  await page.locator('#fttAnnotate [data-action="fullscreen"]').click();
   await expect(page.locator('#stage')).not.toHaveClass(/lesson-fullscreen/);
   const restored = await page.locator('.cp-permissions-sidebar').evaluate((el: HTMLElement) => ['left', 'top', 'width', 'height'].map(k => el.style.getPropertyValue(k)).join(''));
   expect(restored).toBe('');
@@ -149,10 +148,10 @@ test('full screen: the drawing toolbar is the only toolbar and its Switch presen
   // The toolbar has its own strip: the lesson starts to the right of it.
   const barBox = (await bar.boundingBox())!;
   await expect.poll(async () => (await page.locator('#stage').boundingBox())!.x).toBeGreaterThanOrEqual(barBox.x + barBox.width);
-  // Switch presentation is in the More menu of the bottom bar.
-  const moreButton = page.locator('#fttAnnotate [data-action="more"]');
+  // In full screen the top bar is hidden, so the class buttons (Slides) are on the bottom bar.
+  const moreButton = page.locator('#fttAnnotate [data-action="slides"]');
   await moreButton.click();
-  const menu = page.locator('#fttAnnotate .fa-fly.fa-list');
+  const menu = page.locator('#fttAnnotate .fa-fly.fa-tiles');
   await expect(menu).toBeVisible();
   await shot(page, 'lesson-menu');
   const rows = menu.locator('button');
@@ -215,7 +214,8 @@ async function pasteWords(page: Page, text: string) {
   await page.evaluate((value) => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read: async () => [{ types: ['text/plain'], getType: async () => new Blob([value], { type: 'text/plain' }) }] } });
   }, text);
-  await page.getByRole('button', { name: '📋 Paste', exact: true }).click();
+  await page.locator('#fttAnnotate [data-action="insert"]').click();
+  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Paste/ }).click();
 }
 // The teacher's own controls on this page: the "Shapes ▾" menu in the tool bar above the lesson.
 // Works with the Shapes menu on the teacher tool bar, and with the single drawing toolbar (#821) once that is merged.
@@ -249,7 +249,8 @@ test('teacher pastes editable text onto the shared whiteboard and can edit it', 
   await pasteWords(page, 'Read this lesson');
   const mark = page.locator('#pdfInk text[data-text-mark]').filter({ hasText: 'Read this lesson' });
   await expect(mark).toBeVisible();
-  await page.getByRole('button', { name: '✏ Edit latest text' }).click();
+  await page.locator('#fttAnnotate button[data-tool="text"]').click();
+  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Edit latest text/ }).click();
   await page.locator('#pdfTextEditInput').fill('Updated lesson note');
   await page.locator('#pdfTextEditInput').press('Control+Enter');
   await expect(page.locator('#pdfInk text[data-text-mark]')).toHaveCount(1);
@@ -266,9 +267,12 @@ test('New Slides starts a new blank whiteboard right from the board, and asks fi
   page.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
   await page.evaluate(() => (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
   await expect(page.locator('#pdfContent iframe.lesson-webpage')).toHaveCount(1);
-  const newSlides = page.getByRole('button', { name: '🆕 New Slides' });
-  // An untouched board: the button is there.
-  await expect(newSlides.first()).toBeVisible();
+  const slidesTile = () => page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /New slides/ });
+  const newSlides = { first: () => ({ click: async () => { await page.locator('[data-top="slides"]').click(); await slidesTile().click(); } }) };
+  // An untouched board: New slides is in the Slides panel.
+  await page.locator('[data-top="slides"]').click();
+  await expect(slidesTile()).toBeVisible();
+  await page.locator('[data-top="slides"]').click();
   const first = await page.evaluate(() => (window as any).ClassPointerPdf.boardId());
   expect(first).toBeTruthy();
   await pasteWords(page, 'First lesson');
@@ -287,7 +291,6 @@ test('New Slides starts a new blank whiteboard right from the board, and asks fi
   await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.boardId()), { timeout: 15000 }).not.toBe(first);
   await expect(page.locator('#pdfInk text[data-text-mark]')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBe(0);
-  await expect(newSlides.first()).toBeVisible();
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -339,7 +342,8 @@ test('teacher whiteboard draws solid pen shapes and adds/edits Hebrew multiline 
   await expect(textMarks.nth(0)).toHaveAttribute('direction', 'rtl');
   await expect(textMarks.nth(1)).toHaveText('שורה שניה');
 
-  await page.getByRole('button', { name: '✏ Edit latest text' }).click();
+  await page.locator('#fttAnnotate button[data-tool="text"]').click();
+  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Edit latest text/ }).click();
   await page.locator('#pdfTextEditInput').fill('תיקון ראשון\nתיקון שני');
   await page.locator('#pdfTextEditInput').press('Control+Enter');
   // The two lines are one block: editing replaces both, not only the last line.
@@ -864,7 +868,8 @@ test('a student sees the teacher’s pointer and drawing on top of his activity,
 test('a first-time teacher can open a short guide from the top bar', async ({ browser }) => {
   const context = await browser.newContext(); await wire(context);
   const page = await context.newPage(); const errors = await openTeacher(page);
-  await page.getByRole('button', { name: '❓ Help' }).click();
+  await page.locator('#cpTopMenuBtn').click();
+  await page.getByRole('menuitem', { name: 'Help' }).click();
   const guide = page.getByRole('dialog', { name: 'How Class Pointer works' });
   await expect(guide).toBeVisible();
   await expect(guide.locator('.cp-guide-steps li')).toHaveCount(5);

@@ -415,6 +415,8 @@
   function itemButton(item,cls,on){
     const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':'')+(item.cls?' '+item.cls:''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
     b.querySelector('.fa-ai').textContent=item.icon||'';b.querySelector('.fa-al').textContent=item.label||'';
+    // A screen reader says what the button shows; the longer title is the hover tip.
+    if(item.label&&item.title&&!item.title.toLowerCase().includes(item.label.toLowerCase()))b.setAttribute('aria-label',item.label+': '+item.title);
     if(item.id)b.dataset.action=item.id;b.disabled=!!item.disabled;
     if(item.pressed!=null)b.setAttribute('aria-pressed',String(!!item.pressed));
     if(item.badge){const s=document.createElement('span');s.className='fa-badge';s.textContent=item.badge;b.append(s)}
@@ -529,7 +531,8 @@
     const r=anchor.getBoundingClientRect(),b=bar.getBoundingClientRect(),w=fly.offsetWidth||190,h=fly.offsetHeight||40;
     const place=(left,top)=>{fly.style.left=Math.round(Math.max(4,Math.min(left,window.innerWidth-w-6)))+'px';fly.style.top=Math.round(Math.max(4,Math.min(top,window.innerHeight-h-6)))+'px'};
     // A bottom-bar button: the panel opens just above it. A top-bar button: just under it.
-    if(actionBox.contains(anchor)){place(r.left,r.top-h-8);return}
+    // (above the whole bar, which may have wrapped to two rows)
+    if(actionBox.contains(anchor)){place(r.left,actionBox.getBoundingClientRect().top-h-8);return}
     if(!bar.contains(anchor)){place(r.left,r.bottom+8);return}
     const left=b.left+b.width/2>window.innerWidth/2?b.left-w-8:b.right+8;
     place(left,r.top);
