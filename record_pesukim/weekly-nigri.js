@@ -314,8 +314,15 @@
     if (!(await wakeNigri(status))) { status.className = 'wpn-err'; status.textContent = 'The Nigri service did not wake up. Nothing was sent. Try again in a minute.'; btn.disabled = false; return; }
     const ref = weekRef(s, kind);
     let claim;
-    try { claim = await ref.transaction(cur => (cur && cur.state === 'partial' ? Object.assign({}, cur, { state: 'retrying' }) : undefined)); }
+    // A transaction first runs on this browser's own copy of the record (empty if never listened to) and a callback that
+    // answers "no change" to that empty guess ends it before the server is asked. Listen first so the copy is the real record.
+    const warm = () => {};
+    try {
+      ref.on('value', warm); await ref.once('value');
+      claim = await ref.transaction(cur => (cur && cur.state === 'partial' ? Object.assign({}, cur, { state: 'retrying' }) : undefined));
+    }
     catch (e) { status.className = 'wpn-err'; status.textContent = 'Could not reserve the retry: ' + e.message; btn.disabled = false; return; }
+    finally { ref.off('value', warm); }
     if (!claim.committed) { status.className = 'wpn-sent'; status.textContent = 'Someone else already changed this week.'; preview(true); return; }
     const keep = Object.assign({}, claim.snapshot.val(), { state: 'partial' }); // the record to put back if nothing was created
     status.className = 'small'; status.textContent = 'Saving ' + b.students.length + ' boy(s) to Nigri…';
