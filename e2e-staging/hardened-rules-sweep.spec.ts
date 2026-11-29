@@ -15,12 +15,14 @@ const PAGES = (process.env.FTT_SWEEP_PAGES_FILE ? fs.readFileSync(process.env.FT
   .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 const OUT = process.env.FTT_SWEEP_OUT || 'staging-results';
 
-if (!/^https:\/\/fun-torah-tools-staging(?:--[a-z0-9-]+)?\.web\.app$/.test(SITE)) {
+// Only runs when pointed at a preview channel; in the normal staging suite (no FTT_SWEEP_SITE) it is skipped.
+const ENABLED = !!SITE;
+if (ENABLED && !/^https:\/\/fun-torah-tools-staging(?:--[a-z0-9-]+)?\.web\.app$/.test(SITE)) {
   throw new Error('FTT_SWEEP_SITE must be a fun-torah-tools-staging web.app address.');
 }
-const creds = JSON.parse(fs.readFileSync(process.env.FTT_STAGING_CREDENTIALS_FILE || '', 'utf8'));
+const creds = ENABLED ? JSON.parse(fs.readFileSync(process.env.FTT_STAGING_CREDENTIALS_FILE || '', 'utf8')) : ({} as any);
 
-test(`hardened-rules sweep as ${ROLE}`, async ({ browser }) => {
+(ENABLED ? test : test.skip)(`hardened-rules sweep as ${ROLE}`, async ({ browser }) => {
   test.setTimeout(60 * 60 * 1000);
   const context = await browser.newContext();
   const page = await context.newPage();
