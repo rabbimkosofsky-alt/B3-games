@@ -84,11 +84,22 @@
   const solid=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color.toLowerCase():'#1f2937';
   const lightBg=color=>{const n=parseInt(String(color||'#ffffff').slice(1),16);return((n>>16)&255)>245&&((n>>8)&255)>245&&(n&255)>245};
 
-  function textMarks(item,frame,deck,info){
-    const pdf=Pdf(),paras=item.paragraphs;
+  // The paragraphs of a text box that read the same way (same direction and alignment) are one piece. A box that mixes Hebrew and
+  // English lines, or left and right aligned lines, becomes one piece for each stretch, stacked in the box in their order.
+  function paragraphGroups(paragraphs){
+    const groups=[];
+    for(const p of paragraphs){
+      const text=p.runs.map(r=>r.t).join(''),rtl=isRtl(text)||(p.rtl&&!/[A-Za-z]/.test(text)),last=groups[groups.length-1];
+      if(last&&last.rtl===rtl&&last.align===(p.align||'')&&!(p.empty&&!last.paras.length))last.paras.push(p);
+      else groups.push({rtl,align:p.align||'',paras:[p]});
+    }
+    return groups;
+  }
+  function groupMarks(group,item,frame,deck,info,top){
+    const pdf=Pdf(),paras=group.paras;
     let text='';const spans=[];
     const first=paras.flatMap(p=>p.runs).find(run=>run.t.trim())||paras[0].runs[0];
-    if(!first)return[];
+    if(!first)return null;
     const baseSize=first.size,baseColor=first.color,baseBold=first.bold;
     paras.forEach((p,i)=>{
       if(i)text+='\n';
@@ -102,19 +113,27 @@
       }
     });
     text=text.replace(/[\u0000-\u0009\u000b-\u001f]/g,'');
-    if(!text.trim())return[];
-    const rtl=isRtl(text),size=clamp(baseSize/deck.slidePt*frame.sw/info.textScale,TEXT_MIN,TEXT_MAX);
-    const ins=item.insets,left=frame.ox+(item.x+ins.l/deck.size.w)*frame.sw,right=frame.ox+(item.x+item.w-ins.r/deck.size.w)*frame.sw;
-    const top=frame.oy+(item.y+ins.t/deck.size.h)*frame.sh,boxH=(item.h-(ins.t+ins.b)/deck.size.h)*frame.sh;
-    const align={r:'right',ctr:'center',l:'left'}[paras[0].align]||undefined;
+    if(!text.trim())return null;
+    const size=clamp(baseSize/deck.slidePt*frame.sw/info.textScale,TEXT_MIN,TEXT_MAX),ins=item.insets;
+    const left=frame.ox+(item.x+ins.l/deck.size.w)*frame.sw,right=frame.ox+(item.x+item.w-ins.r/deck.size.w)*frame.sw;
+    const align={r:'right',ctr:'center',l:'left'}[group.align]||(group.rtl?'right':'left');
     const opts={size,color:solid(baseColor),bold:baseBold,font:first.font==='serif'?'serif':'sans',spans,align,margin:0,
-      ...(item.wrap!==false?{boxW:Math.max(.05,right-left)}:{}),...(rtl?{right}:{left}),top};
-    let made=pdf.flowText(text,opts);
-    if(item.anchor!=='t'&&made.frame&&made.frame.height&&boxH>0){
-      const used=made.frame.height,next=item.anchor==='ctr'?top+(boxH-used)/2:top+boxH-used;
-      if(Math.abs(next-top)>.002)made=pdf.flowText(text,{...opts,top:clamp(next,0,1)});
-    }
-    return made.strokes||[];
+      ...(item.wrap!==false?{boxW:Math.max(.05,right-left)}:{}),...(group.rtl?{right}:{left}),top:clamp(top,0,1)};
+    const made=pdf.flowText(text,opts);
+    return{strokes:made.strokes||[],height:made.frame&&made.frame.height||0};
+  }
+  function textMarks(item,frame,deck,info){
+    const groups=paragraphGroups(item.paragraphs),ins=item.insets;
+    const boxTop=frame.oy+(item.y+ins.t/deck.size.h)*frame.sh,boxH=(item.h-(ins.t+ins.b)/deck.size.h)*frame.sh;
+    // First pass from the top of the box tells how tall the pieces are; the second puts them where the anchor says.
+    let top=boxTop,used=0;
+    for(const group of groups){const made=groupMarks(group,item,frame,deck,info,top);if(made){top+=made.height;used+=made.height}}
+    let start=boxTop;
+    if(item.anchor==='ctr'&&boxH>used)start=boxTop+(boxH-used)/2;
+    else if(item.anchor==='b'&&boxH>used)start=boxTop+boxH-used;
+    const strokes=[];top=start;
+    for(const group of groups){const made=groupMarks(group,item,frame,deck,info,top);if(made){strokes.push(...made.strokes);top+=made.height}}
+    return strokes;
   }
 
   function shapeMark(item,frame){
