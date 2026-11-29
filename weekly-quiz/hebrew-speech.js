@@ -77,7 +77,7 @@
   }
   function endFix(s) { // a bare vowel letter at the end of a word is hard for the voice
     if (/[aeo]$/.test(s) && !/(ay|oy|oo)$/.test(s)) return s + 'h';
-    if (/i$/.test(s)) return s + 'e';
+    if (/i$/.test(s)) return s.replace(/i$/, 'ee');
     return s;
   }
 
@@ -155,6 +155,9 @@
     var fix = lookupFix(word); if (fix !== null) return fix;
     var plain = stripAll(word);
     if (Object.prototype.hasOwnProperty.call(NAMES, plain)) return NAMES[plain];
+    // Hashem with a one-letter prefix (ויהוה, ליהוה, ביהוה …): say the prefix, then Hashem
+    var withName = /^([ובלמכהש])(יהוה|יקוק)$/.exec(plain);
+    if (withName) return { 'ו': 'va', 'ב': 'b', 'ל': 'l', 'מ': 'm', 'כ': 'k', 'ה': 'ha', 'ש': 'she' }[withName[1]] + 'Hashem';
     // an unpointed word the quiz carries a pointed spelling for: read that instead
     if (!/[ְ-ׇֻ]/.test(word.normalize('NFD')) && Object.prototype.hasOwnProperty.call(speechMap, plain)) word = speechMap[plain];
     var letters = parse(word);
