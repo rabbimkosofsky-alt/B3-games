@@ -1252,6 +1252,8 @@
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="record-mishnayos" data-feature-quiz="record-mishnayos-quiz"></script>
 <script src="../record_pesukim/posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
 <style>
@@ -1276,6 +1278,7 @@
   .combined-history{ margin-top:14px; }
   .combined-history h4{ margin:0 0 6px; font-size:.95rem; }
   .combined-history-row{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:8px 10px; border-radius:10px; background:#faf6ec; margin-bottom:6px; font-size:.86rem; }
+  .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .combined-history-row audio{ height:32px; max-width:100%; }
   .combined-lines-audio{ flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px 10px; }
   .combined-marks{ flex:1 1 100%; background:#fff; border:2px solid #eadfc2; border-radius:10px; padding:6px 10px; }
@@ -6826,6 +6829,7 @@ let lineKey = null;           // the selection the slots belong to
 let lineDraft = null;         // { key, id, ref } - the saved (unsent) draft record
 let lineRecorder = null, lineRecIdx = -1, lineStream = null, lineChunks = [], lineStartedAt = 0, lineMaxTimer = null;
 let combinedBusy = false, combinedLoadToken = 0, combinedLocked = false, combinedSendOpen = false;
+let combinedMarksWanted = new URLSearchParams(location.search).get('marks') || '';   // from a grade alert on the home page
 
 function combinedEl(id){ return document.getElementById(id); }
 function combinedEscape(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -7236,12 +7240,16 @@ async function loadCombinedState(keepMessage){
   }
   if(box.className.indexOf('hidden') < 0) box.classList.remove('hidden');
   applyCombinedOpenUi(openInfo, openProblem);
+  // Opening a graded Mishnah counts as seeing its grades: clear their badge on the home page.
+  if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreLineDraft(key, subs, token);
   if(mine.length){
-    const firstMarked = mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
+    const wantId = combinedMarksWanted;
+    const wantAt = wantId ? mine.slice(0, 10).findIndex(x => x.id === wantId) : -1;
+    const firstMarked = wantAt >= 0 && combinedMarksHtml(mine[wantAt], false) ? wantAt : mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
     hist.innerHTML = '<h4>📈 My recordings for this Mishnah</h4>' + mine.slice(0, 10).map((x, n) => {
       const paths = Array.isArray(x.lineAudio) && x.lineAudio.length ? x.lineAudio : [{ line: 1, path: x.audioStoragePath }];
-      return '<div class="combined-history-row" data-paths="' + combinedEscape(JSON.stringify(paths.map(p => [p.line, p.path]))) + '">' +
+      return '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-paths="' + combinedEscape(JSON.stringify(paths.map(p => [p.line, p.path]))) + '">' +
         '<span>' + combinedEscape(combinedDate(x.submittedAt)) + (x.selectionKey !== key ? ' · ' + combinedEscape(combinedRefLabel(x)) : '') + '</span>' +
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
@@ -7251,6 +7259,11 @@ async function loadCombinedState(keepMessage){
       '</div>';
     }).join('');
     hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    if(wantAt >= 0){
+      combinedMarksWanted = '';   // only the first time this Mishnah opens
+      const row = hist.querySelector('.from-alert');
+      if(row) setTimeout(() => row.scrollIntoView({ behavior:'smooth', block:'center' }), 150);
+    }
     hist.querySelectorAll('[data-listen]').forEach(b => b.onclick = async () => {
       const row = b.closest('.combined-history-row');
       try{
