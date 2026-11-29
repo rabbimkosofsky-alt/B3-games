@@ -436,12 +436,13 @@
     const api=board();
     if(!api.canOpen){ui.say('Open your whiteboard first, then open this file.');return}
     if(!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
+    // A built-in starter template (starter-templates.js) comes from the page itself, not from a stored file.
+    const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
+    if(file.starter&&!starter){ui.say('This starter template could not be opened.');return}
     ui.say('Opening…');
     // The automatic save waits while the file is put on the board, so it never saves the half-opened board.
     auto.pause();
     try{
-      const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
-      if(file.starter&&!starter)throw Core.plain('This starter template could not be opened.');
       if(!await api.write(starter||await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
       current=file.template?null:{id:file.id,name:file.name,folderId:file.folderId,subject:file.subject,template:false};
       fromTemplate=file.template?{name:file.name+' – '+new Date().toLocaleDateString(),subject:file.subject}:null;
@@ -498,11 +499,10 @@
 
   // The teacher's buttons for one whiteboard: open (a template opens fresh), send, folder and template.
   function teacherButtons(file,ui,refresh){
-    // Starter templates are built in: they can only be used (a copy opens; the template never changes).
-    if(file.starter)return[button('Use template',()=>openBoard(file,ui),'main')];
     return[
       button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
-      button('📤 Send to students',()=>sendFile(file,ui)),
+      // Starter templates are built in: they can only be used (a copy opens; the template never changes).
+      ...(file.starter?[]:[button('📤 Send to students',()=>sendFile(file,ui)),
       button('Move to folder',async()=>{
         const next=prompt('Folder for "'+file.name+'" (for example Chumash). Leave empty for no folder:',file.subject||'');
         if(next==null)return;
@@ -511,7 +511,7 @@
       button(file.template?'Not a template':'Make template',async()=>{
         try{await patch(file,{template:file.template?'':'1'});await refresh()}catch(error){ui.fail(error)}
       }),
-      ...manageButtons(file,ui,refresh)
+      ...manageButtons(file,ui,refresh)])
     ];
   }
 

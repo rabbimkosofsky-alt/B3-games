@@ -22,7 +22,7 @@
   const EM=2.2;
   const SIZE={title:.034,label:.032,small:.02,number:.02};
   const COLOR={ink:'#1f2937',box:'#1e3a8a',optional:'#9db4d6',guide:'#c3cddd',note:'#64748b'};
-  const LINE={thin:0.008,normal:0.016};
+  const LINE={thin:0.004,normal:0.008};   // 0.004 is the hairline size added for these templates
   const round=n=>Math.round(n*1e5)/1e5;
   const clamp=n=>Math.min(1,Math.max(0,n));
   const isHebrew=text=>/[֐-׿]/.test(text);

@@ -74,5 +74,12 @@ test('the classroom page loads the starter templates before the saved-work code,
   assert.ok(html.indexOf('starter-templates.js') > 0 && html.indexOf('starter-templates.js') < html.indexOf('saved-work.js'));
   const code = fs.readFileSync(path.join(dir, 'saved-work.js'), 'utf8');
   assert.match(code, /ClassPointerStarterTemplates/);
-  assert.match(code, /if\(file\.starter\)return\[button\('Use template'/);
+  assert.ok(code.includes("...(file.starter?[]:[button('📤 Send to students'"), 'starter rows only get Use template');
+});
+
+test('thin outlines: the whiteboard keeps the hairline size 0.004, and the template boxes use thin lines', () => {
+  const kept = Core.cleanStroke({ tool: 'rectangle', color: '#9db4d6', size: 0.004, points: [{ x: .1, y: .1 }, { x: .5, y: .5 }] });
+  assert.equal(kept.size, 0.004);
+  assert.equal(Core.cleanStroke({ tool: 'rectangle', color: '#9db4d6', size: 0.5, points: [{ x: .1, y: .1 }, { x: .5, y: .5 }] }).size, 0.016, 'other sizes still fall back');
+  for (const { id } of Starter.list()) for (const s of Starter.build(id).strokes.filter(x => x.tool === 'rectangle')) assert.ok(s.size <= 0.008, id + ' outlines are thin');
 });
