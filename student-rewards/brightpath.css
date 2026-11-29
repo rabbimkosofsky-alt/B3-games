@@ -221,3 +221,4 @@ span.today-chip{cursor:default}.today-chip b{color:#4931b6;font-size:15px}
 #fttTeacherQuickBar:not(.docked){top:auto;bottom:16px;left:auto;right:16px;transform:none}
 #nav button mark{background:#dc2626;color:#fff}
 .request .deny.small{border:1px solid #fecaca;background:#fff;color:#b42318;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:700}
+.waiting-store .approvals-inline{grid-template-columns:1fr}.waiting-row{flex-wrap:wrap}.waiting-row>span{flex:1 1 220px;min-width:0}.waiting-row button{white-space:nowrap;flex:none}
