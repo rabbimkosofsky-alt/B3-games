@@ -125,3 +125,8 @@ test('the student page lets a Select student pick the teacher\'s pieces (words g
 test('a watching activity page treats the Select level like Draw', () => {
   assert.match(read('class-pointer-prototype/activity-share.js'), /\['none','point','highlight','pen','select'\]\.includes\(message\.level\)\)\{const level=message\.level==='select'\?'pen':message\.level/);
 });
+
+test('every script this change touched still compiles (a stray line break in a string once broke the whole teacher dashboard)', () => {
+  for (const file of ['classroom.js', 'pdf-mode.js', 'classroom-annotate.js', 'annotation-toolbar.js', 'activity-share.js', 'teacher-dashboard.js'])
+    assert.doesNotThrow(() => new vm.Script(read('class-pointer-prototype/' + file), { filename: file }), file);
+});
