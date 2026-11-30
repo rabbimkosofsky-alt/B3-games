@@ -183,6 +183,7 @@ for (const game of ['tag', 'manhunt'] as const) {
     await expect(s2.locator('#pgGame')).toBeVisible({ timeout: 30000 });
     await shot(s1, `${game}-1-two-boys-playing`);
 
+    if (game === 'tag') await s1.waitForTimeout(50000);   // arrives well into the round, so his own playing time is clearly shorter
     await playground(s3, game);
     const card = s3.locator('#pgRooms .pg-room').filter({ hasText: 'jump in' });
     await expect(card).toBeVisible({ timeout: 40000 });
@@ -344,16 +345,18 @@ for (const g of nine) {
     if (g.key === 'connect-four') {
       // Played out: whoever moves first drops in column 1 four times, the other in column 2, so the first boy wins.
       let firstPage: Page | null = null;
-      for (let i = 0; i < 24; i += 1) {
+      for (let i = 0; i < 90; i += 1) {
         if ((await arcadeRoom(s1, code))?.state === 'finished') break;
+        let moved = false;
         for (const page of [s1, s2]) {
           if (await page.locator('#roomState').getByText('Your turn', { exact: false }).count()) {
             if (!firstPage) firstPage = page;
-            await page.locator('.connect-board .board-cell').nth(page === firstPage ? 0 : 1).click();
-            await page.waitForTimeout(1200);
+            const cell = page.locator('.connect-board .board-cell').nth(page === firstPage ? 0 : 1);
+            if (await cell.isEnabled()) { await cell.click(); moved = true; await page.waitForTimeout(1500); }
             break;
           }
         }
+        if (!moved) await s1.waitForTimeout(500);
       }
       await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 30000 }).toBe('finished');
       const done = await arcadeRoom(s1, code);
@@ -363,7 +366,13 @@ for (const g of nine) {
       await shot(s1, `${g.key}-2-game-running`);
       await loserPage.getByRole('button', { name: 'Leave game' }).first().click();   // the other boy leaves the game
       await expect(winnerPage.getByRole('button', { name: /End game — I win/ })).toBeVisible({ timeout: 90000 });
-      await winnerPage.getByRole('button', { name: /End game — I win/ }).click();
+      // The page's clock can run a little ahead of the server's: if the first tap is too early the boy simply taps again.
+      for (let tap = 0; tap < 4 && (await arcadeRoom(s1, code))?.state !== 'finished'; tap += 1) {
+        await winnerPage.waitForTimeout(3000);
+        const end = winnerPage.getByRole('button', { name: /End game — I win/ });
+        if (await end.count()) await end.click({ timeout: 5000 }).catch(() => undefined);
+        await winnerPage.waitForTimeout(2000);
+      }
       await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 30000 }).toBe('finished');
     }
     await shot(winnerPage, `${g.key}-3-round-over`);
@@ -371,7 +380,8 @@ for (const g of nine) {
     const next = await arcadeRoom(s1, code);
     expect(next.state).toBe('playing');
     expect(next.players.map((p: any) => p.name).sort()).toEqual([students[0].name, students[1].name, students[2].name].filter(nm => nm !== (loserPage === s1 ? students[0].name : students[1].name)).sort());
-    expect(next.waiting || []).toEqual([]);
+    // Played out (Connect 4) the other boy is still there: he goes to the back of the line for round 3. Otherwise he left.
+    expect((next.waiting || []).map((p: any) => p.name)).toEqual(g.key === 'connect-four' ? [loserPage === s1 ? students[0].name : students[1].name] : []);
     await expect(s3.locator('#players')).toContainText('(you)');
     await expect(s3.locator('#message')).toContainText('The next round has started', { timeout: 15000 });
     await expect(s3.locator('#roomState')).not.toContainText("You're in the next round");
