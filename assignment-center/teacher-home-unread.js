@@ -5,9 +5,9 @@
   'use strict';
   var host = location.hostname.toLowerCase();
   var projectId = window.B3_FIREBASE_CONFIG && window.B3_FIREBASE_CONFIG.projectId;
-  var live = ['sols.tools', 'www.sols.tools', 'simchacohen1.github.io'].indexOf(host) !== -1 && projectId === 'b3-games';
-  var staging = projectId === 'fun-torah-tools-staging' && /^fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(host);
-  if (!live && !staging) return;
+  // The project always comes from this page's own Firebase config, so staging pages talk to staging and live pages to live.
+  var knownHost = ['sols.tools', 'www.sols.tools', 'simchacohen1.github.io'].indexOf(host) !== -1 || /^fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(host);
+  if (!knownHost || !projectId) return;
   var API = 'https://us-central1-' + projectId + '.cloudfunctions.net/homeworkPortal';
   var POLL_MS = 60000, last = 0, timer = 0;
 
