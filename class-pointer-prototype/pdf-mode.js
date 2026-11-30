@@ -542,14 +542,37 @@
     }
     ctx.restore();
   }
+  // The PDF picture sent to the class only changes when the teacher scrolls or zooms, the lesson area resizes, or a page
+  // finishes (re)drawing. Describe all of that in one short text so the picture is redrawn only when the text changes.
+  // (Marks are not part of this picture: they travel separately, so drawing does not need a redraw here.)
+  const pictureIds=new WeakMap();let presentationPictureCount=0;
+  const pictureId=node=>{if(!node)return 0;let id=pictureIds.get(node);if(!id){id=++presentationPictureCount;pictureIds.set(node,id)}return id};
+  function pdfPresentationSignature(){
+    if(!lay||!W||!H)return '';
+    const vh=scroller.clientHeight,top=scroller.scrollTop,parts=[scroller.clientWidth,vh,Math.round(scroller.scrollLeft),Math.round(top),Math.round(W),Math.round(H)];
+    for(let i=0;i<pageEls.length;i++){
+      const y0=lay.tops[i]*W,y1=y0+lay.heights[i]*W;
+      if(y1<top||y0>top+vh)continue;
+      const picture=pageEls[i]?.querySelector('canvas,img');
+      parts.push(i,pictureId(picture),picture?(picture.width||picture.naturalWidth):0);
+    }
+    return parts.join(',');
+  }
+  // Redraw only when something changed, plus once a second so a student who joins later still gets a picture.
+  const PDF_PICTURE_REFRESH_MS=1000;
   function startPdfPresentation(){
     stopBoardPresentation();
     if(!isTeacher||!doc||webMode)return;
     const canvas=document.createElement('canvas');
     if(typeof canvas.captureStream!=='function')return;
+    let lastSignature=pdfPresentationSignature(),lastPaint=Date.now();
     paintPdfPresentation(canvas);
     try{boardPresentation=canvas.captureStream(8)}catch{return}
-    boardPresentationTimer=setInterval(()=>paintPdfPresentation(canvas),125);
+    boardPresentationTimer=setInterval(()=>{
+      const signature=pdfPresentationSignature(),now=Date.now();
+      if(signature===lastSignature&&now-lastPaint<PDF_PICTURE_REFRESH_MS)return;
+      lastSignature=signature;lastPaint=now;paintPdfPresentation(canvas);
+    },125);
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:boardPresentation}}));
   }
   function startBoardPresentation(dataUrl){
@@ -673,7 +696,8 @@
       const left=Math.max(4,Math.min(rect.left-area.left+rect.width/2-w/2,area.width-w-4));
       nav.style.left=Math.round(left)+'px';nav.style.top=Math.round(top)+'px';nav.style.bottom='auto';nav.style.transform='none';
     };
-    setInterval(placeNav,120);
+    // Only worth checking while the tab is showing (a hidden tab has nothing to place); it re-places the moment the tab returns.
+    setInterval(()=>{if(!document.hidden)placeNav()},120);
     // Ctrl + mouse wheel (or trackpad pinch) zooms the PDF instead of the whole page.
     scroller.addEventListener('wheel',event=>{
       if(!doc)return;
@@ -938,7 +962,7 @@
     if(!selecting()||notReady())return false;
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
     if(picked&&at){
-      if(picked.tool==='text'){if(isTeacher&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
+      if(picked.tool==='text'){if((isTeacher||zoneSelectable(picked))&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
       else if(G?.handleAt(picked,at.px,at.py,at.w,at.h,12))return true;
     }
     const point=normalized(event);
@@ -962,14 +986,14 @@
   // Starts picking, dragging or resizing. False when nothing was under the pointer (then the click is the mouse's).
   function startSelect(event,p){
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
-    if(picked?.tool==='text'&&at&&isTeacher){
+    if(picked?.tool==='text'&&at&&(isTeacher||zoneSelectable(picked))){
       const group=textBlock(picked),frame=blockFrame(group),grip=textHandles(frame).find(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12);
       if(grip){edit={kind:'text',handle:grip.id,stroke:picked,group,frame,preview:new Map(),swap:null,start:at,moved:false,pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     }
-    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text')?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
+    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text'||zoneSelectable(picked))?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
     if(handle){edit={kind:'resize',handle:handle.id,stroke:picked,group:[picked],preview:new Map(),start:at,moved:false,zone:studentZoneOf(picked),pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     // A student with a box of their own can pick anything inside it (the teacher's words and pictures too); every other mark stays locked.
-    const zoneHit=!isTeacher&&Z&&Z.studentActive(myZones)?teacherMarkAt(event,p,true,true):null;
+    const zoneHit=piecesOpen()?teacherMarkAt(event,p,true,true):null;
     const hit=isTeacher?teacherMarkAt(event,p,true,true):zoneHit&&zoneSelectable(zoneHit)?zoneHit:[...strokes].reverse().find(mark=>mark.owner===B.owner()&&C.isHighlightShape(mark.tool)&&zoneAllowsStudent(mark)&&markHits(mark,p,true));
     // Words that were already picked: a click that does not drag opens them for typing (see endSelect).
     const again=!!hit&&hit.tool==='text'&&!!picked&&textBlock(picked).some(item=>item.id===hit.id);
@@ -2334,7 +2358,13 @@
   }
   const zoneAllowsStudent=stroke=>isTeacher||!Z||Z.studentAllows(myZones,stroke);
   // Student: may this mark (anyone's) be picked, moved and resized? Only while zones are on and unlocked, and only wholly inside their own box.
-  function zoneSelectable(stroke){return !isTeacher&&!!Z&&Z.studentActive(myZones)&&!myZones.locked&&Z.studentAllows(myZones,stroke)}
+  function zoneSelectable(stroke){
+    if(isTeacher)return false;
+    // Zones on: only wholly inside a box of their own, and not while the zones are locked. No zones: the Select permission covers every piece the teacher made.
+    if(Z&&Z.studentActive(myZones))return !myZones.locked&&Z.studentAllows(myZones,stroke);
+    return !!B.selectsPieces?.()&&(stroke.owner==='teacher'||stroke.owner==='saved');
+  }
+  const piecesOpen=()=>!isTeacher&&((!!Z&&Z.studentActive(myZones))||!!B.selectsPieces?.());
   // The student's own box that holds this mark (or null: no zones, or the teacher).
   const studentZoneOf=mark=>isTeacher||!Z||!Z.studentActive(myZones)?null:Z.studentZoneAt(myZones,mark.points[0]);
 
@@ -2369,6 +2399,38 @@
   function savedPictures(list){
     const out=[];
     for(const p of list||[]){const data=savedPicture(p.image);if(data)out.push({data,x:p.x,y:p.y,w:p.w,h:p.h})}
+    return out;
+  }
+  // A saved whiteboard (a file from My files) as pieces for the students' boards, the same pieces a whiteboard on the
+  // screen gives (exportPieces) but read from the saved data, so sending a file never touches the board on the screen.
+  // only: one page (1 is the first); nothing or 0 = every page. Pictures saved before pictures became marks come as picture marks.
+  async function piecesFromSaved(saved,only){
+    const data=isTeacher?window.ClassPointerClipboard?.cleanLessonBoard?.(saved,C.cleanStroke):null;
+    if(!data)return null;
+    const size=saved&&saved.size&&saved.size.w>0&&saved.size.h>0?{w:saved.size.w,h:saved.size.h}:boardSize||{w:1600,h:900};
+    const out=[];
+    for(const [n,page] of data.pages.entries()){
+      if(only&&only-1!==n)continue;
+      const legacy=[];
+      for(const [i,p] of page.pictures.entries()){
+        let image=null;try{image=await loadPicture(p.data)}catch{}
+        const picture=image&&imageToData(image,C.PICTURE_MAX_CHARS-2000);
+        if(picture){const k=Math.min(1,1/p.w,1/p.h),w=p.w*k,h=p.h*k,x=P.clamp(p.x,0,1-w),y=P.clamp(p.y,0,1-h);legacy.push({owner:'teacher',tool:'picture',ref:'saved-'+n+'-'+i,color:'#1f2937',size:.016,points:[{x,y},{x:x+w,y:y+h}],image:picture})}
+      }
+      const marks=[...legacy,...page.strokes];
+      await whenPictures(marks);
+      out.push({strokes:marks,hasBackground:false,
+        async render(left,maxChars){
+          await whenPictures(left);
+          for(const width of [Math.min(size.w,1000),720,520])for(const quality of [.85,.7,.55]){
+            const c=document.createElement('canvas');c.width=width;c.height=Math.max(1,Math.round(width*size.h/size.w));
+            paintPage(c,[],left||[]);
+            const url=c.toDataURL('image/jpeg',quality);c.width=0;
+            if(url.length<=maxChars)return url;
+          }
+          return '';
+        }});
+    }
     return out;
   }
   async function exportWhiteboard(){
@@ -2412,6 +2474,34 @@
     zones=pages[data.current].zones.slice();zonesLocked=data.zonesLocked===true&&zones.length>0;syncZones();
     updateControls();
     return true;
+  }
+  // ---------- Import slides (a PowerPoint or Google Slides deck, see slide-import.js) ----------
+  // Each slide arrives as a list of marks (words, pictures, shapes), so every piece can be picked, moved, resized and edited like
+  // anything else on the board. The first slide goes on the page that is open when that page is empty; every other slide gets a new page.
+  const importInfo=()=>{
+    if(!isBoardOpen()||!Pages||!wbPages)return null;
+    const empty=(B.highlights?.()||[]).length===0&&boardPictures.length===0&&pictureEdits.length===0;
+    return{ratio:boardSize.w/boardSize.h,room:Pages.MAX_PAGES-wbPages.length+(empty?1:0),maxMarks:399,aspect:W/Math.max(1,H),textScale:TEXT_SCALE};
+  };
+  async function addImportedPages(list){
+    const info=importInfo();
+    if(!info||!Array.isArray(list)||!list.length||info.room<1)return{added:0};
+    const pages=list.slice(0,info.room).map(item=>(item&&item.strokes||[]).map(value=>C.cleanStroke(value)).filter(Boolean).slice(0,info.maxMarks).map(mark=>({...mark,owner:'teacher'})));
+    let added=0;
+    await guardedPageChange(async()=>{
+      // guardedPageChange has just copied the screen into wbPages[wbAt], so this says whether the open page is empty.
+      const open=wbPages[wbAt],reuse=!open.strokes.length&&!(open.pictures||[]).length;
+      let at=wbAt,first=wbAt;
+      pages.forEach((strokes,i)=>{
+        if(i===0&&reuse){open.strokes=strokes;first=wbAt;return}
+        const page=newWbPage();page.strokes=strokes;
+        wbPages=Pages.insert(wbPages,at+1,page);at=wbPages.indexOf(page);if(i===0)first=at;
+      });
+      added=pages.length;wbAt=first;
+      await loadPage(wbAt);
+      B.status(added+' slide'+(added===1?'':'s')+' added. Every word, picture and shape can be moved and changed.');
+    });
+    return{added};
   }
   if(isTeacher){
     const hookClipboard=()=>{window.ClassPointerClipboard?.register(clipTarget);updateControls()};
@@ -2481,11 +2571,13 @@
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
     close:closePdf,openSnapshot,reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
-    pagesInfo,exportPagePngs,exportPieces,showPage,addPage,keepBoardFirst,newSlides,
+    pagesInfo,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,keepBoardFirst,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,
     zones:zoneApi,setStudentZones,
+    // Import slides (slide-import.js): where a slide's pieces may go, the words laid out the way the board lays them out, and the pages added.
+    importInfo,addImportedPages,flowText:(text,opts)=>flow(text,opts),
     // The bottom bar of the classroom page: one place for the pages of a whiteboard or a PDF.
     pageNav:()=>{const board=pagesInfo();if(board)return{kind:'board',count:board.count,current:board.current,max:Pages?Pages.MAX_PAGES:board.count};return lay&&!webMode&&!scroller.hidden?{kind:'pdf',count:lay.count,current:currentPage(),max:lay.count}:null},
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),

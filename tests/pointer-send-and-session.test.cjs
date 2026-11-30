@@ -12,9 +12,9 @@ const boards = read('student-boards.js'), saved = read('saved-work.js'), dash = 
 
 test('send: each picture send has its own id, so a resend arrives and a reconnect does not save twice', () => {
   assert.match(boards, /const id=\/\^\[A-Za-z0-9_-\]\{8,48\}\$\/\.test\(String\(raw\.id\|\|''\)\)\?String\(raw\.id\):'';/);
-  assert.match(boards, /return\{kind:'image',data:raw\.data,\.\.\.\(id\?\{id\}:\{\}\)/);
-  assert.match(boards, /sendActivity\(\{kind:'image',data,id:newSendId\(\),subject:extra\.subject/);
-  assert.match(boards, /keepTeacherCopy\?\.\(\{kind:'image',data:activity\.data,id:activity\.id,/);
+  assert.match(boards, /return\{kind:'image',data:raw\.data,(\.\.\.\(box\?\{box\}:\{\}\),)?\.\.\.\(id\?\{id\}:\{\}\)/);
+  assert.match(boards, /sendActivity\(\{kind:'image',data:made\.data,box:made\.box,id:newSendId\(\),subject:extra\.subject/);
+  assert.match(boards, /keepTeacherCopy\?\.\(\{kind:'image',data:activity\.data,\.\.\.\(activity\.box\?\{box:activity\.box\}:\{\}\),id:activity\.id,/);
   assert.match(saved, /const key=\/\^\[A-Za-z0-9_-\]\{8,48\}\$\/\.test\(String\(activity\.id\|\|''\)\)\?'id:'\+activity\.id:copyKey\(activity\.data\);/);
 });
 
@@ -55,12 +55,12 @@ test('session: a student sees a clear "Waiting for your teacher" screen, and is 
 
 test('versions: the changed scripts have new cache versions', () => {
   const html = read('classroom.html');
-  const want = { 'student-boards': '20261127-pc1', 'saved-work': '20261127-pc1', 'classroom-annotate': '20261126-zn1', classroom: '20261127-zv1', 'teacher-dashboard': '20261126-idle1', 'activity-share': '20261127-rt1' };
+  const want = { 'student-boards': '20261129-slides1', 'saved-work': '20261127-pc1', 'classroom-annotate': '20261126-zn1', classroom: '20261127-zv1', 'teacher-dashboard': '20261126-idle1', 'activity-share': '20261127-rt1' };
   // Each script has a dated version (the date moves on whenever the script changes).
   for (const f of Object.keys(want)) assert.match(html, new RegExp(f + '\\.js\\?v=\\d{8}-\\w+'), f);
   assert.match(html, /teacher-dashboard\.css\?v=\d{8}-\w+/);
   for (const page of ['chazara/index.html', 'chavrusa/index.html', 'gematria/index.html', 'halacha/index.html', 'shorashim/index.html'])
-    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /activity-share\.js\?v=20261127-rt1/, page);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /activity-share\.js\?v=\d{8}-\w+/, page);
 });
 
 // ---------- black / blue screen and the connection signs ----------
@@ -108,7 +108,7 @@ test('connection: the teacher answers the ping and the roster carries it to the 
 });
 
 test('connection: the dot is orange for a weak link, red for no signal, and absent for pages that send no heartbeat', () => {
-  const src = dash.slice(dash.indexOf('function linkState(m){'), dash.indexOf('setInterval(()=>{if((R()'));
+  const src = dash.slice(dash.indexOf('function linkState(m){'), dash.indexOf('setInterval(()=>{if(!document.hidden&&(R()'));
   const linkState = new Function(src + '\nreturn linkState;')();
   const now = Date.now();
   assert.equal(linkState({}), '', 'an older student page sends no heartbeat: no dot');

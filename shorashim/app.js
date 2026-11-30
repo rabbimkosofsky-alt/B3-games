@@ -160,7 +160,7 @@ let db = loadDB();
 let currentStudent = db.currentStudent || Object.keys(db.students)[0];
 let currentTrack = 'shorashim';
 let learningPerek = null; // The chosen unit key: 'perek:<n>', 'list:<name>' or 'booklet'.
-let bookletWeek = 1; // Each of the booklet's 30 weeks has six choices.
+let bookletWeek = 'all'; // Each of the booklet's 30 weeks has six choices.
 let selectedItemKey = null;
 let selectedArtEl = null;
 let canvas, ctx, drawing = false, erasing = false, drawHistory = [];
@@ -175,7 +175,7 @@ let gameTimer = null, gameAnimationFrame = null, raceQuestionTimer = null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function blankStudent(){return {cards:{},sessions:[],activeSession:null,totalActiveSeconds:0,lastActive:null,dailyReview:{date:'',seen:{},completedAt:null},gamesPlayed:0,gameBests:{match:{}},practice:{}};}
 function normalizeStudent(s){
-  s.cards=s.cards||{};s.sessions=s.sessions||[];s.activeSession=s.activeSession||null;s.totalActiveSeconds=s.totalActiveSeconds||0;s.lastActive=s.lastActive||null;s.dailyReview=s.dailyReview||{date:'',seen:{},completedAt:null};s.gamesPlayed=s.gamesPlayed||0;s.gameBests=s.gameBests||{match:{}};s.gameBests.match=s.gameBests.match||{};s.practice=s.practice&&typeof s.practice==='object'?s.practice:{};
+  s.cards=s.cards||{};s.sessions=s.sessions||[];s.activeSession=s.activeSession||null;s.totalActiveSeconds=s.totalActiveSeconds||0;s.lastActive=s.lastActive||null;s.dailyReview=s.dailyReview||{date:'',seen:{},completedAt:null};s.gamesPlayed=s.gamesPlayed||0;s.gameBests=s.gameBests||{match:{}};s.gameBests.match=s.gameBests.match||{};s.practice=s.practice&&typeof s.practice==='object'?s.practice:{};s.myPictures=s.myPictures&&typeof s.myPictures==='object'?s.myPictures:{};
   if(s.activeSession){s.activeSession.track=s.activeSession.track||'shorashim';s.activeSession.newCardIds=(s.activeSession.newCardIds||[]).map(x=>x.includes(':')?x:`shorashim:${x}`);s.activeSession.activeSeconds=s.activeSession.activeSeconds||0;}
   const migrated={};
   Object.entries(s.cards).forEach(([k,c])=>{
@@ -225,7 +225,9 @@ function chumashExtra(){const have=new Set(((db.catalog&&db.catalog.shorashim)||
 function getItem(key){const [track,id]=splitKey(key);return (db.catalog[track]||[]).find(x=>x.id===id)||(track==='shorashim'?bookletCatalog().find(x=>x.id===id)||chumashCatalog().find(x=>x.id===id):null)||null;}
 function commonnessOf(item){const n=Number(item?.commonness??item?.commonnessScore??item?.frequency);return Number.isFinite(n)?Math.max(1,Math.min(10,Math.round(n))):null;}
 function isTeacherApproved(item){const score=commonnessOf(item);return !score||score>=6||item?.teacherApproved===true||item?.approved===true;}
-function isStudentAvailable(item){return !!item&&!item.hidden&&isTeacherApproved(item);}
+function isStudentAvailable(item){return !!item&&!item.hidden&&isTeacherApproved(item)&&(typeof listAllowedForStudent!=='function'||listAllowedForStudent(item));}
+/* A teacher can assign a list to specific boys or not at all (class settings.listAssignments). No record = the whole class, as before. */
+function listAllowedForStudent(item){return !window.FTT_LIBRARY||window.FTT_LIBRARY.studentMayUse(item,db.settings,cloudStudentId);}
 function visibleCatalog(track){return (db.catalog[track]||[]).filter(isStudentAvailable);}
 function learningCatalog(track=currentTrack){const list=visibleCatalog(track);if(track!=='shorashim')return list;if(learningPerek==='booklet')return bookletCatalog().filter(item=>isStudentAvailable(item)&&(bookletWeek==='all'||item.bookletWeek===bookletWeek));const unit=currentLearningUnit();return list.concat(chumashExtra()).filter(item=>!item.bookletWeek&&unitKeyOf(item)===unit);}
 function nextLearningUncreated(track=currentTrack,s=student()){return learningCatalog(track).find(item=>!s.cards[keyFor(track,item.id)])||null;}
@@ -246,7 +248,7 @@ const COLOR_SWATCHES=['#1f2937','#ef4444','#f97316','#eab308','#22c55e','#14b8a6
 const BACKGROUND_SWATCHES=['#fff9e8','#ffffff','#fef3c7','#dcfce7','#dbeafe','#e0e7ff','#f3e8ff','#fce7f3','#ffedd5','#e2e8f0'];
 function defaultDesign(){return {hebrewSize:58,hebrewFont:"David, 'Times New Roman', serif",hebrewColor:'#1f2937',englishSize:46,englishFont:'Arial, sans-serif',englishColor:'#1f2937',backgroundColor:'#fff9e8',hebrewPos:{left:50,top:28},englishPos:{left:50,top:42},arts:[],drawing:''};}
 function normalizeHebrewFont(v){if(!v||v.includes('Times New Roman'))return "David, 'Times New Roman', serif";if(v==='Arial, sans-serif')return 'Gisha, Arial, sans-serif';if(v==='Georgia, serif')return "FrankRuehl, 'Frank Ruehl', 'Times New Roman', serif";if(v.includes('Trebuchet'))return "Aharoni, 'Arial Rounded MT Bold', Arial, sans-serif";return v;}
-function normalizeDesign(d){const b=defaultDesign(),n={...b,...(d||{})};n.hebrewFont=normalizeHebrewFont(n.hebrewFont);n.hebrewPos=n.hebrewPos||b.hebrewPos;n.englishPos=n.englishPos||b.englishPos;n.arts=Array.isArray(n.arts)?n.arts.map(x=>({...x})):[];if(!n.arts.length&&d?.art)n.arts=[{kind:'emoji',value:d.art,label:d.art,left:d.artPos?.left??50,top:d.artPos?.top??66,size:88}];return n;}
+function normalizeDesign(d){const b=defaultDesign(),n={...b,...(d||{})};n.hebrewFont=normalizeHebrewFont(n.hebrewFont);n.hebrewPos=n.hebrewPos||b.hebrewPos;n.englishPos=n.englishPos||b.englishPos;n.arts=Array.isArray(n.arts)?n.arts.map(x=>({...x})).filter(x=>!adminBlockedList().includes(x.value)):[];if(!n.arts.length&&d?.art)n.arts=[{kind:'emoji',value:d.art,label:d.art,left:d.artPos?.left??50,top:d.artPos?.top??66,size:88}];return n;}
 
 function slugifyStudent(name){return name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
 function setLoginMsg(text){const el=document.getElementById('loginMsg');if(el)el.textContent=text||'';}
@@ -301,7 +303,8 @@ function holdCloudPaths(paths){
 function startCloudListeners(){
   if(cloudListenersStarted)return;cloudListenersStarted=true;
   cloudDb.ref(`${CLOUD_ROOT}/catalog`).on('value',snap=>{const v=snap.val();if(!v)return;db.catalog=normalizeCatalogUnits(v);saveRaw(db);if(appStarted)renderAll();});
-  cloudDb.ref(`${CLOUD_ROOT}/settings`).on('value',snap=>{const v=snap.val();if(!v)return;db.settings={minReviewMs:500,studentSiteOpen:true,...v};saveRaw(db);const sel=document.getElementById('minReviewTime');if(sel)sel.value=String(db.settings.minReviewMs||500);if(appStarted)renderAll();});
+  cloudDb.ref(`${CLOUD_ROOT}/settings`).on('value',snap=>{const v=snap.val();if(!v)return;db.settings={minReviewMs:500,studentSiteOpen:true,...v};saveRaw(db);const sel=document.getElementById('minReviewTime');if(sel)sel.value=String(db.settings.minReviewMs||500);applyRemovedOwnPictures();if(appStarted)renderAll();});
+  cloudDb.ref(`${SHORASHIM_BASE_ROOT}/adminBlockedArt`).on('value',snap=>{siteBlockedArt=artListOf(snap.val());if(appStarted)renderAll();},()=>{});
 }
 async function enterCloudStudent(name,studentId){
   setLoginMsg('Opening your cards…');setCloudStatus('☁️ Connecting…','syncing');
@@ -315,13 +318,14 @@ async function enterCloudStudent(name,studentId){
     cloudDb.ref(`${CLOUD_ROOT}/settings`).once('value'),
     cloudDb.ref(`${CLOUD_ROOT}/students/${studentId}`).once('value')
   ]).catch(err=>{releaseCloudHold();throw err;});
+  await loadSiteBlockedArt();
   const catalog=normalizeCatalogUnits(catalogSnap.val()||cachedCatalog);const settings={minReviewMs:500,studentSiteOpen:true,...(settingsSnap.val()||cachedSettings)};if(settings.studentSiteOpen===false){releaseCloudHold();applyStudentSiteOpen(false);throw new Error('STUDENT_SITE_CLOSED');}const s=studentSnap.val()||cachedStudent||blankStudent();normalizeStudent(s);s.name=name;s.lastActive=Date.now();
   db={students:{[name]:s},currentStudent:name,catalog,settings};currentStudent=name;cloudStudentId=studentId;cloudStudentName=name;cloudEnabled=true;saveRaw(db);
   if(!catalogSnap.exists()&&!classSpaceId)cloudDb.ref(`${CLOUD_ROOT}/catalog`).set(catalog).catch(console.warn);
   if(!settingsSnap.exists())cloudDb.ref(`${CLOUD_ROOT}/settings`).set(settings).catch(console.warn);
   document.getElementById('loginGate').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');document.getElementById('signedInStudentName').textContent=name;
   if(!appStarted){init();appStarted=true;}else{populateStudents();renderAll();goScreen('studentHome');}
-  showMode('student');startCloudListeners();releaseCloudHold();renderGamesLock();
+  showMode('student');startCloudListeners();releaseCloudHold();renderGamesLock();applyRemovedOwnPictures();
   // Do not rewrite a student's entire cards/history just to mark a sign-in.
   try{
     const studentRef=cloudDb.ref(`${CLOUD_ROOT}/students/${studentId}`);
@@ -472,8 +476,6 @@ function bindNavigation(){
   if(changePerek)changePerek.onclick=e=>{e.stopPropagation();toggleSwitchListMenu();};
   document.addEventListener('click',e=>{if(!e.target.closest('#switchListWrap'))closeSwitchListMenu();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwitchListMenu();});
-  const weekSelect=document.getElementById('bookletWeekSelect');
-  if(weekSelect)weekSelect.onchange=()=>{bookletWeek=weekSelect.value==='all'?'all':Number(weekSelect.value);selectedItemKey=null;renderLearningScreen();};
 }
 function backTargetFor(btn){const t=btn.dataset.back;if(!t)return 'studentHome';if(t==='auto-learn')return currentTrack==='shorashim'?'studentHome':'affixHomeScreen';return t;}
 /* Last Shorashim list this student learned from (a display preference only; kept on this device, never in progress data). */
@@ -504,8 +506,8 @@ function chooseLearningPerek(value){if(!followAllowsScreen('learnScreen','shoras
 function closeSwitchListMenu(){const m=document.getElementById('switchListMenu'),b=document.getElementById('changeLearningPerekBtn');if(m)m.classList.add('hidden');if(b)b.setAttribute('aria-expanded','false');}
 function toggleSwitchListMenu(){const m=document.getElementById('switchListMenu'),b=document.getElementById('changeLearningPerekBtn');if(!m)return;if(!m.classList.contains('hidden')){closeSwitchListMenu();return;}const s=student(),all=visibleCatalog('shorashim').concat(chumashExtra()),cur=currentLearningUnit(),rows=[];studentUnits().forEach(u=>{const words=all.filter(i=>!i.bookletWeek&&unitKeyOf(i)===u.key);rows.push({key:u.key,name:u.key.startsWith('list:Chumash Vocab')?u.label:`${u.label} Shorashim`,words});});if(bookletAllowed())rows.push({key:'booklet',name:'3rd Grade Booklet',words:bookletCatalog()});m.innerHTML='';rows.forEach(r=>{const learned=r.words.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length,it=document.createElement('button');it.type='button';it.setAttribute('role','menuitem');it.className='switch-list-item'+(r.key===cur?' current':'');const n=document.createElement('strong');n.textContent=r.name;const c=document.createElement('span');c.textContent=r.words.length?`${learned} of ${r.words.length} learned`:'No words assigned yet';it.append(n,c);it.onclick=()=>{closeSwitchListMenu();if(r.key!==cur)chooseLearningPerek(r.key);};m.appendChild(it);});const more=document.createElement('div');more.className='switch-list-more';[['🖼️ My Cards','galleryScreen'],['🧩 Prefixes & Suffixes','affixHomeScreen']].forEach(([t,sc])=>{const x=document.createElement('button');x.type='button';x.setAttribute('role','menuitem');x.textContent=t;x.onclick=()=>{closeSwitchListMenu();goScreen(sc);};more.appendChild(x);});m.appendChild(more);m.classList.remove('hidden');b.setAttribute('aria-expanded','true');}
 /* Big colored tag at the top of the learning page: which list the student is in, and how far along. */
-function updateLearnListTag(){const tag=document.getElementById('learnListTag'),head=document.getElementById('learnHeading');if(!tag)return;const isShorashim=currentTrack==='shorashim';tag.classList.toggle('hidden',!isShorashim);if(head)head.classList.toggle('hidden',isShorashim);if(!isShorashim)return;const isBooklet=learningPerek==='booklet',unit=currentLearningUnit(),label=isBooklet?`3rd Grade Booklet • ${bookletWeek==='all'?'All Weeks':`Week ${bookletWeek}`}`:(String(unit).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(unit,unitLabels()):`${window.B3ShorashimUnits.unitLabel(unit,unitLabels())} Shorashim`),s=student(),list=learningCatalog('shorashim'),n=list.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length;tag.innerHTML=`${escapeHTML(label)} <span class="lt-count">${n} of ${list.length}</span>`;}
-function renderLearningScreen(){const isShorashim=currentTrack==='shorashim',isBooklet=isShorashim&&learningPerek==='booklet',label=isBooklet?`3rd Grade Booklet • ${bookletWeek==='all'?'All Weeks':`Week ${bookletWeek}`}`:isShorashim?(String(currentLearningUnit()).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels()):`${window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels())} Shorashim`):labelTrack(currentTrack);document.getElementById('learnHeading').textContent=`Learn & Edit ${label}`;document.getElementById('pathTitle').textContent=`Your ${label}`;document.getElementById('changeLearningPerekBtn')?.classList.toggle('hidden',!isShorashim);document.getElementById('bookletWeekWrap')?.classList.toggle('hidden',!isBooklet);const weekSelect=document.getElementById('bookletWeekSelect');if(weekSelect&&isBooklet)weekSelect.value=String(bookletWeek);const list=learningCatalog(currentTrack);if(selectedItemKey&&!list.some(item=>keyFor(currentTrack,item.id)===selectedItemKey))selectedItemKey=null;renderSession();renderWordList();updateLearnListTag();if(!selectedItemKey){const next=nextLearningUncreated(currentTrack);if(next)loadEditorItem(keyFor(currentTrack,next.id));else{const learned=list.filter(item=>student().cards[keyFor(currentTrack,item.id)]?.learnedAt);if(learned.length)loadEditorItem(keyFor(currentTrack,learned[learned.length-1].id));else showNoMoreItems();}}}
+function updateLearnListTag(){const tag=document.getElementById('learnListTag'),head=document.getElementById('learnHeading');if(!tag)return;const isShorashim=currentTrack==='shorashim';tag.classList.toggle('hidden',!isShorashim);if(head)head.classList.toggle('hidden',isShorashim);if(!isShorashim)return;const isBooklet=learningPerek==='booklet',unit=currentLearningUnit(),label=isBooklet?'3rd Grade Booklet':(String(unit).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(unit,unitLabels()):`${window.B3ShorashimUnits.unitLabel(unit,unitLabels())} Shorashim`),s=student(),list=learningCatalog('shorashim'),n=list.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length;tag.innerHTML=`${escapeHTML(label)} <span class="lt-count">${n} of ${list.length}</span>`;}
+function renderLearningScreen(){const isShorashim=currentTrack==='shorashim',isBooklet=isShorashim&&learningPerek==='booklet',label=isBooklet?'3rd Grade Booklet':isShorashim?(String(currentLearningUnit()).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels()):`${window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels())} Shorashim`):labelTrack(currentTrack);document.getElementById('learnHeading').textContent=`Learn & Edit ${label}`;document.getElementById('pathTitle').textContent=`Your ${label}`;document.getElementById('changeLearningPerekBtn')?.classList.toggle('hidden',!isShorashim);const list=learningCatalog(currentTrack);if(selectedItemKey&&!list.some(item=>keyFor(currentTrack,item.id)===selectedItemKey))selectedItemKey=null;renderSession();renderWordList();updateLearnListTag();if(!selectedItemKey){const next=nextLearningUncreated(currentTrack);if(next)loadEditorItem(keyFor(currentTrack,next.id));else{const learned=list.filter(item=>student().cards[keyFor(currentTrack,item.id)]?.learnedAt);if(learned.length)loadEditorItem(keyFor(currentTrack,learned[learned.length-1].id));else showNoMoreItems();}}}
 function renderSession(){document.getElementById('startSessionPanel')?.classList.add('hidden');document.getElementById('learnWorkspace')?.classList.remove('hidden');const status=document.getElementById('sessionStatus');if(status)status.textContent='Cards save as you go';const footer=document.querySelector('#learnWorkspace .session-footer');if(footer)footer.classList.add('hidden');}
 /* Speaker button: reads the English meaning aloud with the browser's built-in speech. No progress, points or recordings are touched. */
 function speakEnglish(text){try{const t=String(text||'').trim();if(!t||!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return false;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/\s*\/\s*/g,', '));u.lang='en-US';u.rate=.85;window.speechSynthesis.speak(u);return true;}catch(e){return false;}}
@@ -513,7 +515,7 @@ function speakButtonHTML(text){return `<span class="speak-btn" role="button" tab
 function setSpeakButton(id,text){const b=document.getElementById(id);if(!b)return;b.dataset.speak=text||'';b.classList.toggle('hidden',!text);try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-speak]');if(!b)return;e.preventDefault();e.stopPropagation();speakEnglish(b.dataset.speak);},true);
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target.closest&&e.target.closest('.speak-btn[data-speak]');if(!b)return;e.preventDefault();e.stopPropagation();speakEnglish(b.dataset.speak);},true);
-function renderWordList(){const box=document.getElementById('wordList'),s=student(),list=learningCatalog(currentTrack),created=list.filter(i=>s.cards[keyFor(currentTrack,i.id)]?.learnedAt).length;{const all=(typeof activeScreenId==='undefined'||typeof visibleCatalog==='undefined'||activeScreenId==='learnScreen')?null:visibleCatalog('shorashim'),n=all?all.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length:created;document.getElementById('availableCount').textContent=`${n} / ${all?all.length:list.length} learned`;}box.innerHTML='';list.forEach(item=>{const key=keyFor(currentTrack,item.id),c=s.cards[key],b=document.createElement('button');b.type='button';let cls='word-row',status='Choose • Learn';if(c?.learnedAt){cls+=' learned';status='Learned • Edit';}else{cls+=' available';}if(selectedItemKey===key)cls+=' active';b.className=cls;b.innerHTML=`<div class="hebrew">${escapeHTML(item.front)}</div><div class="meta"><span>${escapeHTML(item.english)}${speakButtonHTML(item.english)}${currentTrack==='shorashim'?` <em class="perek-badge">${reviewFilterLabel(item)}</em>`:''}</span><span>${status}</span></div>`;b.onclick=()=>loadEditorItem(key);box.appendChild(b);});try{updateLearnListTag();}catch(e){}}
+function renderWordList(){const box=document.getElementById('wordList'),s=student(),list=learningCatalog(currentTrack),created=list.filter(i=>s.cards[keyFor(currentTrack,i.id)]?.learnedAt).length;{const all=(typeof activeScreenId==='undefined'||typeof visibleCatalog==='undefined'||activeScreenId==='learnScreen')?null:visibleCatalog('shorashim'),n=all?all.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length:created;document.getElementById('availableCount').textContent=`${n} / ${all?all.length:list.length} learned`;}box.innerHTML='';let lastWeek=null,scrollEl=null,nextEl=null;list.forEach(item=>{if(item.bookletWeek&&item.bookletWeek!==lastWeek){lastWeek=item.bookletWeek;const h=document.createElement('div');h.className='booklet-week-divider';h.setAttribute('role','heading');h.setAttribute('aria-level','4');h.textContent=`Week ${item.bookletWeek}`;box.appendChild(h);}const key=keyFor(currentTrack,item.id),c=s.cards[key],b=document.createElement('button');b.type='button';let cls='word-row',status='Choose • Learn';if(c?.learnedAt){cls+=' learned';status='Learned • Edit';}else{cls+=' available';}if(selectedItemKey===key)cls+=' active';b.className=cls;b.innerHTML=`<div class="hebrew">${escapeHTML(item.front)}</div><div class="meta"><span>${escapeHTML(item.english)}${speakButtonHTML(item.english)}${currentTrack==='shorashim'?` <em class="perek-badge${item.bookletWeek?' week-tag':''}">${reviewFilterLabel(item)}</em>`:''}</span><span>${status}</span></div>`;b.onclick=()=>loadEditorItem(key);box.appendChild(b);if(selectedItemKey===key)scrollEl=b;else if(!nextEl&&!c)nextEl=b;});const target=scrollEl||nextEl;if(target&&list[0]?.bookletWeek){const t=target;requestAnimationFrame(()=>{const top=t.offsetTop-box.offsetTop;box.scrollTop=Math.max(0,top-(box.clientHeight-t.offsetHeight)/2);});}try{updateLearnListTag();}catch(e){}}
 
 function markShorashimEditorDirty(){window.__shorashimEditorDirty=true;}
 function bindEditor(){
@@ -581,7 +583,25 @@ function highlightExample(x){let h=escapeHTML(x.hebrew);if(!x.highlight)return h
 function pictureSvg(kind,label){return window.FTT_BUILTIN_PICTURES.pictureSvg(kind,label);}
 function semanticIllustrations(item){return window.FTT_BUILTIN_PICTURES.semanticIllustrations(item);}
 function isTeacherScreenshotArt(value){try{const url=new URL(String(value||''));return url.protocol==='https:'&&url.hostname==='firebasestorage.googleapis.com'&&url.pathname.startsWith('/v0/b/b3-games.firebasestorage.app/o/shorashim-teacher-pictures%2F');}catch(_){return false;}}
-function blockedArtList(){const b=db.settings&&db.settings.blockedArt;return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+function artListOf(b){return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+/* Pictures the owner/admin blocked for the whole site (adminBlockedArt, outside every class) plus the teacher's own extras. */
+let siteBlockedArt=[];
+function adminBlockedList(){return artListOf(siteBlockedArt);}
+function blockedArtList(){return [...new Set([...artListOf(db.settings&&db.settings.blockedArt),...adminBlockedList()])];}
+function loadSiteBlockedArt(){return cloudDb.ref(`${SHORASHIM_BASE_ROOT}/adminBlockedArt`).once('value').then(snap=>{siteBlockedArt=artListOf(snap.val());}).catch(err=>{console.warn('Could not read the site picture block list',err);});}
+/* A teacher can remove a student's own picture: the removal is a note in class settings (students cannot be written by teachers). */
+function safeOwnKey(k){return String(k).replace(/[.#$/[]]/g,'_');}
+function applyRemovedOwnPictures(){
+  const s=cloudStudentId&&db.students&&db.students[currentStudent];if(!s||!s.myPictures)return;
+  const removed=artListOfObj(db.settings&&db.settings.removedStudentPictures&&db.settings.removedStudentPictures[cloudStudentId]);let changed=false;
+  for(const [key,mine] of Object.entries(s.myPictures)){
+    const at=removed[safeOwnKey(key)];if(!at||!mine||Number(at)<Number(mine.at||0))continue;
+    delete s.myPictures[key];changed=true;
+    const c=s.cards&&s.cards[key];if(c&&c.design&&Array.isArray(c.design.arts))c.design.arts=c.design.arts.filter(a=>a.value!==mine.src);
+  }
+  if(changed){saveDB();if(appStarted)renderAll();}
+}
+function artListOfObj(o){return o&&typeof o==='object'?o:{};}
 /* Chumash Vocab words have no art of their own: suggest emojis from the meaning (the Block list still filters them). */
 function chumashEmojiArt(item){const own=item&&item.art;if(own&&own.length)return own;if(item&&String(item.id||'').startsWith('chumash-vocab-')&&window.FTT_CHUMASH_EMOJI)return window.FTT_CHUMASH_EMOJI.suggest(item);return own||[];}
 function unblockedArt(list){const b=blockedArtList();return (list||[]).filter(v=>!b.includes(v));}
@@ -833,7 +853,7 @@ function answerRace(card,b){if(raceState.locked)return;raceState.locked=true;if(
 function finishRaceGame(){if(raceState.finished)return;raceState.finished=true;cleanupGameRuntime();const won=raceState.studentPos>=100||raceState.studentPos>raceState.computerPos,stage=document.getElementById('gameStage');stage.innerHTML=`<div class="game-finish"><div class="finish-icon">${won?'🏆':'🏁'}</div><h3>${won?'You won the race!':'Race finished!'}</h3><p>You: <b>${Math.round(raceState.studentPos)}%</b> • Computer: <b>${Math.round(raceState.computerPos)}%</b></p><button id="raceAgain" class="primary">Race Again</button></div>`;document.getElementById('raceAgain').onclick=startRaceGame;finishGame();}
 
 function renderStudentStats(){const s=student(),p=dailyProgress(s),sh=learnedCards(s,'shorashim',false).length,aff=learnedCards(s,'prefix',false).length+learnedCards(s,'suffix',false).length;document.getElementById('studentStats').innerHTML=[[`Shorashim learned`,sh],[`Prefixes & suffixes`,aff],[`Reviewed today`,p.total?`${p.seen}/${p.total}`:'0'],[`Games`,'Available']].map(([l,v])=>`<div class="stat-card"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');renderHomeGameState();}
-function openRedesignCard(itemKey){const s=student(),card=s.cards[itemKey];if(!card?.learnedAt||!followAllowsScreen('learnScreen',card.itemType))return;currentTrack=card.itemType;if(currentTrack==='shorashim'){const item=getItem(itemKey);learningPerek=item?.bookletWeek?'booklet':unitKeyOf(item);if(item?.bookletWeek)bookletWeek=item.bookletWeek;}window.__shorashimRedesignMode=true;window.__shorashimRedesignKey=itemKey;selectedItemKey=itemKey;goScreen('learnScreen');}
+function openRedesignCard(itemKey){const s=student(),card=s.cards[itemKey];if(!card?.learnedAt||!followAllowsScreen('learnScreen',card.itemType))return;currentTrack=card.itemType;if(currentTrack==='shorashim'){const item=getItem(itemKey);learningPerek=item?.bookletWeek?'booklet':unitKeyOf(item);bookletWeek='all';}window.__shorashimRedesignMode=true;window.__shorashimRedesignKey=itemKey;selectedItemKey=itemKey;goScreen('learnScreen');}
 function renderGallery(target='galleryGrid',s=student()){const box=document.getElementById(target);if(!box)return;const cards=Object.values(s.cards).sort((a,b)=>b.createdAt-a.createdAt);if(!cards.length){box.innerHTML='<div class="card-panel empty-state">No cards created yet.</div>';return;}const studentGallery=target==='galleryGrid';box.innerHTML=cards.map(c=>galleryHTML(c,studentGallery)).join('');if(studentGallery)box.querySelectorAll('[data-redesign-key]').forEach(btn=>btn.onclick=()=>openRedesignCard(btn.dataset.redesignKey));}
 function galleryHTML(c,allowRedesign=false){const item=getItem(c.itemKey);if(!item)return '';const d=normalizeDesign(c.design),ex=(item.examples||[]).slice(0,2).map(x=>escapeHTML(x.hebrew)).join('<br>'),edit=allowRedesign&&c.learnedAt?`<button type="button" class="ghost small" data-redesign-key="${escapeHTML(c.itemKey)}">✏️ Edit</button>`:'';return `<div class="gallery-item"><div class="gallery-card" style="background:${d.backgroundColor}"><div class="g-hebrew" style="font-family:${d.hebrewFont};color:${d.hebrewColor};left:${d.hebrewPos.left}%;top:${d.hebrewPos.top}%">${escapeHTML(item.front)}</div><div class="g-examples">${ex}</div><div class="gallery-art-layer">${galleryArtsHTML(d.arts)}</div>${d.drawing?`<img class="g-drawing" src="${d.drawing}" alt="drawing">`:''}</div><div class="g-meta"><span>${singularTrack(c.itemType)}${c.itemType==='shorashim'?` • ${reviewFilterLabel(item)}`:''}${item.pasuk?` • Pasuk ${item.pasuk}`:''}</span><span>${c.learnedAt?'Learned '+fmtDate(c.learnedAt):'New'}</span></div>${edit}</div>`;}
 function galleryArtsHTML(arts){return (arts||[]).map(a=>{const size=(a.size||84)*.52,common=`left:${a.left??50}%;top:${a.top??66}%;`;if(a.kind==='illustration')return `<div class="art-item illustration" style="${common}width:${size}px;height:${size*.68}px"><img src="${escapeHTML(a.value)}" alt="${escapeHTML(a.label||'illustration')}"></div>`;return `<div class="art-item emoji" style="${common}font-size:${size}px">${a.value||''}</div>`;}).join('');}
@@ -1061,4 +1081,50 @@ bindCloudLogin();
     document.getElementById('quickStartReviewBtn')?.addEventListener('click',quickStart);
     document.getElementById('reviewHelpAudioBtn')?.addEventListener('click',speakReviewHelp);
   });
+})();
+
+/* Homework mode (?hw=...&hwItem=...): the site ticks the homework item by itself.
+   Nothing here runs outside homework mode (HomeworkMode.active is false). Counting starts when the student
+   opens the page from the homework (so it is always "since" the homework was given) and survives a reload.
+   - ?hwMinutes=N (optional): done after N minutes of real study (the same active-time the app already tracks).
+   - otherwise: done after one practice round = 10 recorded practice answers (any activity), or 5 active minutes. */
+(function(){
+  const ROUND_ANSWERS=10, DEFAULT_SECONDS=300;
+  let HM=null,counts=null,key='',lastActive=null,finished=false,timer=null;
+  function load(){try{return JSON.parse(sessionStorage.getItem(key)||'null');}catch(e){return null;}}
+  function save(){try{sessionStorage.setItem(key,JSON.stringify(counts));}catch(e){}}
+  function wantSeconds(){const m=Number(HM.params.get('hwMinutes'));return m>0?Math.min(m,180)*60:0;}
+  function check(){
+    if(finished)return;
+    const need=wantSeconds();
+    const ok=need?counts.seconds>=need:(counts.answers>=ROUND_ANSWERS||counts.seconds>=DEFAULT_SECONDS);
+    if(!ok)return;
+    finished=true;clearInterval(timer);
+    try{HM.complete();}catch(e){console.warn(e);}
+  }
+  function start(){
+    HM=window.HomeworkMode;
+    if(!HM||!HM.active||typeof teacherPreview!=='undefined'&&teacherPreview)return;
+    key='shorashimHw_'+HM.assignmentId+'_'+HM.itemId;
+    if(HM.isDone())return;
+    counts=load()||{answers:0,seconds:0};
+    const M=window.ShorashimMastery;
+    if(M&&typeof M.recordPractice==='function'&&!M.__hwWrapped){
+      const orig=M.recordPractice;
+      M.recordPractice=function(){const n=orig.apply(this,arguments);if(n&&!finished){counts.answers++;save();check();}return n;};
+      M.__hwWrapped=true;
+    }
+    const need=wantSeconds();
+    HM.setStatus(need?'Study Shorashim for '+Math.round(need/60)+' minutes. It is ticked on your homework by itself.':'Practice Shorashim: finish a round of practice (about 10 answers) or study for 5 minutes. It is ticked by itself.');
+    timer=setInterval(()=>{
+      try{
+        const s=typeof student==='function'?student():null;if(!s)return;
+        const t=Number(s.totalActiveSeconds)||0;
+        // Count only small steps: the app's own active-time ticker. A big jump is progress loading from the cloud.
+        if(lastActive!==null&&t>lastActive&&t-lastActive<=5){counts.seconds+=t-lastActive;if(counts.seconds%5===0)save();}
+        lastActive=t;check();
+      }catch(e){}
+    },1000);
+  }
+  if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
 })();

@@ -16,12 +16,19 @@ const ALLOWED_NEW = [
   // Issue #460: isolated class-scoped rooms and invitation summaries; no broad grants at this root.
   ['multiplayerCenter'],
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'classPointerSessions'],
+  // Issue #770 (owner approved 2026-11-29 for staging; production after staging passes): Class Pointer saved-work
+  // class folders. Same .write expression as classPointerSessions plus shape checks. No .read on the live file
+  // (workspaces are already publicly readable there).
+  ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'pointerFileFolders'],
   // Not Pointer: already on main since a804b7e (2026-10-11, owner) but never published to the live database.
   // Approved by the owner on 2026-10-18 to go live together with the Pointer additive step.
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'halachaAccess'],
   // Issue #611 (PENDING OWNER REVIEW): per-teacher Shorashim libraries. New, private node only:
   // each teacher reads/writes only their own uid; owner and active admins may read/write any.
   ['shorashimLibraries'],
+  // 2026-11-29 (owner approved): Shorashim lists teachers choose to share. Active teachers, admins and the owner read; only the
+  // sharing teacher writes their own uid. Students have no access.
+  ['shorashimSharedLists'],
   // Issue #634 Mishnayos Practice: copies of the Posuk Practice rules for the new tool's own data,
   // plus a teacher-only answer key. Requested by the owner 2026-11-08; the owner reviews these on
   // the PR, and they go live only with a separately approved rules deploy.
@@ -40,6 +47,12 @@ const ALLOWED_NEW = [
   // teacher or student can never write it from a browser). The student/teacher read rule is in the hardened file; the
   // live file has none here, like its sibling `access` node.
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'locks'],
+  // 2026-11-29 (owner approved): Class Gallery stars. One tiny record per classmate (classGalleryStars/<class>/<post>/<student> = true);
+  // a boy writes only his own star, the class's boys and teachers read, teachers may clear a removed post's stars.
+  ['classGalleryStars'],
+  // 2026-11-30 (owner approved): live Chayus Meter status for the teacher on the Davening pages. A boy writes only his own
+  // entry (s, v, st, at; validated, server time); only the class's teachers and admins read it. No sound or text.
+  ['b3Games', 'workspaces', '$workspaceId', 'daveningLive'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

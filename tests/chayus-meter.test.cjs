@@ -449,3 +449,42 @@ test('teachers are routed to the Chayus Meter teacher dashboard everywhere', () 
   assert.match(student, /teacher-link\.js/, 'link script loaded');
   assert.match(read('chayus-meter/teacher-link.js'), /access\.role === 'admin' \|\| access\.role === 'teacher'/, 'shown only to teacher or admin');
 });
+
+test('student home: the Chayus Meter tile is titled Davening and opens the ET or WT combined page', () => {
+  const fs = require('node:fs'); const path = require('node:path'); const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const registry = read('shared/home-tool-registry.js');
+  assert.match(registry, /id:"chayus-meter"[^\n]*studentTitle:"Davening"/);
+  assert.match(registry, /classHref:\{et:"davening_student_app_et\/index\.html",wt:"davening_student_app_wt\/index\.html"\}/);
+  const home = read('index.html');
+  assert.match(home, /data-game-id="chayus-meter"\]\[data-class-href-/);
+  assert.match(home, /home-tool-registry\.js\?v=20261129-davening-tile/);
+});
+
+test('a rejected Chayus save is shown to the student instead of being ignored', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  assert.match(src, /id="chayusSaveWarn"/);
+  assert.match(src, /showSaveProblem\(result\)/);
+  assert.match(src, /NOT being saved/);
+});
+
+test('a bad or missing sign-in tells the boy to sign in again, with a button', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const panel = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  const points = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'points.js'), 'utf8');
+  assert.match(panel, /Please sign in again/);
+  assert.match(panel, /result\.needsSignIn/);
+  assert.match(points, /needsSignIn: response\.status === 401/);
+  assert.match(points, /signInAgain/);
+});
+
+test('Davening and Chayus pages refresh themselves when a new version is published; the old player address moves on', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.join(__dirname, '..');
+  for (const page of ['davening_student_app_et', 'davening_student_app_wt', 'chayus-meter'])
+    assert.match(fs.readFileSync(path.join(root, page, 'index.html'), 'utf8'), /fresh-page\.js\?v=/);
+  const fresh = fs.readFileSync(path.join(root, 'fresh-page.js'), 'utf8');
+  assert.match(fresh, /cache: 'no-store'/);
+  assert.match(fresh, /__chayusMicOn/);
+  assert.match(fs.readFileSync(path.join(root, 'davening_student_app', 'index.html'), 'utf8'), /location\.replace\('\.\.\/index\.html'\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'davening_student_app_et', 'index.html'), 'utf8'), /B3 ET Davening Player/);
+});

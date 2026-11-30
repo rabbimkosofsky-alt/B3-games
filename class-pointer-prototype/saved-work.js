@@ -296,7 +296,8 @@
       if(groups.length>1||group.folderId||group.subject)container.append(h('h3','ftt-saved-group','📁 '+group.label));
       for(const file of group.files){
         const row=h('div','ftt-saved-row'),name=h('span','ftt-saved-name',file.name);
-        if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
+        if(file.starter)name.append(h('small',null,'⭐ Starter template · '+file.description));
+        else if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
         row.append(thumb(file),name,...actions(file));container.append(row);
       }
     }
@@ -310,8 +311,9 @@
   // after the list is shown; a missing picture just leaves the icon.
   const thumbQueue=[];let thumbBusy=false;
   function thumb(file){
-    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':'📝');
+    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':file.starter?'▦':'📝');
     box.setAttribute('aria-hidden','true');
+    if(file.starter)return box;   // built-in starter templates have no stored picture
     if(file.kind==='pdf')box.classList.add('pdf');
     else{thumbQueue.push({file,box});setTimeout(pumpThumbs,0)}
     return box;
@@ -434,11 +436,14 @@
     const api=board();
     if(!api.canOpen){ui.say('Open your whiteboard first, then open this file.');return}
     if(!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
+    // A built-in starter template (starter-templates.js) comes from the page itself, not from a stored file.
+    const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
+    if(file.starter&&!starter){ui.say('This starter template could not be opened.');return}
     ui.say('Opening…');
     // The automatic save waits while the file is put on the board, so it never saves the half-opened board.
     auto.pause();
     try{
-      if(!await api.write(await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
+      if(!await api.write(starter||await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
       current=file.template?null:{id:file.id,name:file.name,folderId:file.folderId,subject:file.subject,template:false};
       fromTemplate=file.template?{name:file.name+' – '+new Date().toLocaleDateString(),subject:file.subject}:null;
       // The opened file is this board's file now (a template is not: its copy gets a new file at the first change).
@@ -487,8 +492,18 @@
     try{
       const picture=await store.picture(file);
       if(!picture)throw Core.plain('This saved whiteboard has no picture to send. Open it first, then use More, then Send whiteboard to students.');
+      // The words, pictures, shapes and lines also go along as separate pieces (like Paste to All Boards and Send whiteboard),
+      // read from the saved file, so the whiteboard on the screen is not touched.
+      let pieces=null;
+      try{
+        const pdf=window.ClassPointerPdf;
+        if(typeof pdf?.piecesFromSaved==='function'&&typeof boards.sendPieces==='function'){
+          const list=await pdf.piecesFromSaved(await store.readBoard(file,'lesson-whiteboard'),0);
+          if(list&&list.length&&list.some(piece=>piece.strokes.length))pieces=list;
+        }
+      }catch(_){pieces=null}
       ui.dialog.close();
-      await boards.sendPictureToAll(picture,'Saved whiteboard: '+file.name+'. Every student gets their own copy to draw on. What they draw stays on their own board.',{subject:file.subject||''});
+      await boards.sendPictureToAll(picture,'Saved whiteboard: '+file.name+'. Every student gets their own copy: the words, pictures and shapes can be selected, moved and resized. What they do stays on their own board.',{subject:file.subject||'',pieces});
     }catch(error){ui.fail(error)}
   }
 
@@ -496,7 +511,8 @@
   function teacherButtons(file,ui,refresh){
     return[
       button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
-      button('📤 Send to students',()=>sendFile(file,ui)),
+      // Starter templates are built in: they can only be used (a copy opens; the template never changes).
+      ...(file.starter?[]:[button('📤 Send to students',()=>sendFile(file,ui)),
       button('Move to folder',async()=>{
         const next=prompt('Folder for "'+file.name+'" (for example Chumash). Leave empty for no folder:',file.subject||'');
         if(next==null)return;
@@ -505,7 +521,7 @@
       button(file.template?'Not a template':'Make template',async()=>{
         try{await patch(file,{template:file.template?'':'1'});await refresh()}catch(error){ui.fail(error)}
       }),
-      ...manageButtons(file,ui,refresh)
+      ...manageButtons(file,ui,refresh)])
     ];
   }
 
@@ -530,7 +546,10 @@
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
-        const boards=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        const saved=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        // Every teacher also gets the built-in starter templates (starter-templates.js) at the top of the list.
+        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,description:t.description,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
+        const boards=[...starters,...saved];
         boards.templatesOnly=teacherPage&&onlyTemplates;
         fileList(list,boards,state,file=>teacherPage?teacherButtons(file,ui,showFiles):file.worksheet
           ?[button('Continue in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'),...manageButtons(file,ui,showFiles)]
@@ -737,7 +756,7 @@
       let seen=[];try{seen=JSON.parse(localStorage.getItem(memory)||'[]')}catch(_){}
       if(!Array.isArray(seen)||seen.includes(key))return false;
       const state=await store.folders().catch(()=>NO_FOLDERS);
-      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg}))};
+      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg,...(p.box&&typeof p.box==='object'?{box:p.box}:{})}))};
       await store.saveBoard({name:'From your teacher '+new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(pages[0].bg),
         subject:Core.cleanName(sent.subject,Core.LIMITS.folderName),fromTeacher:true,important:sent.important===true});
       kept.add(key);seen.push(key);try{localStorage.setItem(memory,JSON.stringify(seen.slice(-30)))}catch(_){}
@@ -761,7 +780,7 @@
       let seen=[];try{seen=JSON.parse(localStorage.getItem(memory)||'[]')}catch(_){}
       if(!Array.isArray(seen)||seen.includes(key))return false;
       const state=await store.folders().catch(()=>NO_FOLDERS);
-      const data={version:1,kind:'student-board',strokes:[],images:[],text:null,activity:{kind:'image',data:activity.data}};
+      const data={version:1,kind:'student-board',strokes:[],images:[],text:null,activity:{kind:'image',data:activity.data,...(activity.box&&typeof activity.box==='object'?{box:activity.box}:{})}};
       await store.saveBoard({name:'From your teacher '+new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(activity.data),
         subject:Core.cleanName(activity.subject,Core.LIMITS.folderName),fromTeacher:true,important:activity.important===true});
       kept.add(key);seen.push(key);try{localStorage.setItem(memory,JSON.stringify(seen.slice(-30)))}catch(_){}

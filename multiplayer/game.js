@@ -105,10 +105,37 @@
   function drawPlayers() {
     const parent = el('players'); parent.replaceChildren();
     (room?.players || []).forEach(player => {
-      const chip = text('span', 'player-chip' + (player.studentId === room.turn ? ' current' : ''), player.name + (player.role === 'teacher' ? ' (teacher)' : '') + (player.studentId === studentId ? ' (you)' : ''));
+      const chip = text('span', 'player-chip' + (player.studentId === room.turn ? ' current' : ''), player.name + (player.role === 'teacher' ? ' (teacher)' : '') + (player.studentId === studentId ? ' (you)' : '') + (game?.maxPlayers === 2 ? winBadge(player.studentId) : ''));
       parent.appendChild(chip);
     });
-    (room?.spectators || []).forEach(spectator => parent.appendChild(text('span', 'player-chip', '👀 ' + spectator.name + ' (watching)')));
+  }
+  // Two-player games: who is watching, the play-the-winner line, and each boy's win count.
+  function winsOf(id) { return Number(room?.wins?.[id]) || 0; }
+  function winBadge(id) { const wins = winsOf(id); return wins ? ' 🏆' + wins : ''; }
+  function drawWaitingLine() {
+    // The player chips are hidden on most boards, so the line has its own always-visible panel above the buttons.
+    let parent = el('arcadeLine');
+    if (!parent) { parent = text('div', 'wl-panel'); parent.id = 'arcadeLine'; actions.parentNode.insertBefore(parent, actions); }
+    parent.replaceChildren();
+    const spectators = room?.spectators || [];
+    if (game?.maxPlayers !== 2 || (!spectators.length && !room?.allowSpectators) || !['playing', 'finished'].includes(room?.state)) return;
+    const box = text('div', 'wl-box'); box.id = 'waitingLine';
+    const wins = text('div', 'wl-wins', '🏆 Wins: ' + (room.players || []).map(player => player.name + (player.studentId === studentId ? ' (you)' : '') + ' ' + winsOf(player.studentId)).join(' · '));
+    box.appendChild(wins);
+    const queue = (room.winnerQueue || []).map(id => spectators.find(person => person.studentId === id)).filter(Boolean);
+    const queued = new Set(queue.map(person => person.studentId));
+    box.appendChild(text('div', 'wl-title', 'Play the winner — the line'));
+    if (queue.length) {
+      const list = document.createElement('ol'); list.className = 'wl-list';
+      queue.forEach((person, index) => {
+        const mine = person.studentId === studentId;
+        list.appendChild(text('li', mine ? 'me' : '', (index === 0 ? 'Next: ' : '') + person.name + (mine ? ' (you)' : '') + winBadge(person.studentId)));
+      });
+      box.appendChild(list);
+    } else box.appendChild(text('div', 'wl-empty', 'Nobody is in line yet. Watchers can tap “Play the winner next”.'));
+    const watching = spectators.filter(person => !queued.has(person.studentId));
+    if (watching.length) box.appendChild(text('div', 'wl-watch', '👀 Watching: ' + watching.map(person => person.name + (person.studentId === studentId ? ' (you)' : '') + winBadge(person.studentId)).join(', ')));
+    parent.appendChild(box);
   }
   function addSpectatorControls() {
     if (!room?.allowSpectators || (room.players || []).some(player => player.studentId === studentId)) return;
@@ -156,6 +183,12 @@
     if (room.finished || room.state === 'finished') {
       if (studentId === room.winner && room.winnerQueue?.length && room.allowSpectators) {
         actions.append(button('🏆 Play the next challenger', () => call('next-round').catch(showError), 'btn', pending));
+      } else if (room.winnerQueue?.[0] === studentId && room.allowSpectators && !ids.includes(studentId)) {
+        const waitMs = Number(room.finishedAt || 0) + 10000 - Date.now();
+        if (waitMs > 0) {
+          actions.append(text('div', 'player-turn', 'You are next! The winner starts the next game…'));
+          clearTimeout(awayTimer); awayTimer = setTimeout(() => { awayTimer = null; draw(); }, Math.min(waitMs + 50, 5000));
+        } else actions.append(button('▶ You are next — start the game', () => call('next-round').catch(showError), 'btn', pending));
       }
       if (room.draw && ids.includes(studentId)) actions.append(button('Rematch after the draw', () => call('rematch-draw').catch(showError), 'btn', pending));
       addSpectatorControls();
@@ -227,34 +260,33 @@
     };
     tick(); countdownTimer = setInterval(tick, 100);
   }
-  function showCoinResult(coins) {
+  function showPointsResult(points) {
     const box = el('coinResult');
-    if (!box || !coins) return;
+    if (!box || !points) return;
     box.hidden = false;
-    if (!coins.configured) { box.textContent = '🪙 Game coins are not turned on for your class yet. Ask your teacher to set them up.'; return; }
-    const earned = Math.max(0, Number(coins.earned) || 0), total = Math.max(0, Number(coins.totalCoins) || 0);
+    const earned = Math.max(0, Number(points.earned) || 0);
     box.textContent = earned
-      ? `🪙 +${earned} game coin${earned === 1 ? '' : 's'}${coins.computerGame ? ' (computer game)' : ''}! You now have ${total}.`
-      : `🪙 No coins this round. You have ${total} game coin${total === 1 ? '' : 's'}.`;
+      ? `⭐ +${earned} Student Rewards point${earned === 1 ? '' : 's'}${points.computerGame ? ' (computer game)' : ''}!`
+      : (points.cap > 0 ? '⭐ No points this time — you have reached today’s game points limit.' : '⭐ No Student Rewards points this round.');
   }
   function isActiveStudentPlayer() {
     return classInfo?.role !== 'teacher' && (room?.players || []).some(player => player.studentId === studentId && player.role === 'student');
   }
   function settleFinishedRoom() {
     if (!room || room.state !== 'finished' || settledRoomCode === roomCode + ':' + (room.round || 1) || settlementInFlight === roomCode) return;
-    // Only students who played can collect coins; teachers and spectators would just get an error.
+    // Only students who played can collect points; teachers and spectators would just get an error.
     if (!isActiveStudentPlayer()) return;
     settlementInFlight = roomCode;
     call('settle').then(result => {
       settledRoomCode = roomCode + ':' + (room?.round || 1); settlementInFlight = ''; settlementRetries = 0;
       clearTimeout(settlementRetryTimer); settlementRetryTimer = null;
-      showCoinResult(result.coins);
+      showPointsResult(result.points);
     }).catch(() => {
       settlementInFlight = '';
       settlementRetries += 1;
       if (settlementRetries <= 5 && room?.state === 'finished') {
         settlementRetryTimer = setTimeout(() => { settlementRetryTimer = null; settleFinishedRoom(); }, 1500);
-      } else notice('Your game is finished, but the coin score is still saving. Refresh this game to try again.', true);
+      } else notice('Your game is finished, but your points are still saving. Refresh this game to try again.', true);
     });
   }
   const COMPUTER_WAIT_MS = 30000;
@@ -736,7 +768,7 @@
     el('room').classList.toggle('mathrace-mode', gameKey === 'math-race');
     el('room').classList.toggle('set-mode', gameKey === 'set');
     el('roomState').textContent = statusText();
-    drawPlayers(); drawBoard(); drawActions();
+    drawPlayers(); drawWaitingLine(); drawBoard(); drawActions();
   }
   function showError(error) { notice(String(error?.message || error || 'The game action could not be saved.'), true); }
   async function leaveRoom() {
@@ -806,5 +838,22 @@
     } catch (error) { showError(error); showBrowse(); }
   }
   window.addEventListener('pagehide', unlisten);
+  // A site lock, a class lock or the Arcade switched off (game-gate.js covers the screen with the "locked" message):
+  // also take this student out of the room, so the other players are not left waiting for someone who can no longer play.
+  // "leave" is the one action the server still accepts while locked. Offline or refused, he still stops here.
+  let lockLeaveStarted = false;
+  async function leaveBecauseLocked() {
+    if (lockLeaveStarted) return;
+    lockLeaveStarted = true;
+    const code = roomCode;
+    try { if (callable && code && classInfo) await callable({ action: 'leave', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode: code }); }
+    catch (error) { console.warn('Arcade: could not leave the room while locked', error); }
+    unlisten();
+    roomCode = '';
+    // The Arcade page behind this one shows the same "locked" message and the way back, and opens by itself when the lock ends.
+    backToCenter();
+  }
+  function lockWatch() { if (window.B3GameGate && window.B3GameGate.isLocked() && roomCode) leaveBecauseLocked(); }
+  window.addEventListener('b3gate:state', lockWatch);
   launch();
 })();

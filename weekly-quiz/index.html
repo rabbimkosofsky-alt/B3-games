@@ -7,7 +7,7 @@
 <meta charset="UTF-8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="weekly-quiz"></script>
+  <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="weekly-quiz"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -111,12 +111,6 @@
   .nav button:disabled{opacity:.35}
   .progress{text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
 
-  /* practice link */
-  .practice-link-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#fff6c9,#f1e4ff);border:1.5px solid #e6d27a;border-radius:20px;padding:16px 20px;margin-bottom:16px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);transition:transform .12s}
-  .practice-link-card:hover{transform:translateY(-2px)}
-  .practice-link-title{font-size:19px;font-weight:800;color:#5a44b7}
-  .practice-link-sub{font-size:14px;color:var(--muted);margin-top:2px}
-  .practice-link-go{font-size:26px;color:#5a44b7}
 
   /* past quizzes + review */
   .history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -252,7 +246,7 @@
       <div class="progress-bar" aria-hidden="true"><span id="progressFill"></span></div>
       <div class="qmeta" id="qmeta"></div>
       <div class="question" id="questionText" dir="auto"></div>
-      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button> <button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()">▶ Read question aloud</button></div>
+      <div class="question-audio"><button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()" title="Hear the question and the choices" aria-label="Hear the question and the choices">🔊</button></div>
       <div class="choices" id="choices"></div>
       <div class="submit-row"><button class="primary" id="submitBtn" onclick="submitAnswer()">Submit answer</button></div>
       <div id="answerStatus" class="status hidden"></div>
@@ -269,11 +263,6 @@
       <div id="reviewNotice" class="status"></div>
       <div id="reviewQuestions"></div>
     </div>
-
-    <a class="practice-link-card" href="practice.html">
-      <div><div class="practice-link-title">🌈 Make a practice quiz</div><div class="practice-link-sub">Pick your own pesukim and practice before the real quiz.</div></div>
-      <div class="practice-link-go">➜</div>
-    </a>
 
     <div id="pastQuizzesCard" class="card">
       <div class="history-head"><h2>📚 My past quizzes</h2></div>
@@ -301,6 +290,7 @@ let launchData=null;
 let myResponses={};
 let selectedChoice=null;
 let displayedQuestion=0;
+const moveTargets={}; // question the teacher last moved this student to, per quiz (survives re-selecting the quiz)
 let classLaunchRef=null, personalLaunchRef=null, assignmentQueueRef=null, launchPollTimer=null, refreshActiveLaunch=null;
 let assignmentQueueIds=[];
 let allLaunches={}, allCompletions={};
@@ -421,8 +411,8 @@ async function directStudentQuiz(action,payload={}){
   throw quizError(400,'Unknown Weekly Quiz action.');
 }
 const CLASS_ROSTERS={
-  et:{label:'East Track',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','berel_raichik','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
-  wt:{label:'West Track',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
+  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','berel_raichik','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
+  wt:{label:'B3 WT',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
 };
 
 function slugify(name){return String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
@@ -514,7 +504,7 @@ async function speakStudentText(text,rootEl){
     await speakEnglishPart(window.WQHeb?WQHeb.speakable(text):text);
   }finally{hebrewEls.forEach(el=>el.classList.remove('tts-highlight'));}
 }
-function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(b)b.textContent=on?'■ Stop reading':'▶ Read question aloud';}
+function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(!b)return;b.textContent=on?'■':'🔊';b.title=on?'Stop reading':'Hear the question and the choices';b.setAttribute('aria-label',b.title);}
 async function readQuestionAloud(){
   if(reading){stopSpeaking();return;}
   const token=++readToken;setReading(true);
@@ -537,7 +527,7 @@ function fmtDate(ts){if(!ts)return'';try{return new Date(Number(ts)).toLocaleDat
 function setLoginMsg(t){document.getElementById('loginMsg').textContent=t||'';}
 function studentClass(id){
   // Teacher test account: Simcha Cohen is intentionally listed in both classes.
-  // Default it to East Track so the teacher can test the student experience.
+  // Default it to B3 ET so the teacher can test the student experience.
   if(id==='simcha_cohen') return 'et';
   if(CLASS_ROSTERS.et.students.includes(id) && !CLASS_ROSTERS.wt.students.includes(id)) return 'et';
   if(CLASS_ROSTERS.wt.students.includes(id) && !CLASS_ROSTERS.et.students.includes(id)) return 'wt';
@@ -710,6 +700,38 @@ function assignedIds(){
   const listed=serverAssignmentIds||[...assignmentQueueIds,personalLaunchId,classLaunchId];
   return [...new Set([forcedLaunchId,...listed].filter(Boolean))];
 }
+// ---- Homework mode (?hw=...&hwItem=...&hwQuiz=<quizId>) ----
+// A student can only open quizzes the teacher has given him (launches). hwQuiz names the saved quiz
+// (launch.quizId); we open the newest given launch of it and tick the homework item by itself when
+// he finishes one (completion.completedAt on/after the homework's start). Outside homework mode nothing here runs.
+// homework-mode.js is loaded at the end of the page, so look it up when needed, not at startup.
+const hwQuizId=String(new URLSearchParams(location.search).get('hwQuiz')||'');
+let HW=null;
+function hwOn(){if(!HW&&window.HomeworkMode&&window.HomeworkMode.active)HW=window.HomeworkMode;return !!(HW&&hwQuizId);}
+function hwLaunchOf(id){const i=assignedInfo[id];return (i&&i.launch)||allLaunches[id]||null;}
+function hwMatches(id){const l=hwLaunchOf(id);return !!(l&&String(l.quizId||'')===hwQuizId);}
+function hwFinishedSince(){
+  const ids=new Set([...Object.keys(allCompletions),...Object.keys(allLaunches),...Object.keys(assignedInfo)]);
+  for(const id of ids){
+    const comp=allCompletions[id]&&allCompletions[id][myStudentId];
+    if(!comp||!hwMatches(id))continue;
+    // 60s of slack for clock differences between this device and the server timestamp.
+    if((Number(comp.completedAt)||0)>=(HW.since||0)-60000)return true;
+  }
+  return false;
+}
+function hwCheckDone(){
+  if(!hwOn()||teacherPreview||HW.isDone())return;
+  if(hwFinishedSince())HW.complete();
+}
+function hwStatus(){
+  if(!hwOn()||!assignmentsLoaded||HW.isDone())return;
+  const ids=assignedIds().filter(hwMatches);
+  if(!ids.length)HW.setStatus('Your teacher has not given you this quiz yet. Ask your teacher to give it to you, then come back.');
+  else if(hwFinishedSince()){/* HW.complete() is saving it */}
+  else if(ids.every(isLaunchCompleted))HW.setStatus('You finished this quiz before this homework was given. Ask your teacher for a retake.');
+  else HW.setStatus('Take this quiz. It is ticked on your homework when you finish it.');
+}
 function launchCreatedAt(id,info){return Number((info&&info.launch&&info.launch.createdAt)||String(id).split('_')[0])||0;}
 function isLaunchCompleted(id){return !!(allCompletions[id]&&allCompletions[id][myStudentId]);}
 async function loadOneAssignment(id){
@@ -744,6 +766,10 @@ function pickActiveLaunch(){
   const newest=(a,b)=>launchCreatedAt(b,assignedInfo[b])-launchCreatedAt(a,assignedInfo[a]);
   const open=usable.filter(x=>!isLaunchCompleted(x)).sort(newest);
   if(forcedLaunchId)id=forcedLaunchId;
+  else if(hwOn()&&usable.some(hwMatches)){
+    const mine=usable.filter(hwMatches),mineOpen=mine.filter(x=>!isLaunchCompleted(x)).sort(newest);
+    id=mineOpen.includes(userPickedLaunchId)?userPickedLaunchId:(mineOpen.includes(activeLaunchId)?activeLaunchId:(mineOpen[0]||(mine.includes(activeLaunchId)?activeLaunchId:mine.sort(newest)[0])));
+  }
   else if(userPickedLaunchId&&ids.includes(userPickedLaunchId))id=userPickedLaunchId;
   // Never pull a boy off a quiz he is still working on.
   else if(open.includes(activeLaunchId))id=activeLaunchId;
@@ -755,7 +781,7 @@ function pickActiveLaunch(){
     id=open[0]||(usable.includes(activeLaunchId)?activeLaunchId:'')
       ||ids.find(x=>assignedInfo[x]&&!assignedInfo[x].launch&&![400,403,404].includes(assignedInfo[x].status))||'';
   }
-  chooseActiveLaunch(id);
+  chooseActiveLaunch(id);hwStatus();
 }
 function openAssignedQuiz(id){
   userPickedLaunchId=id;chooseActiveLaunch(id);renderAssigned();
@@ -763,9 +789,10 @@ function openAssignedQuiz(id){
 }
 function retryAssignedQuiz(){quizLoadError='';assignmentsLoaded=false;render();loadAssignments();listenForHistory();}
 function renderAssigned(){
+  hwCheckDone();hwStatus();
   const card=document.getElementById('assignedCard'),list=document.getElementById('assignedList');if(!card||!list)return;
   // Unfinished quizzes first (newest first), then finished ones.
-  const rows=assignedIds().map(id=>({id,info:assignedInfo[id]})).filter(r=>r.info&&r.info.launch)
+  const rows=assignedIds().map(id=>({id,info:assignedInfo[id]})).filter(r=>r.info&&r.info.launch&&(!hwOn()||hwMatches(r.id)))
     .sort((a,b)=>(isLaunchCompleted(a.id)-isLaunchCompleted(b.id))||(launchCreatedAt(b.id,b.info)-launchCreatedAt(a.id,a.info)));
   if(!rows.length){card.classList.add('hidden');return;}
   card.classList.remove('hidden');
@@ -792,7 +819,7 @@ function chooseActiveLaunch(id){
   id=id||'';
   if(id===activeLaunchId&&(launchData||launchPollTimer))return;
   if(launchPollTimer)clearTimeout(launchPollTimer);launchPollTimer=null;refreshActiveLaunch=null;
-  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=0;quizLoadError='';
+  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=moveTargets[id]||0;quizLoadError='';
   if(!id){render();return;}
   const cached=assignedInfo[id];
   if(cached&&cached.error&&!cached.launch){quizLoadError=cached.error;render();}
@@ -802,7 +829,7 @@ function chooseActiveLaunch(id){
   const refresh=async()=>{
     try{
       const result=await callStudentQuiz('launch',{launchId:id});if(activeLaunchId!==id)return;
-      failures=0;quizLoadError='';launchData=result.launch||null;
+      failures=0;quizLoadError='';launchData=result.launch||null;applyTeacherMoves(id);
       if(!teacherPreview)myResponses=result.responses||{};
       assignedInfo[id]={launch:launchData,error:'',answered:Object.keys(myResponses||{}).length};
       if(result.completion)allCompletions[id]={[myStudentId]:result.completion};
@@ -845,6 +872,21 @@ function publicView(q,i,launch,reveal){
   if(q&&q.pub===true)return q;
   return WQTypes.publicQuestion(q||{},{reveal:!!reveal,seed:launch&&launch.id||''});
 }
+// The teacher can move everyone (moveTo) or just this student (myMove) to a question. Each move carries a counter; a
+// move this browser has not seen yet takes him to that question once, and he can still move around freely afterwards.
+function applyTeacherMoves(id){
+  try{
+    const l=launchData;if(!l||teacherPreview)return;
+    const key='wqMovesSeen_'+id,seen=JSON.parse(localStorage.getItem(key)||'{}');let changed=false;
+    [['all',l.moveTo],['me',l.myMove]].forEach(([who,m])=>{
+      if(!m||!(m.n>(seen[who]||0)))return;
+      seen[who]=m.n;changed=true;
+      const total=asArray(l.quizSnapshot&&l.quizSnapshot.questions).length;
+      if(Number.isInteger(m.q)&&m.q>=0&&m.q<total){displayedQuestion=m.q;moveTargets[id]=m.q;}
+    });
+    if(changed)localStorage.setItem(key,JSON.stringify(seen));
+  }catch(e){}
+}
 function getQuestions(){
   return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
 }
@@ -854,7 +896,7 @@ function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
   if(mode==='test')return {...st,open:true};
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
-  if(i<active&&!responseFor(i)){
+  if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
     // Do not reveal the answer first, even if the class has moved on.
     return {...st,open:true,reveal:false};
@@ -942,7 +984,6 @@ function render(){
   document.getElementById('qmeta').textContent='Question '+(displayedQuestion+1)+' of '+questions.length;
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
   questionTextEl.dataset.fullText=q.q||'';
-  document.getElementById('questionListenBtn').onclick=()=>speakStudentText(questionParts.text,questionTextEl);
 
   renderAnswer(q,resp,st);renderNav(mode,questions);
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
@@ -1091,7 +1132,7 @@ async function openPastQuiz(launchId){
       const {r,chosen,correct}=texts[i],kind=released?WQTypes.status(r):'';
       const cls=released&&r?(kind==='correct'?' correct':kind==='partial'?' partial':' incorrect'):'';
       const result=released?(r?(kind==='correct'?'✓ Correct':kind==='partial'?'◐ Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(r))+' of 1 point':'✗ Incorrect'):'No answer'):'';
-      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(WQTypes.questionLine(v)||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(kind==='correct'?'good':kind==='partial'?'part':'bad')+'">'+esc(result)+'</div>':'')+'</div>';
+      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(WQTypes.questionLine(v)||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(kind==='correct'?'good':kind==='partial'?'part':'bad')+'">'+esc(result)+'</div>'+(v.explanation?'<div class="review-answer"><b>Explanation:</b> '+esc(v.explanation)+' <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(v.explanation)+'" data-target="">🔊</button></div>':''):'')+'</div>';
     }).join('');
     views.forEach((v,i)=>{renderAudioAwareText(document.getElementById('rq_'+i),WQTypes.questionLine(v)||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),texts[i].chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,texts[i].correct);});
     document.querySelectorAll('#reviewQuestions [data-speak]').forEach(btn=>{btn.onclick=()=>speakStudentText(decodeURIComponent(btn.dataset.speak||''),document.getElementById(btn.dataset.target));});
@@ -1108,8 +1149,8 @@ restoreLogin().catch(error=>console.warn('Could not restore quiz session:',error
 });
 </script>
 <!-- Homework mode (#649): only active when opened from a homework checklist (?hw=...). -->
-<script src="../assignment-center/homework-mode.js?v=20261108-hw649" data-manual-done></script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261127-rt1"></script>
+<script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261130-tb1"></script>
 </body>
 </html>
 

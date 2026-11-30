@@ -23,7 +23,7 @@
   const round=value=>Math.round(value*1e4)/1e4;
   // A pasted picture is an ordinary board mark: a rectangle (two corners) that also carries a small picture.
   // So it is added, moved, removed, undone, limited and sent exactly like every other mark.
-  const MAX_IMAGE=150000,MAX_IMAGES=6,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
+  const MAX_IMAGE=150000,MAX_IMAGES=40,MAX_IMAGE_TOTAL=900000,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
   const FULL='This board is full. Clear some marks first.';
   // Paste and Copy (board-clipboard.js). Pages that did not load it get it from beside this file.
   const here=document.currentScript?.src;
@@ -48,6 +48,7 @@
   const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
   // Lines from the shared drawing toolbar (annotation-toolbar.js) may also be a highlight, a shape or a text box.
   const ITEM_TOOLS=['highlight','rect','ellipse','triangle','line','arrow','text'],ITEM_SIZES=SIZE_VALUES.concat([0.02,0.045]);
+  const TEXT_FONT_KEYS=['sans','david','frank','miriam','serif','mono','comic'];
   function cleanStroke(s){
     if(!s||typeof s.id!=='string'||!/^[a-z0-9-]{2,40}$/i.test(s.id)||!COLORS.includes(s.color)||!Array.isArray(s.points)||!s.points.length||s.points.length>MAX_POINTS||!s.points.every(validPoint))return null;
     const tool=s.tool==null||s.tool==='pen'?null:s.tool;
@@ -60,7 +61,10 @@
     if(tool){
       if(tool==='text'){if(typeof s.text!=='string'||!s.text.trim()||s.text.length>200||out.points.length!==1)return null;out.text=s.text;
         // Left is the usual and stored as nothing; the lines of the words may also be centered or right.
-        if(s.align==='center'||s.align==='right')out.align=s.align}
+        if(s.align==='center'||s.align==='right')out.align=s.align;
+        // Bold and a font are the student's own choice on the text strip; the usual look is stored as nothing.
+        if(s.bold===true)out.bold=true;
+        if(typeof s.font==='string'&&s.font!=='sans'&&TEXT_FONT_KEYS.includes(s.font))out.font=s.font}
       else if(tool!=='highlight'&&out.points.length!==2)return null;
       out.tool=tool;
       // A closed shape may be filled with its own color (a picture, which is also a rectangle, never is).
@@ -75,6 +79,10 @@
     return out;
   }
   const pictureCount=board=>board.strokes.filter(s=>s.image).length;
+  // A board holds up to MAX_IMAGES pictures, but together no more than MAX_IMAGE_TOTAL characters (what 6 full-size pictures were),
+  // so a board message never gets bigger than it used to. `gone` is a picture being replaced.
+  const pictureChars=(board,gone)=>board.strokes.reduce((n,s)=>n+(s.image&&s!==gone?s.image.length:0),0);
+  const pictureRoom=(board,image,gone)=>pictureCount(board)-(gone&&gone.image?1:0)<MAX_IMAGES&&pictureChars(board,gone)+image.length<=MAX_IMAGE_TOTAL;
   // One teacher-owned activity is copied to every student's independent board.
   // Uploaded pictures remain locked under the boys' marks. Word activities have a
   // separate, editable text object on each boy's board.
@@ -97,7 +105,9 @@
       // Each send has its own id: a student keeps a copy for every send, but not twice when the same send is delivered again
       // (a reconnect, or a student joining late).
       const id=/^[A-Za-z0-9_-]{8,48}$/.test(String(raw.id||''))?String(raw.id):'';
-      return{kind:'image',data:raw.data,...(id?{id}:{}),...(subject?{subject}:{}),...(raw.important===true?{important:true}:{})};
+      // Where the picture sits on the board when it is not the board's own shape (a tall worksheet): it keeps its shape and fills the board.
+      const box=cleanBox(raw.box);
+      return{kind:'image',data:raw.data,...(box?{box}:{}),...(id?{id}:{}),...(subject?{subject}:{}),...(raw.important===true?{important:true}:{})};
     }
     return null;
   }
@@ -161,7 +171,7 @@
     if(w<.05||h<.05||w>4||h>4||raw.x<-w*.9||raw.x>1-w*.1||raw.y<-h*.9||raw.y>1-h*.1)return null;
     return{x:round(raw.x),y:round(raw.y),w:round(w),h:round(h)};
   }
-  function newPage(id,bg){return{id:id||FIRST_PAGE,strokes:[],drafts:{student:null,teacher:null},text:defaultWord(),tiles:activity?.kind==='tiles'?Tiles.defaultState(activity):null,bg:bg||'',box:null}}
+  function newPage(id,bg){return{id:id||FIRST_PAGE,strokes:[],drafts:{student:null,teacher:null},text:defaultWord(),tiles:activity?.kind==='tiles'?Tiles.defaultState(activity):null,bg:bg||'',box:activity?.kind==='image'&&activity.box?{...activity.box}:null}}
   function makeSet(pages){
     const set={pages:pages&&pages.length?pages:[newPage()],viewId:'',curId:''};
     set.viewId=set.curId=set.pages[0].id;
@@ -175,7 +185,7 @@
   const clearDrafts=set=>{if(set)for(const page of set.pages)page.drafts={student:null,teacher:null}};
   function emptyBoard(){
     return makeSet(classPages?classPages.map(p=>{
-      const page=newPage(p.id,p.bg);
+      const page=newPage(p.id,p.bg);if(p.box)page.box={...p.box};
       // Pieces sent as editable items: each board gets its own copy of them, owned by the teacher.
       if(Array.isArray(p.strokes))page.strokes=p.strokes.map(s=>({...s,points:s.points.map(q=>({...q})),by:'teacher'}));
       return page;
@@ -204,7 +214,7 @@
     }
     if(op.type==='board-add'){
       const s=cleanStroke(op.stroke);
-      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&pictureCount(board)>=MAX_IMAGES))return false;
+      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&!pictureRoom(board,s.image)))return false;
       s.by=by;board.strokes.push(s);board.drafts[by]=null;return true;
     }
     // Move or resize one of my own marks without sending it again (a picture stays where it is in the pile).
@@ -230,7 +240,7 @@
       const s=cleanStroke(op.stroke);if(!s)return false;
       const at=typeof op.replaces==='string'?board.strokes.findIndex(item=>item.id===op.replaces):-1;
       if(board.strokes.some((item,i)=>i!==at&&item.id===s.id)||(at<0&&board.strokes.length>=MAX_STROKES))return false;
-      if(s.image&&pictureCount(board)-(at>=0&&board.strokes[at].image?1:0)>=MAX_IMAGES)return false;
+      if(s.image&&!pictureRoom(board,s.image,at>=0?board.strokes[at]:null))return false;
       s.by=op.owner==='student'?'student':'teacher';
       if(at>=0)board.strokes[at]=s;else board.strokes.push(s);
       return true;
@@ -341,10 +351,10 @@
     return{id:raw.id,name:text(raw.name)||'Group',me:raw.me,members};
   }
   function pageFromMessage(id,bg,list,rawText,rawTiles,rawBox){
-    const page=newPage(id,bg);page.box=cleanBox(rawBox);
+    const page=newPage(id,bg);page.box=cleanBox(rawBox)||page.box;
     if(activity?.kind==='word')page.text=cleanWord(rawText)||defaultWord();
     if(activity?.kind==='tiles')page.tiles=Tiles.cleanState(activity,rawTiles);
-    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&pictureCount(page)>=MAX_IMAGES)){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
+    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&!pictureRoom(page,s.image))){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
     return page;
   }
   // The board a student gets from the teacher: one page the old way, or the list of pages when there is more than one.
@@ -423,7 +433,7 @@
   // Text boxes. Hebrew lines run right to left and line up on the right edge of the box.
   function textOn(ctx,s,w,h){
     const size=Math.max(4,s.size*w),lines=s.text.split('\n').slice(0,8),rtl=RTL.test(s.text);
-    ctx.save();ctx.fillStyle=s.color;ctx.font='600 '+size+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';
+    ctx.save();ctx.fillStyle=s.color;ctx.font=window.FTTAnnotate?.textFontCss?window.FTTAnnotate.textFontCss(s,size):'600 '+size+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';
     ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';
     const x=s.points[0].x*w+(rtl?Math.max(8,...lines.map(line=>ctx.measureText(line).width)):0);
     lines.forEach((line,i)=>ctx.fillText(line,x,s.points[0].y*h+i*size*1.25));
@@ -648,6 +658,7 @@
           const picture=await Clip.encodeImage(payload.blob,{maxChars:MAX_IMAGE});
           // The teacher may have opened another student's board while the picture was being made ready.
           if(!o.open()||o.key()!==key){say('');return}
+          if(!pictureRoom(board,picture.data)){say('This board has no room for another picture. Remove one first.');return}
           const id=newId(o.by[0]);
           o.act({type:'board-add',stroke:{id,tool:'rect',color:COLORS[0],size:SIZE_VALUES[0],points:Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,center:o.point()||undefined}),image:picture.data}});
           say(has(id)?'Picture pasted. Use ✋ Move picture to move it.':FULL);
@@ -692,8 +703,10 @@
     });
     pictureGroup.append(move,button('➖ Smaller','Make the picture smaller',()=>resize(.8)),button('➕ Bigger','Make the picture bigger',()=>resize(1.25)),
       button('✕ Remove picture','Take the picture off the board',()=>{const s=mine();if(s)o.act({type:'board-remove',ids:[s.id]});update()},'danger'));
-    root.append(button('📋 Paste','Put the picture or words you copied on this board. You can also press Ctrl+V.',()=>{if(Clip)void Clip.pasteInto(target)}),
-      button('📄 Copy board','Copy a picture of this board, so you can paste it somewhere else',()=>{if(Clip)void Clip.copyFrom(target)}),pictureGroup,note);
+    root.append(button('📋 Paste','Put the picture or words you copied on this board. You can also press Ctrl+V.',()=>{if(Clip)void Clip.pasteInto(target)}));
+    // A student has no Copy board button (Ctrl+C still copies the picked piece, or the whole board when nothing is picked).
+    if(o.by!=='student')root.append(button('📄 Copy board','Copy a picture of this board, so you can paste it somewhere else',()=>{if(Clip)void Clip.copyFrom(target)}));
+    root.append(pictureGroup,note);
     bar.append(root);
     function update(){pictureGroup.hidden=!mine();move.setAttribute('aria-pressed',String(o.tools.tool==='move'))}
     clipReady.then(clip=>{if(clip)clip.register(target);else root.hidden=true});
@@ -751,8 +764,6 @@
       B.status(used&&kept?.ok?'New blank slides. Your last whiteboard is saved in My files.':'New blank slides.');
       return true;
     }
-    const newSlidesBtn=button('🆕 New Slides','Start a new, blank whiteboard. The one you have now is saved in My files first.',()=>void newSlides());
-    bar.append(newSlidesBtn);
     const tools=makeTools(drawGroup,COLORS[0],st=>{drawer?.cancel();surface.classList.toggle('erasing',st.tool==='eraser');surface.classList.toggle('moving',st.tool==='move')});
     drawGroup.append(
       button('↶ Undo','Undo my last line',()=>{const mine=board.strokes.filter(s=>s.by==='student'&&ownItem(s));const last=mine[mine.length-1];if(last)act({type:'board-remove',ids:[last.id]})}),
@@ -761,6 +772,9 @@
     const pickedId=()=>{const state=window.FTTAnnotate?.state?.();return state?.surface==='board'?state.selected||null:null};
     const clip=clipboardTools(bar,{by:'student',priority:3,tools,open:()=>on&&mode==='boards'&&!blocked&&!view.hidden&&canvas.getClientRects().length>0,key:()=>'mine',board:()=>board,act:op=>act(op),point:()=>drawer?.point(),selected:pickedId});
     const editWord=wordEditor(bar,()=>board,text=>act({type:'board-text',text}),tools);
+    // Paste lives in the drawing toolbar's Insert tool (the slim top bar keeps only pages, Save, My files and Back to Activity).
+    window.FTTAnnotate?.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Paste a picture or words you copied',hidden:!(on&&mode==='boards'&&!blocked&&!!Clip),
+      items:()=>[{icon:'📋',label:'Paste',title:'Put the picture or words you copied on your whiteboard. You can also press Ctrl+V.',onClick:()=>clip.paste()}]}]);
     const full=button('⛶ Full screen','Full screen',()=>(expanded()?$('exitFullScreenLesson'):$('fullScreenLesson'))?.click());
     bar.append(el('span','boards-spacer'));
     if(!B.embedded)bar.append(full);
@@ -793,7 +807,7 @@
       // The slim top bar keeps the title, Paste, Copy board, Save, My files, Back to Activity and Full screen.
       const oneToolbar=boardsOn&&!!window.FTTAnnotate;view.classList.toggle('boards-annotated',oneToolbar);
       drawGroup.hidden=!boardsOn||oneToolbar;surface.hidden=!boardsOn;sharePanel.hidden=!screensOn;pausedPanel.hidden=!(on&&blocked);
-      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();newSlidesBtn.hidden=!boardsOn||!!group;announceBoard();
+      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();announceBoard();
       clip.root.hidden=!boardsOn||!Clip;clip.update();
       shareText.textContent=stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.';
       shareBtn.hidden=teacherPresenting;
@@ -844,6 +858,8 @@
     // `arrange`: the right-click menu, layers (Bring forward / Send back) and text alignment of the shared toolbar.
     const boardSurface={id:'board',idPrefix:'s',defaultTool:'select',renders:true,arrange:true,maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
       pasteFromClipboard:()=>clip.paste(),
+      // The text strip (size, bold, font, color, left / center / right) while words are typed or picked.
+      textFormat:true,textSizeRange:[.01,.08],
       label:'Drawing on your whiteboard. Your teacher sees it.',
       rect:()=>{if(!boardOpen()||view.hidden||surface.hidden)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
       getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher')),pic=sentPicture();return pic?[pic,...own]:own},
@@ -1023,11 +1039,11 @@
         chooseActivity(on&&mode==='boards'?message.activity:null,redraw);
         group=on&&mode==='boards'&&!blocked?cleanGroup(message.group):null;
         // A picture the teacher sent to every board: keep this student's own copy in My files (saved-work.js).
-        if(activity?.kind==='image'&&on&&mode==='boards'&&!blocked)window.FTTSavedWork?.keepTeacherCopy?.({kind:'image',data:activity.data,id:activity.id,subject:activity.subject,important:activity.important});
+        if(activity?.kind==='image'&&on&&mode==='boards'&&!blocked)window.FTTSavedWork?.keepTeacherCopy?.({kind:'image',data:activity.data,...(activity.box?{box:activity.box}:{}),id:activity.id,subject:activity.subject,important:activity.important});
         board=on&&mode==='boards'&&!blocked?boardFromMessage(message.strokes,message.text,message.tiles,message):emptyBoard();
         if(message.send)boardSerial++;
         // Pictures the teacher sent as pages: keep this student's own copy in My files (saved-work.js).
-        if(on&&mode==='boards'&&!blocked&&message.send&&Pages&&Array.isArray(message.pages)&&board.pages.length&&board.pages.every(p=>p.bg))window.FTTSavedWork?.keepTeacherPages?.({id:message.send.id,subject:message.send.subject,important:message.send.important,pages:board.pages.map(p=>({bg:p.bg}))});
+        if(on&&mode==='boards'&&!blocked&&message.send&&Pages&&Array.isArray(message.pages)&&board.pages.length&&board.pages.every(p=>p.bg))window.FTTSavedWork?.keepTeacherPages?.({id:message.send.id,subject:message.send.subject,important:message.send.important,pages:board.pages.map(p=>({bg:p.bg,...(p.box?{box:p.box}:{})}))});
         // In embedded mode, screens are shared via the existing activity button;
         // never cover Shorashim with the old Pointer screen-sharing panel.
         show(on&&!(B.embedded&&mode==='screens'));
@@ -1050,7 +1066,7 @@
         images:page.strokes.filter(s=>s.image).map(s=>s.id),text:page.text?{...page.text}:null,
         // Where every Hebrew tile is (the words themselves are in `activity`).
         ...(activity?.kind==='tiles'&&page.tiles?{tiles:page.tiles.map(t=>({...t}))}:{}),
-        ...(page.bg?{bg:page.bg}:{})};
+        ...(page.bg?{bg:page.bg}:{}),...(page.bg&&page.box?{box:{...page.box}}:{})};
     }
     // A board with one page and no page background is saved exactly as it always was (version 1). More pages, or a
     // background that came as a page from the teacher, make a version 2 file that lists the pages (board-pages-core.js).
@@ -1076,7 +1092,7 @@
       // A copy of a picture the teacher sent (see keepTeacherCopy in saved-work.js): bring the picture back as the
       // locked background when the teacher has no picture of their own on this board now.
       const picture=cleanActivity(data.activity);
-      if(picture?.kind==='image'&&!activity)chooseActivity(picture,redraw);
+      if(picture?.kind==='image'&&!activity){chooseActivity(picture,redraw);if(picture.box&&!board.box)board.box={...picture.box}}
       // Hebrew tiles: put each tile back where the student left it. If the teacher is not showing tiles now, the saved
       // words and boxes come back too (on this student's board only).
       const savedTiles=Tiles&&data.activity?.kind==='tiles'?Tiles.cleanActivity(data.activity):null;
@@ -1111,7 +1127,7 @@
         restorePage({strokes:Array.isArray(raw.strokes)?raw.strokes:[],text:raw.text,tiles:raw.tiles,activity:data.activity});
         // A page picture from the teacher comes back as the background of this page, on this board only.
         const bg=cleanBg(raw.bg),page=board.pages.find(p=>p.id===ids[index]);
-        if(bg&&page&&!page.bg)page.bg=bg;
+        if(bg&&page&&!page.bg){page.bg=bg;page.box=cleanBox(raw.box)||page.box}
       });
       act({type:'board-page-at',pg:ids[Pages.currentOf(data,ids.length)]});
       redraw();
@@ -1300,7 +1316,7 @@
       tick.append(box,el('span',null,'⭐ Mark as important (every student\'s copy arrives starred)'));
       previewBody.append(tick);
       // A whiteboard goes as pieces students can select, move and resize, unless the teacher wants it static.
-      if(value.pieces){
+      if(value.pieces||value.kind==='image'){
         const lock=el('label',null),lockBox=el('input');lockBox.type='checkbox';lockBox.id='boardsLocked';
         lock.style.cssText='display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:700';
         lock.append(lockBox,el('span',null,'🔒 Send as a locked picture (students can only draw on top of it)'));
@@ -1319,6 +1335,11 @@
     const important=!!previewBody.querySelector('#boardsImportant')?.checked,locked=!!previewBody.querySelector('#boardsLocked')?.checked;
     closePreview();
     if(item.pieces&&!locked&&await sendPieces(item.pieces,{confirmed:true,subject:item.subject}))return;
+    // A picture or words pasted straight to every board arrive as separate pieces too, the same as a whole whiteboard.
+    if(!item.pieces&&!locked&&(item.kind==='image'||item.kind==='word')){
+      const made=item.kind==='image'?await pastedImagePieces(item.file):pastedWordPieces(item.text);
+      if(made&&await sendPieces(made,{confirmed:true,subject:item.subject}))return;
+    }
     // The preview already told the teacher that students' marks are replaced, and the green button was the yes: no second question.
     if(item.kind==='image')await sendImageFile(item.file,{subject:item.subject,important,confirmed:true});
     else if(item.kind==='pages')await sendPagesFiles(item.files,{subject:item.subject,important,confirmed:true});
@@ -1517,13 +1538,22 @@
     if(!/^image\/(jpeg|png|webp|gif|bmp)$/.test(file.type)||file.size>8*1024*1024){B.fail('Please choose a JPG, PNG, WebP or GIF smaller than 8 MB.');return}
     sendImage.disabled=true;activityLabel.textContent='Preparing picture…';
     try{
-      const data=await pictureData(file);
-      if(!data)throw Error('Picture is too large to send to the class. Try a simpler or smaller image.');
-      sendActivity({kind:'image',data,id:newSendId(),subject:extra.subject,important:extra.important===true},{confirmed:extra.confirmed===true});
+      const made=await pictureData(file);
+      if(!made)throw Error('Picture is too large to send to the class. Try a simpler or smaller image.');
+      sendActivity({kind:'image',data:made.data,box:made.box,id:newSendId(),subject:extra.subject,important:extra.important===true},{confirmed:extra.confirmed===true});
     }catch(e){B.fail(e.message||'Could not load that picture.')}
     finally{sendImage.disabled=false;updateActivityLabel()}
   }
 
+  // Where a picture of this size sits on the 16:9 board so it fills the board and keeps its shape (centered). Null: it already
+  // has the board's shape, so it simply fills it.
+  function fitBox(width,height){
+    const shape=width/height;
+    if(!(shape>0)||Math.abs(shape/ASPECT-1)<.02)return null;
+    const w=shape<ASPECT?shape/ASPECT:1,h=shape<ASPECT?1:ASPECT/shape;
+    return cleanBox({x:(1-w)/2,y:(1-h)/2,w,h});
+  }
+  // Resolves {data, box}: the reduced picture (a JPEG) and where it sits on the board, or null when it cannot be made small enough.
   function pictureData(file,limit){
     return new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(file),img=new Image();
@@ -1532,25 +1562,27 @@
         try{
           // Sending a reduced picture avoids high network usage for a class of 12.
           // All boards have the same fixed 16:9 coordinates.
-          const c=document.createElement('canvas');c.width=1200;c.height=675;
-          const ctx=c.getContext('2d');
-          function draw(){
+          // The picture keeps its own shape (a tall worksheet is not squeezed into a wide frame with empty sides): it is made
+          // as big as fits in the old 16:9 sizes, and `box` says where it sits so it fills the board.
+          const fitted=fitBox(img.width,img.height);
+          const c=document.createElement('canvas'),ctx=c.getContext('2d');
+          function draw(width,height){
+            const scale=Math.min(width/img.width,height/img.height);
+            c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
             ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
-            const scale=Math.min(c.width/img.width,c.height/img.height);
-            const w=img.width*scale,h=img.height*scale;
-            ctx.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);
+            ctx.drawImage(img,0,0,c.width,c.height);
           }
-          draw();let data=c.toDataURL('image/jpeg',0.76);
+          draw(1200,675);let data=c.toDataURL('image/jpeg',0.76);
           const most=limit||MAX_ACTIVITY_IMAGE;
           if(data.length>most){
-            c.width=900;c.height=506;draw();data=c.toDataURL('image/jpeg',0.55);
+            draw(900,506);data=c.toDataURL('image/jpeg',0.55);
           }
           // Sending several pages: keep stepping down until it fits.
           for(const [width,height,quality] of limit?[[800,450,0.5],[640,360,0.45],[640,360,0.35]]:[]){
             if(data.length<=most)break;
-            c.width=width;c.height=height;draw();data=c.toDataURL('image/jpeg',quality);
+            draw(width,height);data=c.toDataURL('image/jpeg',quality);
           }
-          resolve(data.length<=most?data:null);
+          resolve(data.length<=most?{data,box:fitted}:null);
         }catch(e){reject(e)}
       };
       img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('This image could not be opened.'))};
@@ -1850,7 +1882,8 @@
     const clean=[],seen=new Set(),given=Array.isArray(pages)?pages.slice(0,Pages.MAX_PAGES):[];
     for(const page of given){
       const bg=cleanBg(page?.bg);
-      if(bg&&Pages.validId(page.id)&&!seen.has(page.id)){seen.add(page.id);clean.push({id:page.id,bg})}
+      const box=cleanBox(page?.box);
+      if(bg&&Pages.validId(page.id)&&!seen.has(page.id)){seen.add(page.id);clean.push({id:page.id,bg,...(box?{box}:{})})}
     }
     if(!clean.length||clean.length!==given.length){B.status('Those pages could not be sent. Try again.');return false}
     if(hasStudentWork()&&info.confirmed!==true&&!confirm('This will erase the students\' current marks and pages and start the new pages. Continue?')){B.status('Nothing was sent. Students still have their marks.');return false}
@@ -1873,9 +1906,9 @@
       const budget=Math.max(60000,Math.min(PAGE_BG_MAX,Math.floor(2400000/files.length)));
       const pages=[];
       for(const file of files){
-        const bg=await pictureData(file,budget);
-        if(!bg)throw Error('A page is too detailed to send. Remove a big picture from it, or send fewer pages.');
-        pages.push({id:Pages.newId(),bg});
+        const made=await pictureData(file,budget);
+        if(!made)throw Error('A page is too detailed to send. Remove a big picture from it, or send fewer pages.');
+        pages.push({id:Pages.newId(),bg:made.data,...(made.box?{box:made.box}:{})});
       }
       return await sendPages(pages,{id:newSendId(),subject:extra.subject,important:extra.important===true,confirmed:extra.confirmed===true});
     }catch(e){B.fail(e.message||'Could not prepare the pages.');return false}
@@ -1923,7 +1956,7 @@
       const w=wordsLayout(raw);
       if(!w.lines.length||w.lines.length>8)return null;
       const text=w.lines.join('\n');
-      return cleanStroke({id,tool:'text',color,size:w.size,points:[{x:w.x,y:w.y}],text,...(w.align!=='left'?{align:w.align}:{})});
+      return cleanStroke({id,tool:'text',color,size:w.size,points:[{x:w.x,y:w.y}],text,...(w.align!=='left'?{align:w.align}:{}),...(raw.bold===true?{bold:true}:{}),...(typeof raw.font==='string'?{font:raw.font}:{})});
     }
     if(raw.tool==='picture'){
       if(typeof raw.image!=='string'||raw.points.length!==2||!raw.points.every(validPoint))return null;
@@ -1935,14 +1968,60 @@
     const size=nearestOf(tool==='pen'?SIZE_VALUES:ITEM_SIZES,Number(raw.size)||.006);
     return cleanStroke({id,tool:tool==='pen'?null:tool,color,size,points,...(raw.fill===true?{fill:true}:{})});
   }
+  // One picture (centered, as large as fits) as a one-page set of pieces, so students can select, move and resize it.
+  async function pastedImagePieces(file){
+    try{
+      const picture=await Clip.encodeImage(file,{maxChars:MAX_IMAGE});
+      if(!picture?.data)return null;
+      const points=Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,max:.9,boardWidth:picture.width});
+      return[{strokes:[{tool:'picture',color:COLORS[0],size:.006,points,image:picture.data}],hasBackground:false}];
+    }catch(_){return null}
+  }
+  // Pasted words as one text box in the middle-left of the board, the way a teacher's text box is sent.
+  function pastedWordPieces(text){
+    const value=String(text||'').trim();
+    if(!value)return null;
+    return[{strokes:[{tool:'text',color:COLORS[0],size:.05,text:value,points:[{x:.1,y:.4},{x:.9,y:.4}]}],hasBackground:false}];
+  }
+  // The teacher's words come as one mark per line, and are drawn 2.4 times their mark size. A block of words (lines that share a block id,
+  // for example a text box from an imported slide) reaches a student as ONE piece at the size the teacher sees, so a student moves
+  // the whole text box, not a line of it. A piece holds up to 200 letters; a longer block continues in another piece. Marks that did
+  // not come from the teacher's board (no owner) are left exactly as they were.
+  const TEACHER_TEXT_SCALE=2.4,PIECE_TEXT_MAX=200,PIECE_TEXT_LINES=8;
+  function mergeTextBlocks(list){
+    const out=[];
+    // A student's words are measured in their own font, which is a little different from the teacher's, so the box is made a bit
+    // wider than the teacher's words (on the side the words do not line up with) so a line never wraps in two for no reason.
+    const roomy=(points,align,rtl)=>{
+      const xs=points.map(p=>p.x),left=Math.min(...xs),right=Math.max(...xs),extra=Math.max(.01,(right-left)*.16),edge=align||(rtl?'right':'left');
+      return edge==='right'?[Math.max(0,left-extra),right]:edge==='center'?[Math.max(0,left-extra/2),Math.min(1,right+extra/2)]:[left,Math.min(1,right+extra)];
+    };
+    const flush=run=>{
+      if(!run)return;
+      const ys=run.marks.flatMap(m=>m.points.map(p=>p.y)),first=run.marks[0],rtl=first.points[0].x>first.points[1].x;
+      const[x1,x2]=roomy(run.marks.flatMap(m=>m.points),first.align,rtl);
+      out.push({tool:'text',owner:first.owner,color:first.color,size:Math.min(.08,Math.max(.01,first.size*TEACHER_TEXT_SCALE)),text:run.text,...(first.align?{align:first.align}:{}),
+        points:[{x:x1,y:Math.min(...ys)},{x:Math.max(x2,x1+.05),y:Math.max(...ys)}],src:run.marks});
+    };
+    let run=null;
+    for(const raw of list){
+      const text=raw&&raw.tool==='text'&&raw.owner&&typeof raw.text==='string'&&Array.isArray(raw.points)&&raw.points.length>=2&&raw.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+      if(!text||!raw.block){flush(run);run=null;if(text){const[x1,x2]=roomy(raw.points,raw.align,raw.points[0].x>raw.points[1].x),y=raw.points.map(p=>p.y);out.push({...raw,size:Math.min(.08,Math.max(.01,raw.size*TEACHER_TEXT_SCALE)),points:[{x:x1,y:Math.min(...y)},{x:Math.max(x2,x1+.05),y:Math.max(...y)}],src:[raw]})}else out.push(raw);continue}
+      const same=run&&run.block===raw.block&&run.owner===raw.owner,join=same?(raw.soft?' ':'\n'):'';
+      if(same&&run.text.length+join.length+raw.text.length<=PIECE_TEXT_MAX&&run.marks.length<PIECE_TEXT_LINES){run.text+=join+raw.text;run.marks.push(raw);continue}
+      flush(run);run={block:raw.block,owner:raw.owner,text:raw.text,marks:[raw]};
+    }
+    flush(run);
+    return out;
+  }
   async function sendPieces(pieces,info={}){
     if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;
     const clean=[];
     for(const piece of pieces.slice(0,Pages.MAX_PAGES)){
-      const strokes=[],left=[];let images=0;
-      for(const raw of piece.strokes||[]){
+      const strokes=[],left=[];
+      for(const raw of mergeTextBlocks(piece.strokes||[])){
         const s=strokes.length<MAX_STROKES-1?markToBoardMark(raw):null;
-        if(s&&(!s.image||images<MAX_IMAGES)){if(s.image)images++;strokes.push(s)}else left.push(raw);
+        if(s&&(!s.image||pictureRoom({strokes},s.image))){strokes.push(s)}else left.push(...(raw.src||[raw]));
       }
       let bg='';
       if(left.length||piece.hasBackground){
@@ -2094,7 +2173,7 @@
   const FA=window.FTTAnnotate;
   const boardOpen=()=>{const m=focusMember();return on&&!suspended&&!view.hidden&&mode==='boards'&&!focus.hidden&&!!m&&!isBlocked(m)};
   const boardInk=FA&&{id:'student-board',idPrefix:'t',autoOpen:true,defaultTool:'select',renders:true,arrange:true,pasteFromClipboard:()=>focusClip.paste(),maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
-    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,
+    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,textFormat:true,textSizeRange:[.01,.08],
     toolLabels:{select:['🖱️','Select','Click any mark on this board, the student’s or yours, to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them.',-1]},
     keys:{h:{tool:'highlight'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
     historyKey:()=>'board:'+(focusMember()?.studentId||focusId||''),

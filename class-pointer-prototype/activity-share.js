@@ -125,7 +125,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261127-sel1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261130-tb1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -136,18 +136,18 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261127-sel1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261130-perf1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/poll-core.js?v=2',root).href);
     await load(new URL('class-pointer-prototype/poll.js?v=2',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261127-pc1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261130-tb1',root).href);
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261127-pc1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work.js?v=20261130-tb1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261127-pc1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work.js?v=20261130-tb1',root).href).catch(()=>{});
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------
     // His class list is NOT changed: this page only listens to the lesson list of every class he is an active member
@@ -1050,7 +1050,7 @@
             if(admitted){const before=lessonStatus.textContent;lessonStatus.textContent='That mark could not be added. Try a shorter one, or ask your teacher.';setTimeout(()=>{if(lessonStatus.textContent.startsWith('That mark could not'))lessonStatus.textContent=before},4000)}
             return;
           }
-          if(message.type==='lesson-tools'){if(admitted&&['none','point','highlight','pen'].includes(message.level)){const raised=message.level!==lessonLevel&&(message.level==='highlight'||message.level==='pen');lessonLevel=message.level;if(raised)lessonTool=message.level;lessonDraft=null;redrawToolbar();renderLessonMarks()}return}
+          if(message.type==='lesson-tools'){if(admitted&&['none','point','highlight','pen','select'].includes(message.level)){const level=message.level==='select'?'pen':message.level,raised=level!==lessonLevel&&(level==='highlight'||level==='pen');lessonLevel=level;if(raised)lessonTool=level;lessonDraft=null;redrawToolbar();renderLessonMarks()}return}
           if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
           if(message.type==='lesson-presentation'){if(!persistentShareWindow)announceLesson(message);return}
           // The teacher pressed Stop viewing on this student's screen: end the share in his sharing tab.

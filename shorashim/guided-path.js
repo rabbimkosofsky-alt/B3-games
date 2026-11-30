@@ -35,7 +35,7 @@
     const words = M.groupWords(items).map(g => {
       const learned = g.keys.some(k => s && s.cards && s.cards[k] && s.cards[k].learnedAt);
       const rootable = learned ? g.keys.some(k => learnedRootKeys.has(k)) : g.keys.some(k => { const it = getItem(k); return !!(it && B.rootOfItem(it)); });
-      return { id: g.keys[0], keys: g.keys, rootable, front: g.front, english: g.english };
+      return { id: g.keys[0], keys: g.keys, rootable, traceable: P.traceLetters(g.front).length > 0, front: g.front, english: g.english };
     });
     const byKey = new Map(); words.forEach(w => w.keys.forEach(k => byKey.set(k, w)));
     cache = { sig, words, byKey };
@@ -90,7 +90,7 @@
     const it = getItem(step.key); if (!it) return;
     currentTrack = 'shorashim';
     learningPerek = it.bookletWeek ? 'booklet' : unitKeyOf(it);
-    if (it.bookletWeek) bookletWeek = it.bookletWeek;
+    bookletWeek = 'all';
     try { localStorage.setItem(lastListKey(), learningPerek); } catch (e) { /* private mode */ }
     selectedItemKey = null; pathRun = false;
     goScreen('learnScreen'); loadEditorItem(step.key);

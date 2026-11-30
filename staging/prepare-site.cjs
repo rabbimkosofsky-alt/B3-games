@@ -30,8 +30,7 @@ const PRODUCTION_ROSTER_MARKERS = [
 ];
 // Pages that sync real students to Nigri with the shared key: never packaged for staging.
 const NIGRI_PAGES_DISABLED_IN_STAGING = new Set([
-  'sync-to-nigri/school-marks.html', 'weekly-quiz/b3schoolmarksbridge.html',
-  'sync-to-nigri/chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html'
+  'weekly-quiz/b3schoolmarksbridge.html', 'weekly-quiz/chossid-lamdan.html'
 ]);
 const PRODUCTION_STUDENT_NAMES = [
   'Mayer Chaim Chaikin', 'Chaim Chaikin', 'Yossi Gourarie', 'Sholom DovBer Huebner',
@@ -167,9 +166,10 @@ function stageSource(siteRoot, env = process.env) {
       content = content.replace(pattern, 'const LEGACY_CLASS_MIGRATION={et:[],wt:[]};');
     }
     if (relative === 'class-gallery/index.html') {
-      const pattern = /const PRESENCE_STUDENTS\s*=\s*\{[\s\S]*?\n\};/;
+      // The flat gallery embeds the real class lists (ROSTERS); staging gets empty ones.
+      const pattern = /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/;
       if (!pattern.test(content)) throw new Error('Cannot safely remove the embedded class-gallery student roster.');
-      content = content.replace(pattern, 'const PRESENCE_STUDENTS={};');
+      content = content.replace(pattern, "const ROSTERS={'B3 WT':[],'B3 ET':[]};");
     }
     if (relative === 'chazara/teacher.html') {
       const pattern = /ET=new Set\(\[[\s\S]*?\]\),WT=new Set\(\[[\s\S]*?\]\);/;
