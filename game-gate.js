@@ -242,6 +242,8 @@
     }
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
+    // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
+    if (isLock === true && gameId === "multiplayer-center") title = "Games are locked right now";
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
   }
