@@ -68,3 +68,10 @@ test('A Chossid is a Lamdan page: starts a draft for this Friday, saves as you e
     assert.match(r['.read'], /classIds/); assert.match(r.$week['.write'], /classIds/); assert.ok(r.$week['.validate']);
   }
 });
+
+test('the owner sees the weekly-marks reminder on the main Home page, only for the owner account', () => {
+  const j = read('owner-weekly-reminder.js');
+  assert.match(read('index.html'), /owner-weekly-reminder\.js/);
+  assert.match(j, /simcha5770@gmail\.com/); assert.match(j, /emailVerified !== true/); assert.match(j, /sync-to-nigri\/weekly-marks\.html\?class=/);
+  assert.doesNotMatch(j, /sync-marks|fetch\(/);
+});
