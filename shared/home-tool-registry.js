@@ -13,9 +13,9 @@
   var groups=[
     {id:"learn",icon:REBBE,title:"Chumash Cheder",subtitle:"Learn your posuk, then review it",extra:" island-main",tiles:[
       {id:"posuk-practice-scroll",title:"Posuk Practice Scroll",icon:"📜",href:"record_pesukim/student.html",teacherHref:"record_pesukim/teacher.html"},
-      {id:"posuk-practice-scroll",companion:true,title:"Chumash חידון",icon:"🧠",href:"record_pesukim/student.html?mode=quiz"},
-      {id:"posuk-practice-scroll",companion:true,title:"Mishnayos Practice",icon:"📖",href:"record-mishnayos/student.html",teacherHref:"record-mishnayos/teacher.html"},
-      {id:"posuk-practice-scroll",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
+      {id:"posuk-practice-scroll",key:"chumash-quiz",companion:true,title:"Chumash חידון",icon:"🧠",href:"record_pesukim/student.html?mode=quiz"},
+      {id:"posuk-practice-scroll",key:"record-mishnayos",companion:true,title:"Mishnayos Practice",icon:"📖",href:"record-mishnayos/student.html",teacherHref:"record-mishnayos/teacher.html"},
+      {id:"posuk-practice-scroll",key:"record-mishnayos-quiz",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
       {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara/index.html",teacherHref:"chazara/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
       {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/index.html",teacherHref:"shorashim/teacher.html"}]},
@@ -26,6 +26,7 @@
     {id:"more-learning",icon:"🕍",title:"Learning Beis Midrash",subtitle:"Halacha and Sefer HaMitzvos",teacherSubtitle:"Halacha, Sefer HaMitzvos, and Mishnayos",extra:"",tiles:[
       {id:"halacha",title:"Halacha",icon:"📔",href:"halacha/index.html?v=20261007-teacher-sync",teacherHref:"halacha/teacher.html"},
       {id:"sefer-hamitzvos",title:"Sefer HaMitzvos",icon:"📖",href:"sefer-hamitzvos/index.html"},
+      {id:"chayus-meter",title:"Chayus Meter",studentTitle:"Davening",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"}},
       {id:"mishnayos-practice",title:"Mishnayos Practice (classic)",icon:"🕍",href:"mishnayos/student.html",teacherHref:"mishnayos/teacher.html",studentHome:false}]},
     {id:"class",icon:"🏡",title:"Class Village",subtitle:"Your gallery and rewards",extra:"",tiles:[
       {id:"class-gallery",title:"Class Gallery",icon:"🖼️",href:"class-gallery/index.html"},
@@ -65,6 +66,7 @@
     {id:"chavrusa",icon:"👥",title:"Chavrusa of the Day",href:"chavrusa/index.html",grant:"chavrusa",audiences:["admin","teacher"]},
     {id:"name-picker",icon:"🎡",title:"Name Picker",href:"name-picker/index.html",grant:"name-picker",audiences:["admin","teacher"]},
     {id:"class-dashboard",icon:"📊",title:"Class Dashboard",href:"class-dashboard/index.html",audiences:["admin"]},
+    {id:"activity-history",icon:"🕘",title:"Activity History",href:"activity-history/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},
     {id:"vocab-progress",icon:"📚",title:"Vocabulary Progress",href:"word-bank/teacher.html",audiences:["teacher"],noPreview:false},
     {id:"nigri-sync",elId:"nigriSyncCard",idLast:true,cls:" nigri-hidden",icon:"🔄",title:"Sync to Nigri",href:"sync-to-nigri/index.html",audiences:["admin"]},
@@ -91,7 +93,7 @@
       if(!tiles.length)return;
       var cards=tiles.map(function(t){
         var href=opts.hrefFor?opts.hrefFor(t):t.href;
-        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc(t.title)+'</span></a>';
+        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(!teacher&&t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc((!teacher&&t.studentTitle)||t.title)+'</span></a>';
       }).join("\n");
       html+='<section class="game-group island-place'+g.extra+'" data-game-group="'+g.id+'"><div class="game-group-head"><span class="game-group-icon" aria-hidden="true">'+g.icon+'</span><div><div class="game-group-title">'+esc(g.title)+'</div><div class="game-group-subtitle">'+esc((teacher&&g.teacherSubtitle)||g.subtitle)+'</div></div></div><div class="game-group-grid">'+cards+'</div></section>';
     });
@@ -123,7 +125,7 @@
     {grant:"chazara",title:"Chazara recordings",icon:"🔁",href:"chazara/teacher.html"},
     {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html"},
     {grant:"posuk-practice-scroll",title:"Posuk recordings",icon:"📜",href:"record_pesukim/teacher.html"},
-    {grant:"student-rewards",title:"Point requests",icon:"🌟",href:"student-rewards/teacher.html"},
+    {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
   root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,esc:esc});

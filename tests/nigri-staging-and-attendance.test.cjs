@@ -4,7 +4,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('staging package blanks every Nigri page that holds the real roster or the shared key', () => {
   const src = read('staging/prepare-site.cjs');
-  for (const page of ['sync-to-nigri/school-marks.html', 'weekly-quiz/b3schoolmarksbridge.html', 'sync-to-nigri/chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html'])
+  for (const page of ['weekly-quiz/b3schoolmarksbridge.html', 'weekly-quiz/chossid-lamdan.html'])
     assert.ok(src.includes("'" + page + "'"), page);
   assert.match(src, /NIGRI_PAGES_DISABLED_IN_STAGING\.has\(relative\)/);
 });
@@ -18,12 +18,13 @@ test('staging package blanks the API_KEY too, swaps the Attendance roster, and a
   assert.match(src, /relative === 'guest-mode\.js'/);
 });
 
-test('Attendance opens only for the owner and signs in with Google before the old key', () => {
+test('Attendance opens for the owner and for teachers the Nigri school check allows; the shared key stays owner-only', () => {
   const html = read('sync-to-nigri/index.html');
   assert.match(html, /id="attendanceChoice" hidden/);
   assert.match(html, /r\.reason === 'owner'/);
-  assert.match(html, /if \(!attendanceOwner\) return;/);
-  assert.match(html, /NigriAuth\.request\("\/sync-points"[\s\S]*?API_KEY\)/);
+  assert.match(html, /if \(!attendanceAllowed\) return;/);
+  assert.match(html, /NigriAuth\.request\("\/sync-points"[\s\S]*?attendanceOwner \? API_KEY : null\)/);
   assert.doesNotMatch(html, /"X-Sync-Key"\s*:/);
-  assert.match(html, /href="school-marks\.html"/);   // teachers still reach School Marks
+  assert.match(html, /href="weekly-marks.html"/); assert.match(html, /href="chossid-lamdan.html"/); assert.match(html, /href="classtime.html"/);
+  assert.doesNotMatch(html, /school-marks.html/);
 });

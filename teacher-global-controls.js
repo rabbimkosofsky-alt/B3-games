@@ -11,7 +11,7 @@
 
   var loader = document.currentScript;
   var base = new URL('./', loader && loader.src || location.href);
-  var API = null, bar = null, select = null, lock = null, follow = null, pointer = null;
+  var API = null, bar = null, classBtn = null, classMenu = null, select = null, lock = null, follow = null, pointer = null;
   var homeFollow = null, homePointer = null, modal = null, modalTitle = null, modalClassSelect = null;
   var accessFrame = null, followFrame = null, activePanel = '';
   var classes = [], selected = '', identity = 0, authorized = false;
@@ -92,13 +92,13 @@
     if (!modal.hidden && pending === which) { closePanel(); return; }
     closePanel();
     pending = which;
-    modalTitle.textContent = which === 'access' ? '🔒 Class Locks' : which === 'follow' ? '👣 Follow the Teacher' : '👆 Class Pointer';
+    modalTitle.textContent = which === 'access' ? '🔒 Class Access' : which === 'follow' ? '👣 Follow the Teacher' : '👆 Class Pointer';
     accessFrame.hidden = true; followFrame.hidden = true;
     popoutBtn.hidden = true;
     if (modalClassSelect) modalClassSelect.value = '';
     chooser.replaceChildren(el('h2', '', 'Which class?'), el('p', '', 'Choose a class to continue.'));
     var last = getPreferred(), list = el('div', 'ftt-quick-classes');
-    classes.forEach(function(row) {
+    pickableClasses().forEach(function(row) {
       var btn = el('button', '', row.name + (row.id === last ? ' (last used)' : ''));
       btn.type = 'button';
       btn.addEventListener('click', function() { updatePanelClass(row.id); });
@@ -120,16 +120,104 @@
       if (onPointerPage()) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
     });
   }
+  function gateApi() { return window.B3ClassGate || null; }
+  // The owner's class lists show only B3 ET and B3 WT; the class already chosen always stays listed.
+  function pickableClasses() {
+    var g = gateApi(); if (!g) return classes;
+    var ok = g.pickable(classes.map(function(r) { return r.id; }));
+    return classes.filter(function(r) { return ok.indexOf(r.id) >= 0 || r.id === selected; });
+  }
+  // The teacher's site-wide class (single class only; 'all' is not a class a panel can act on).
+  function siteClass() {
+    var g = gateApi(); if (!g) return '';
+    var id = g.getSite();
+    if (id === 'all') id = g.getLast();
+    return classIsValid(id) ? id : '';
+  }
   function getPreferred() {
     try { return localStorage.getItem('b3ControlClass') || ''; } catch (_) { return ''; }
   }
+  // A choice made inside a quick panel is for that panel only. The class button
+  // (switchClass) is what changes the class for the whole site.
   function remember(id) {
     selected = id;
     try { localStorage.setItem('b3ControlClass', id); } catch (_) {}
   }
+  function className(id) {
+    var row = classes.find(function(c) { return c.id === id; });
+    var g = gateApi();
+    return g ? g.label(id, row && row.name) : (row ? row.name : String(id).toUpperCase());
+  }
+  // What the class button shows: the class this page is actually on.
+  function pageClass() {
+    var g = gateApi();
+    var linked = new URLSearchParams(location.search).get('class') || '';
+    var saved = g ? g.getSite() : '';
+    if (g && g.effective) {
+      // This page uses the class gate: show the site-wide class (or what the page fell back to).
+      if (classIsValid(saved)) return saved;
+      if (saved === 'all' && g.allowAll) return 'all';
+      return g.effective;
+    }
+    if (classIsValid(linked)) return linked;
+    if (saved === 'all' || classIsValid(saved)) return saved;
+    return '';
+  }
+  // A class named in the page link (?class=) is the teacher's class for the whole site.
+  function adoptLinkClass() {
+    var g = gateApi();
+    var linked = new URLSearchParams(location.search).get('class') || '';
+    // (Where the choice is "All classes", a link to the latest single class is just that page's fallback.)
+    if (g && classIsValid(linked) && g.getSite() !== linked && !(g.getSite() === 'all' && linked === g.getLast())) g.setSite(linked);
+  }
+  function syncClassButton() {
+    if (!classBtn) return;
+    var id = pageClass();
+    classBtn.textContent = '🏫 ' + (id ? className(id) : 'Choose class') + ' ▾';
+    classBtn.title = onPointerPage() ? 'The class cannot change during a live lesson' : 'Class for every teacher page. Click to switch.';
+    classBtn.disabled = onPointerPage();
+    classBtn.setAttribute('aria-label', 'Class: ' + (id ? className(id) : 'none chosen') + '. Switch class for all teacher pages.');
+  }
+  function closeClassMenu() {
+    if (classMenu) classMenu.hidden = true;
+    if (classBtn) classBtn.setAttribute('aria-expanded', 'false');
+  }
+  function switchClass(id) {
+    var g = gateApi();
+    closeClassMenu();
+    if (!g || (id !== 'all' && !classIsValid(id))) return;
+    if (id === pageClass()) return;
+    g.setSite(id);
+    // A page that follows the choice live (Teacher Home) does not need a reload.
+    if (window.__b3ClassLive) { syncClassButton(); return; }
+    var url = new URL(location.href);
+    if (id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
+    location.assign(url.href);
+  }
+  function openClassMenu() {
+    if (!classMenu || onPointerPage()) return;
+    if (!classMenu.hidden) { closeClassMenu(); return; }
+    var g = gateApi(), current = pageClass();
+    classMenu.replaceChildren();
+    var shown = classes.map(function(row) { return row.id; });
+    if (g) shown = g.pickable(shown);
+    var list = shown.map(function(id) { return {id: id, text: className(id)}; });
+    if (g && (g.allowAll || window.__b3ClassLive)) list.push({id: 'all', text: 'All classes'});
+    list.forEach(function(item) {
+      var b = el('button', '', item.text + (item.id === current ? ' ✓' : ''));
+      b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(item.id === current));
+      b.addEventListener('click', function() { switchClass(item.id); });
+      classMenu.appendChild(b);
+    });
+    var r = classBtn.getBoundingClientRect();
+    classMenu.style.top = Math.round(r.bottom + 6) + 'px';
+    classMenu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 200))) + 'px';
+    classMenu.hidden = false;
+    classBtn.setAttribute('aria-expanded', 'true');
+    var first = classMenu.querySelector('button'); if (first) first.focus();
+  }
   function chosenLabel() {
-    var row = classes.find(function(c) { return c.id === currentClass(); });
-    return row ? row.name : currentClass().toUpperCase();
+    return className(currentClass());
   }
   function classUrl(path, classId, options) {
     var url = new URL(path, base);
@@ -150,24 +238,9 @@
     if (homeFollow) homeFollow.setAttribute('aria-expanded', 'false');
     if (lock) lock.setAttribute('aria-expanded', 'false');
   }
-  // Choosing a class in the bar counts as opening it: with no schedule covering right now, the teacher who most recently
-  // opened a class is the one who has it (and so can start timed unlocks). At most once every 5 minutes per class.
-  var openedPing = {};
-  function touchClass(id) {
-    var now = Date.now();
-    if (!authorized || !ID.test(id) || now - (openedPing[id] || 0) < 5 * 60 * 1000) return;
-    openedPing[id] = now;
-    try {
-      var user = firebase.auth().currentUser; if (!user) return;
-      user.getIdToken().then(function(token) {
-        return fetch('https://us-central1-b3-games.cloudfunctions.net/studentLocks', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ classId: id, action: 'opened' }) });
-      }).catch(function() { /* the Locks panel records it too */ });
-    } catch (e) { /* not signed in */ }
-  }
   function updatePanelClass(id) {
     if (!classes.some(function(row) { return row.id === id; })) return;
     remember(id);
-    touchClass(id);
     if (select) select.value = id;
     syncPointerButtons();
     if (modalClassSelect) modalClassSelect.value = id;
@@ -193,12 +266,12 @@
     if (chooser) chooser.hidden = true;
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
-    modalTitle.textContent = which === 'access' ? '🔒 Class Locks' : '👣 Follow the Teacher';
+    modalTitle.textContent = which === 'access' ? '🔒 Class Access' : '👣 Follow the Teacher';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
     if (which === 'access') {
-      applySource(accessFrame, classUrl('class-locks/index.html', id, {embed:'1'}));   // every feature's lock, schedules and timed unlocks
+      applySource(accessFrame, classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the one Class Access panel
     } else {
       // Keep an already-running Follow session alive while its panel is closed.
       // Changing class is intentional: its original controller stops on unload.
@@ -290,6 +363,13 @@
       '#fttTeacherQuickBar.docked #fttTeacherQuickLock{background:#1f2937;box-shadow:0 0 0 1px #ffffff66}',
       '#fttTeacherQuickBar.docked button[aria-expanded=true],#fttTeacherQuickBar.docked button[aria-current=page]{background:#dbeafe;color:#1e3a8a}',
       '#fttTeacherQuickBar label{font-size:13px;font-weight:800}',
+      '#fttTeacherQuickBar #fttTeacherClassBtn{width:auto;height:34px;padding:0 12px;background:#e0f2fe;color:#075985;font:800 14px Arial;white-space:nowrap}',
+      '#fttTeacherQuickBar #fttTeacherClassBtn:disabled{cursor:default;opacity:.8}',
+      '#fttTeacherQuickBar.docked #fttTeacherClassBtn{height:30px;font-size:13px;background:#ffffff26;color:#fff}',
+      '#fttTeacherClassMenu{position:fixed;z-index:100400;min-width:170px;max-height:70vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 12px 36px #0f172a40;padding:6px;display:flex;flex-direction:column;gap:2px;font-family:Arial,sans-serif}',
+      '#fttTeacherClassMenu[hidden]{display:none!important}',
+      '#fttTeacherClassMenu button{width:auto;height:auto;border:0;background:#fff;color:#1e293b;text-align:left;padding:10px 12px;border-radius:9px;font:700 15px Arial;cursor:pointer;display:block}',
+      '#fttTeacherClassMenu button:hover,#fttTeacherClassMenu button:focus-visible,#fttTeacherClassMenu button[aria-checked=true]{background:#e0f2fe;outline:none}',
       '#fttTeacherQuickBar select{max-width:170px;min-width:130px;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;color:#1e293b;background:#fff;font:700 14px Arial}',
       '#fttTeacherQuickBar button,.ftt-home-follow{border:0;border-radius:999px;width:34px;height:34px;padding:0;background:#f0ebff;color:#5c4592;font:800 18px Arial;cursor:pointer;white-space:nowrap;display:inline-grid;place-items:center}',
       '#fttTeacherQuickBar #fttTeacherQuickLock{background:#1f2937;color:white}',
@@ -320,15 +400,24 @@
     bar.setAttribute('aria-label', 'Teacher class, Follow and Class Pointer controls');
     var label = el('label', '', 'Class'); label.htmlFor = 'fttTeacherQuickClass';
     select = el('select'); select.id = 'fttTeacherQuickClass'; select.setAttribute('aria-label','Teaching class');
-    lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','Open Class Locks'); lock.type = 'button'; lock.title = 'Lock or unlock features for the selected class'; lock.setAttribute('aria-expanded','false');
+    lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','Open Class Access'); lock.type = 'button'; lock.title = 'Open Class Access for the selected class'; lock.setAttribute('aria-expanded','false');
     follow = el('button', '', '👣'); follow.setAttribute('aria-label','Open or close Follow the Teacher'); follow.type = 'button'; follow.title = 'Open or close Follow the Teacher'; follow.setAttribute('aria-expanded','false');
     pointer = el('button', '', '👆'); pointer.id = 'fttTeacherQuickPointer'; pointer.type = 'button';
     pointer.setAttribute('aria-label','Open Class Pointer for the selected class'); pointer.title = 'Open Class Pointer for the selected class';
     var grip = el('span', 'ftt-quick-grip', '⋮⋮'); grip.setAttribute('role','button'); grip.tabIndex = 0;
     grip.title = 'Drag to move these buttons. Double-click to put them back.';
     grip.setAttribute('aria-label','Move the teacher buttons. Use the arrow keys, or drag. Press Home to put them back.');
-    bar.append(grip, lock, follow, pointer);
-    document.body.appendChild(bar);
+    classBtn = el('button', '', '🏫 Choose class ▾'); classBtn.id = 'fttTeacherClassBtn'; classBtn.type = 'button';
+    classBtn.setAttribute('aria-haspopup', 'menu'); classBtn.setAttribute('aria-expanded', 'false');
+    classMenu = el('div'); classMenu.id = 'fttTeacherClassMenu'; classMenu.hidden = true; classMenu.setAttribute('role', 'menu');
+    classMenu.setAttribute('aria-label', 'Switch class for every teacher page');
+    classBtn.addEventListener('click', openClassMenu);
+    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && e.target !== classBtn && !classMenu.contains(e.target)) closeClassMenu(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
+    window.addEventListener('b3-class-changed', syncClassButton);
+    window.addEventListener('b3-class-names', function(){ syncClassButton(); });
+    bar.append(grip, classBtn, lock, follow, pointer);
+    document.body.appendChild(bar); document.body.appendChild(classMenu);
     setupMove(grip);
     setInterval(dock, 500); dock();
     select.addEventListener('change', function () { updatePanelClass(select.value); });
@@ -359,7 +448,7 @@
     modal.addEventListener('click',function(e){if(e.target===modal)closePanel();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)closePanel();});
     popout.addEventListener('click',function(){
-      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):classUrl('class-locks/index.html',currentClass());
+      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):classUrl('admin.html',currentClass(),{tab:'access'});
       openWindow(url,'_blank',true);
     });
   }
@@ -367,14 +456,14 @@
     if (!select) return;
     select.replaceChildren();
     var blank = el('option','','Choose a class\u2026'); blank.value=''; select.appendChild(blank);
-    classes.forEach(function(row){
+    pickableClasses().forEach(function(row){
       var opt = el('option','',row.name); opt.value=row.id;select.appendChild(opt);
     });
     select.value = selected;
     if (modalClassSelect) {
       modalClassSelect.replaceChildren();
       var blank2 = el('option','','Choose a class\u2026'); blank2.value=''; modalClassSelect.appendChild(blank2);
-      classes.forEach(function(row) { var opt = el('option','',row.name);opt.value=row.id;modalClassSelect.appendChild(opt); });
+      pickableClasses().forEach(function(row) { var opt = el('option','',row.name);opt.value=row.id;modalClassSelect.appendChild(opt); });
       modalClassSelect.value = selected;
     }
   }
@@ -422,7 +511,7 @@
     if (window.FTTAnnotate) { window.FTTAnnotate.setRole('teacher'); return; }
     if (annotateLoading) return;
     annotateLoading = document.createElement('script');
-    annotateLoading.src = new URL('class-pointer-prototype/annotation-toolbar.js?v=hlshapes1', base).href;
+    annotateLoading.src = new URL('class-pointer-prototype/annotation-toolbar.js?v=20261130-perf1', base).href;
     annotateLoading.async = true;
     annotateLoading.onload = function() { if (authorized && window.FTTAnnotate) window.FTTAnnotate.setRole('teacher'); };
     annotateLoading.onerror = function() { annotateLoading = null; };
@@ -432,6 +521,7 @@
     teacherAnnotate(false);
     authorized = false; identity++; classes = []; selected = '';
     if (bar) bar.hidden = true;
+    closeClassMenu();
     if (homeFollow) {homeFollow.remove();homeFollow=null;}
     if (homePointer) {homePointer.remove();homePointer=null;}
     if (accessFrame) accessFrame.removeAttribute('src');
@@ -454,8 +544,12 @@
           return {id:id,name:(id==='et'||id==='wt')?id.toUpperCase():String(all[id].name||id)};
         });
       } else {
-        rows = (access.classIds||[]).filter(function(id){return ID.test(id);}).map(function(id){
-          return {id:id,name:(id==='et'||id==='wt')?id.toUpperCase():id};
+        var own = (access.classIds||[]).filter(function(id){return ID.test(id) && id !== '*';});
+        var names = await Promise.all(own.map(function(id){
+          return db.ref('b3Games/workspaces/'+workspace+'/classes/'+id+'/name').once('value').then(function(s){return s.val();}).catch(function(){return null;});
+        }));
+        rows = own.map(function(id,i){
+          return {id:id,name:(id==='et'||id==='wt')?id.toUpperCase():String(names[i]||id)};
         });
       }
       if (serial !== identity) return;
@@ -468,14 +562,15 @@
       var requested = new URLSearchParams(location.search).get('class');
       var preferred = getPreferred();
       var ids=rows.map(function(row){return row.id;});
-      // Never start on a class quietly: only a class named in the link is
-      // pre-selected; otherwise the bar shows "Choose a class\u2026".
-      selected = ids.includes(requested) ? requested : '';
+      // The panels act on the class in the link, else the teacher's site-wide class.
       authorized=true;
       teacherAnnotate(true);
+      selected = ids.includes(requested) ? requested : siteClass();
+      adoptLinkClass();
       setupUi();
       syncClassPicker();
       syncHomeButton(access);
+      syncClassButton();
     } catch(e) {
       if (serial===identity) reset();
       console.warn('Teacher quick controls unavailable:',e);
@@ -487,7 +582,9 @@
       changes.forEach(function(change) {
         Array.prototype.forEach.call(change.removedNodes, function(node) {
           if (node.id !== 'b3ClassGate') return;
-          try { gateClass = localStorage.getItem('b3LastConfirmedClass') || ''; } catch (_) { gateClass = ''; }
+          var g = gateApi();
+          gateClass = g && g.effective && g.effective !== 'all' ? g.effective : '';
+          syncClassButton();
         });
       });
     }).observe(document.body, {childList:true});
@@ -507,6 +604,11 @@
     if (!window.B3SiteSettings && !Array.from(document.scripts).some(function(s){return /(?:^|\/)site-settings\.js(?:\?|$)/.test(s.src||'');})) {
       var script=el('script');script.src=new URL('site-settings.js?v=20261020-quickbar',base).href;
       document.head.appendChild(script);
+    }
+    // The shared class gate holds the site-wide class; load it where the page has not.
+    if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
+      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261126-site-class',base).href;
+      gs.onload=function(){if(authorized){adoptLinkClass();if(!selected)selected=siteClass();syncClassButton();}};document.head.appendChild(gs);
     }
     var ticker=setInterval(ready,100);
     ready();

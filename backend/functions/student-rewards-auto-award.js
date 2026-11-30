@@ -5,11 +5,17 @@ const rtdb = admin.database();
 
 const teacherClassScope=require("./teacher-class-scope");
 const rewardsStore=require('./rewards-store.cjs');
+const balanceCore=require('./rewards-balance-core.cjs');
+const chayusPoints=require('./chayus-points-core.cjs');
+const shorashimWords=require('./shorashim-words-core.cjs');
 const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
+const classRewardCharge=require('./class-reward-charge-core.cjs');
 const rashiCore=require('./rashi-recording-core.cjs');
 const chazaraCap=require('./chazara-cap-core.cjs');
 const posukReviewCore=require('./posuk-review-core.cjs');
+const submissionOpenCore=require('./submission-open-core.cjs');
+const letterMarks=require('./rashi-letter-marks-core.cjs');
 const SR_ROOT = "studentRewards";
 const ADMIN_EMAIL = "simcha5770@gmail.com";
 const POINTS = Object.freeze({
@@ -134,11 +140,11 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
-    const scope=await teacherClassScope.roster(get,{authorized:true,role:'teacher',classIds},classId,act.startsWith('rashi-')?'rashi-letters':act.startsWith('posuk-')?'posuk-practice-scroll':'chazara');
+    const scope=await teacherClassScope.roster(get,{authorized:true,role:'teacher',classIds},classId,act.startsWith('rashi-')?'rashi-letters':act.startsWith('posuk-')?'posuk-practice-scroll':act.startsWith('chayus-')?(['et','wt'].includes(classId)?'chazara':'chayus-meter'):'chazara');
     return {ok:true,email,decoded,owner:false,scope};
   }catch(err){
     console.warn("Teacher token verification failed",err);
@@ -150,8 +156,9 @@ async function authorizeChazaraAction(teacher,body){
  if(!teacher.scope)return;
  const scope=teacher.scope,action=body.action;
  if(action==='list-chazara-pending')return;
+ if(String(action).startsWith('chayus-'))return; // read-only; the handler uses the selected class roster
  if(String(action).startsWith('rashi-'))return; // the Rashi handlers check class scope themselves
- if(action==='posuk-grade'||action==='posuk-delete')return; // posuk-review-core checks the student against this scope
+ if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks')return; // posuk-review-core checks the student against this scope
  if(action==='repair-shorashim-recording'){
    if(!scope.students?.[body.studentId])throw Object.assign(new Error('Student is outside your class.'),{code:403});
    return;
@@ -172,11 +179,35 @@ async function authorizeChazaraAction(teacher,body){
 }
 
 
+// ---------- Open for sending: practice-only unless the teacher opened the item ----------
+// A boy can always record, listen and practice. He can only SEND to the teacher when the item is open for him
+// (for his class or for him alone). This is the real check; the pages only mirror it.
+const SEND_CLOSED_MESSAGE='Your teacher has not opened this for sending yet. You can still record and practice it, but it cannot be sent.';
+async function submissionOpenConfig(classId){
+  return (await rtdb.ref(`b3Games/workspaces/b3-2026/classes/${classId}/submissionOpen`).get()).val()||{};
+}
+// Student page: what is open for me, with names, and (optionally) whether one posuk selection is open.
+async function submissionOpenStatus(req,res,body){
+  const kind=body.kind==='rashi'?'rashi':'posuk';
+  const student=await requirePracticeStudent(req,kind==='rashi'?rashiCore.RASHI_SOURCE:posukReviewCore.SOURCES.submit);
+  if(!student.ok)return res.status(student.status||401).json({error:student.error});
+  const config=await submissionOpenConfig(student.classId);
+  const out={ok:true,...submissionOpenCore.publicStatus(config,student.studentId,rashiCore.sectionLabel)};
+  if(kind==='rashi'){
+    out.sections=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(config,student.studentId,id)]));
+  }else if(body.selectionKey){
+    const sel=posukReviewCore.posukKeysForSelection(String(body.selectionKey));
+    out.selectionOpen=!!sel&&submissionOpenCore.isPosukOpen(config,student.studentId,sel.keys);
+  }
+  return res.status(200).json(out);
+}
+
 // ---------- Rashi Letters reading recordings (2026-10-23) ----------
 const RASHI_BUCKET='b3-games.firebasestorage.app';
 const rashiRecordRef=(studentId,sectionId)=>rtdb.ref(`rashiLetters/recordings/${studentId}/${sectionId}`);
 const RASHI_DAILY_LIMIT=3;
-const rashiDate=()=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const row=Object.fromEntries(parts.map(p=>[p.type,p.value]));return `${row.year}-${row.month}-${row.day}`;};
+const rashiDateOf=ms=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ms));const row=Object.fromEntries(parts.map(p=>[p.type,p.value]));return `${row.year}-${row.month}-${row.day}`;};
+const rashiDate=()=>rashiDateOf(Date.now());
 const rashiDailyRef=(studentId,date)=>rtdb.ref(`rashiLetters/dailySubmissions/${studentId}/${date}`);
 async function rashiDailyCount(studentId,date){return Number((await rashiDailyRef(studentId,date).get()).val()?.count)||0;}
 async function rashiReserveDaily(studentId,date){
@@ -202,6 +233,7 @@ async function rashiStudentSubmit(req,res){
   const {studentId,classId}=student;
   const sectionId=String(req.query.section||'');
   if(!rashiCore.isSection(sectionId))return res.status(400).json({error:'Unknown Rashi section.'});
+  if(!submissionOpenCore.isRashiOpen(await submissionOpenConfig(classId),studentId,sectionId))return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
   const rewardStudentId=await resolveRewardStudentId(studentId);
   if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
   // For Vayeira, the server supplies the canonical entire passage, never client-provided text.
@@ -210,10 +242,10 @@ async function rashiStudentSubmit(req,res){
   const label=rashiCore.sectionLabel(sectionId);
   const makeRequest=record=>createPendingRequest({requestId:record.requestId,rewardStudentId,studentId,source:rashiCore.RASHI_SOURCE,
     amount:rashiCore.RASHI_POINTS,reason:`Rashi Letters reading — ${label}`,
-    record:{sectionId,attemptId:record.attemptId,recordingPath:record.storagePath,workspaceClassId:classId,words:record.words||[]}});
+    record:{sectionId,attemptId:record.attemptId,recordingPath:record.storagePath,workspaceClassId:classId,words:record.words||[],v2:!!record.v2}});
   // 1. Already waiting or approved: never upload or create anything new.
   const existing=(await rashiRecordRef(studentId,sectionId).get()).val();
-  if(existing&&existing.status!=='rejected'){
+  if(existing&&!rashiCore.canSendAgain(existing)){
     let status=String(existing.status||'pending');
     if(status==='pending'){
       const made=await makeRequest(existing); // repairs a request that never got saved
@@ -242,7 +274,7 @@ async function rashiStudentSubmit(req,res){
   try{await file.save(audio,{resumable:false,contentType:type,metadata:{cacheControl:'private, max-age=0'}});}
   catch(err){await rashiReleaseDaily(studentId,dailyDate);throw err;}
   const requestId=rashiCore.requestIdFor(studentId,sectionId,attemptId);
-  const seed={sectionId,attemptId,requestId,storagePath,studentId,classId,words,durationMs,sizeBytes:audio.length,contentType:type,status:'pending',attempt:1,createdAt:Date.now()};
+  const seed={sectionId,attemptId,requestId,storagePath,studentId,classId,words,durationMs,sizeBytes:audio.length,contentType:type,status:'pending',attempt:1,createdAt:Date.now(),v2:true,submitCost:rashiCore.SUBMIT_COST};
   // 3. Claim the one slot for this student+section (only if nothing is
   //    pending/approved). A double-click loses here and its upload is removed.
   let claimed=null,blockedBy=null;
@@ -267,7 +299,11 @@ async function rashiStudentSubmit(req,res){
   if(claimed.previousAttemptId&&existing)await rtdb.ref(`rashiLetters/recordingHistory/${studentId}/${sectionId}/${existing.attemptId}`).set(existing).catch(()=>{});
   // 4. The points request (deterministic id, so a retry never doubles it).
   await makeRequest(claimed);
-  return res.status(200).json({ok:true,status:'pending',sectionId,attempt:claimed.attempt,dailyCount:await rashiDailyCount(studentId,dailyDate),dailyLimit:RASHI_DAILY_LIMIT});
+  // 5. The 2-point cost of sending, taken once (deterministic id, so a retry never charges twice).
+  const charge=await rashiPostPoints({requestId:`rashisubmit_${studentId}_${attemptId}`.slice(0,220),rewardStudentId,studentId,amount:-rashiCore.SUBMIT_COST,
+    reason:`Rashi Letters reading sent — ${label}`,record:{sectionId,attemptId}}).catch(err=>{console.warn('Rashi submit charge failed',err);return {ok:false};});
+  await rashiRecordRef(studentId,sectionId).transaction(cur=>cur&&cur.attemptId===attemptId?{...cur,submitCharged:!!charge.ok,rewardStudentId}:cur).catch(()=>{});
+  return res.status(200).json({ok:true,status:'pending',pointsCharged:charge.ok?rashiCore.SUBMIT_COST:0,sectionId,attempt:claimed.attempt,dailyCount:await rashiDailyCount(studentId,dailyDate),dailyLimit:RASHI_DAILY_LIMIT});
 }
 // Student asks for the status of every section (one call, no polling).
 async function rashiStudentStatus(req,res){
@@ -284,26 +320,59 @@ async function rashiStudentStatus(req,res){
     }
     sections[sectionId]=rashiCore.publicStatus(record,reqStatus);
   }
-  return res.status(200).json({ok:true,sections,dailyCount:await rashiDailyCount(student.studentId,rashiDate()),dailyLimit:RASHI_DAILY_LIMIT});
+  const openConfig=await submissionOpenConfig(student.classId);
+  const open=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(openConfig,student.studentId,id)]));
+  return res.status(200).json({ok:true,sections,open,dailyCount:await rashiDailyCount(student.studentId,rashiDate()),dailyLimit:RASHI_DAILY_LIMIT});
+}
+// A student's own running letter scores (which letters he still needs to practice), worked out from his graded readings.
+async function rashiStudentLetters(req,res){
+  const student=await requirePracticeStudent(req,rashiCore.RASHI_SOURCE);
+  if(!student.ok)return res.status(student.status||401).json({error:student.error});
+  const rows=(await rtdb.ref(`rashiLetters/recordings/${student.studentId}`).get()).val()||{};
+  const letters={};let readings=0;
+  for(const record of Object.values(rows)){
+    if(!record||!record.letterReview)continue;
+    letterMarks.addLetters(letters,record.letterReview.letters);readings++;
+  }
+  return res.status(200).json({ok:true,letters,readings});
 }
 async function rashiTeacherList(teacher){
   const scope=teacher.scope;
   const all=(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
-  const bucket=admin.storage().bucket(RASHI_BUCKET),rows=[];
+  const bucket=admin.storage().bucket(RASHI_BUCKET),pending=[],decided=[];
+  // Is each recording for an item that is open for sending right now? (Sent recordings always stay on the list.)
+  const openConfigs=new Map();
+  const openFor=async(classId,studentId,sectionId)=>{
+    if(!classId||!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId)))return false;
+    if(!openConfigs.has(classId))openConfigs.set(classId,submissionOpenConfig(classId).catch(()=>({})));
+    return submissionOpenCore.isRashiOpen(await openConfigs.get(classId),studentId,sectionId);
+  };
   for(const [id,item] of Object.entries(all)){
-    if(!isRashiRequest(item)||item.status!=='pending')continue;
+    if(!isRashiRequest(item))continue;
     if(scope&&!teacherClassScope.recordAllowed(scope,item.practiceStudentId,item))continue;
+    if(item.status==='pending')pending.push([id,item]);
+    else if(item.status==='approved'||item.status==='rejected')decided.push([id,item]);
+  }
+  const rowFor=async(id,item,wantGraded)=>{
     const record=(await rashiRecordRef(item.practiceStudentId,item.sectionId).get()).val();
-    if(!record||record.attemptId!==item.attemptId||!record.storagePath)continue;
+    if(!record||record.attemptId!==item.attemptId||!record.storagePath)return null;
+    if(wantGraded&&!record.letterReview)return null;
     let audioUrl=null;
     try{[audioUrl]=await bucket.file(record.storagePath).getSignedUrl({action:'read',expires:Date.now()+60*60*1000});}catch(err){console.warn('Rashi recording URL failed',err);}
     const info=scope?.students?.[item.practiceStudentId];
-    rows.push({id,studentId:item.practiceStudentId,studentName:item.studentName||info?.name||item.practiceStudentId,
+    const sendOpen=await openFor(item.workspaceClassId||info?.classId,item.practiceStudentId,item.sectionId);
+    return {id,sendOpen,studentId:item.practiceStudentId,studentName:item.studentName||info?.name||item.practiceStudentId,
       classId:item.workspaceClassId||info?.classId||'',className:info?.className||item.workspaceClassId||'',sectionId:item.sectionId,
       sectionLabel:rashiCore.sectionLabel(item.sectionId),words:record.words||[],attempt:record.attempt||1,createdAt:item.createdAt||record.createdAt||0,
-      durationMs:record.durationMs||0,amount:item.amount,audioUrl});
-  }
-  return rows.sort((a,b)=>Number(b.createdAt)-Number(a.createdAt));
+      durationMs:record.durationMs||0,amount:item.amount,audioUrl,
+      v2:!!record.v2,letterReview:record.letterReview||null,gradedAt:record.gradedAt||null};
+  };
+  const rows=(await Promise.all(pending.map(([id,item])=>rowFor(id,item,false)))).filter(Boolean);
+  // The newest graded readings stay on screen so the teacher can change a grade.
+  decided.sort((a,b)=>Number(b[1].reviewedAt||0)-Number(a[1].reviewedAt||0));
+  const recent=(await Promise.all(decided.slice(0,60).map(([id,item])=>rowFor(id,item,true)))).filter(Boolean)
+    .sort((a,b)=>Number(b.gradedAt||0)-Number(a.gradedAt||0)).slice(0,30);
+  return {requests:rows.sort((a,b)=>Number(b.createdAt)-Number(a.createdAt)),recent};
 }
 // Teachers may only act on a Rashi recording from a class they manage.
 async function rashiAuthorizeRequest(teacher,requestId){
@@ -312,6 +381,152 @@ async function rashiAuthorizeRequest(teacher,requestId){
   if(!isRashiRequest(item))throw Object.assign(new Error('This is not a Rashi recording.'),{code:403});
   if(teacher.scope&&!teacherClassScope.recordAllowed(teacher.scope,item.practiceStudentId,item))throw Object.assign(new Error('This recording does not belong to your selected class.'),{code:403});
   return item;
+}
+
+// ---------- Rashi letter marks (2026-11-22) ----------
+// Sending a recording costs 2 points. The teacher taps the letters that were not recognized; the text is split into 5
+// equal parts and each part with no missed letter earns 1 point (perfect = 5). The teacher can change the marks any
+// number of times: the server pays or takes back only the difference, so nothing is ever paid twice.
+// Same unclamped posting as Posuk Practice: the submit charge may take a balance below zero.
+async function rashiPostPoints({requestId,rewardStudentId,studentId,amount,reason,record}){
+  const ref=rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`);
+  const info=await studentInfo(rewardStudentId);
+  const claimId=`${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const seed={id:requestId,status:'processing',automatic:true,amount,source:'rashi-letters-submit',reason,practiceStudentId:studentId,studentId,
+    rewardStudentId,studentName:info.name,classId:info.classId,createdAt:Date.now(),claimId,...record};
+  const tx=await ref.transaction(cur=>cur?undefined:seed);
+  if(!tx.committed||tx.snapshot.val()?.claimId!==claimId){
+    const existing=(await ref.get()).val()||{};
+    return {ok:true,newlyPosted:false,status:existing.status||'approved'};
+  }
+  const bal=await balanceCore.change(rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`),amount);
+  if(!bal.committed){await ref.update({status:'error',lastError:'Balance update did not commit'});return {ok:false,error:'Could not update the point balance.'};}
+  const balanceAfter=Number(bal.snapshot.val()||0);
+  await ref.update({status:'approved',actualAmount:amount,balanceAfter,approvedAutomatically:true,reviewedBy:'Rashi Letters',reviewedAt:Date.now()});
+  return {ok:true,newlyPosted:true,balanceAfter};
+}
+// The weekly Nigri mark input for one graded reading: percent of its letters read correctly, weighted by letter count.
+// Readings graded before letter marks existed keep their old 0-100 grade (no weight).
+function rashiMarkOf(record){
+  const review=record&&record.letterReview;
+  if(review&&Number(review.total)>0)return {grade:Math.round((Number(review.total)-Number(review.missedCount||0))/Number(review.total)*100),weight:Number(review.total)};
+  if(record&&typeof record.grade==='number'&&Number.isFinite(record.grade))return {grade:record.grade};
+  return null;
+}
+async function rashiLetterMarks(teacher,body){
+  const item=await rashiAuthorizeRequest(teacher,body.requestId);
+  const requestId=String(body.requestId);
+  const recRef=rashiRecordRef(item.practiceStudentId,item.sectionId);
+  const record=(await recRef.get()).val();
+  if(!record||record.requestId!==requestId||record.attemptId!==item.attemptId)
+    throw Object.assign(new Error('The student has already sent a newer recording, so this one cannot be graded any more. Press Refresh.'),{code:409});
+  const scored=letterMarks.score((Array.isArray(record.words)?record.words:[]).join(' '),body.missed);   // 400 if a marked letter is not in the text
+  // Points earned on earlier sends of this section are not paid again: this send pays only what it adds.
+  const prior=Math.max(0,Number(record.priorPoints)||0);
+  const target=Math.max(0,scored.points-prior);
+  const reqRef=rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`);
+  let before=null;
+  const lock=await reqRef.transaction(cur=>{
+    if(cur===null)return null;
+    if(!isRashiRequest(cur)||cur.status==='processing'||!['pending','approved','rejected'].includes(cur.status))return;
+    const paid=typeof cur.pointsPaid==='number'?cur.pointsPaid:(cur.status==='approved'?(Number(cur.actualAmount??cur.amount)||0):0);
+    before={status:cur.status,paid};
+    return {...cur,status:'processing',reviewedBy:teacher.email,reviewStartedAt:Date.now(),gradeFromStatus:cur.status};
+  });
+  if(!lock.committed||!before)throw Object.assign(new Error('The marks are being saved right now. Please try again in a moment.'),{code:409});
+  const rewardStudentId=String((lock.snapshot.val()||{}).rewardStudentId||'');
+  const restore=async msg=>{await reqRef.update({status:before.status,reviewStartedAt:null,gradeFromStatus:null,lastError:msg});};
+  const delta=target-before.paid;
+  let balanceAfter=null;
+  if(delta!==0){
+    if(!rewardStudentId){await restore('Missing reward student ID');throw Object.assign(new Error('Could not find this student in Student Rewards.'),{code:409});}
+    const bal=await balanceCore.change(rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`),delta);
+    if(!bal.committed){await restore('Balance update did not commit');throw Object.assign(new Error('Could not update the point balance.'),{code:409});}
+    balanceAfter=Number(bal.snapshot.val()||0);
+  }
+  const t=Date.now();
+  const update={status:'approved',pointsPaid:target,actualAmount:target,reviewedBy:teacher.email,reviewedAt:t,reviewStartedAt:null,gradeFromStatus:null,lastError:null};
+  if(balanceAfter!==null)update.balanceAfter=balanceAfter;
+  await reqRef.update(update);
+  const {letters,...rest}=scored;
+  const tx=await recRef.transaction(cur=>{
+    if(cur===null)return null;
+    if(cur.attemptId!==item.attemptId)return;
+    // gradedAt stays the time of the first grading, so a later change never moves the reading into another Nigri week.
+    return {...cur,status:'approved',pointsPaid:target,priorPoints:prior,bestPoints:Math.max(prior,scored.points),gradedAt:cur.gradedAt||t,gradedBy:String(teacher.email||'').slice(0,200),reviewedAt:t,
+      letterReview:{...rest,letters,markedAt:t,markedBy:String(teacher.email||'').slice(0,200)}};
+  });
+  await rtdb.ref(`rashiLetters/recordingAudit/${requestId}`).update({
+    requestId,studentId:item.practiceStudentId,sectionId:item.sectionId,attemptId:item.attemptId,classId:item.workspaceClassId||null,
+    result:'graded',missedLetters:scored.missedCount,totalLetters:scored.total,points:target,balanceAfter,reviewedBy:teacher.email,reviewedAt:t
+  }).catch(()=>{});
+  return {ok:true,points:delta,paidTotal:target,parts:scored.points,priorPoints:prior,canRerecord:Math.max(prior,scored.points)<5,priorPaid:before.paid,partsClean:scored.partsClean,missedCount:scored.missedCount,total:scored.total,pct:scored.pct,
+    balanceAfter,saved:!!(tx&&tx.committed)};
+}
+// Teacher Delete for a bad recording: the 2 points it cost are refunded, any points it earned are taken back, nothing counts
+// toward letter scores or Nigri, and the student can send that section again. Safe to press twice.
+async function rashiDelete(teacher,body){
+  const item=await rashiAuthorizeRequest(teacher,body.requestId);
+  const requestId=String(body.requestId);
+  const recRef=rashiRecordRef(item.practiceStudentId,item.sectionId);
+  const record=(await recRef.get()).val();
+  if(!record||record.requestId!==requestId||record.attemptId!==item.attemptId)
+    throw Object.assign(new Error('The student has already sent a newer recording, so this one cannot be deleted. Press Refresh.'),{code:409});
+  if(record.status==='deleted')return {ok:true,alreadyDeleted:true,refunded:0,takenBack:0};
+  const reqRef=rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`);
+  let before=null;
+  const lock=await reqRef.transaction(cur=>{
+    if(cur===null)return null;
+    if(!isRashiRequest(cur)||cur.status==='processing'||!['pending','approved','rejected'].includes(cur.status))return;
+    const paid=typeof cur.pointsPaid==='number'?cur.pointsPaid:(cur.status==='approved'?(Number(cur.actualAmount??cur.amount)||0):0);
+    before={status:cur.status,paid};
+    return {...cur,status:'processing',reviewedBy:teacher.email,reviewStartedAt:Date.now(),gradeFromStatus:cur.status};
+  });
+  if(!lock.committed||!before)throw Object.assign(new Error('This recording is being saved right now. Please try again in a moment.'),{code:409});
+  const rewardStudentId=String((lock.snapshot.val()||{}).rewardStudentId||'');
+  let takenBack=0;
+  if(before.paid>0&&rewardStudentId){
+    const bal=await balanceCore.change(rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`),-before.paid);
+    if(!bal.committed){await reqRef.update({status:before.status,reviewStartedAt:null,gradeFromStatus:null,lastError:'Balance update did not commit'});throw Object.assign(new Error('Could not update the point balance.'),{code:409});}
+    takenBack=before.paid;
+  }
+  const t=Date.now();
+  await reqRef.update({status:'rejected',deleted:true,pointsPaid:0,actualAmount:null,reviewedBy:teacher.email,reviewedAt:t,reviewStartedAt:null,gradeFromStatus:null,lastError:null});
+  let refund={ok:true};
+  if(record.submitCharged===true&&rewardStudentId){
+    refund=await rashiPostPoints({requestId:`rashirefund_${item.practiceStudentId}_${item.attemptId}`.slice(0,220),rewardStudentId,studentId:item.practiceStudentId,amount:rashiCore.SUBMIT_COST,
+      reason:`Rashi Letters recording deleted by teacher, ${rashiCore.SUBMIT_COST} points refunded — ${rashiCore.sectionLabel(item.sectionId)}`,record:{sectionId:item.sectionId,attemptId:item.attemptId}})
+      .catch(err=>{console.warn('Rashi refund failed',err);return {ok:false};});
+  }
+  await recRef.transaction(cur=>{
+    if(cur===null)return null;
+    if(cur.attemptId!==item.attemptId)return;
+    return {...cur,status:'deleted',letterReview:null,pointsPaid:0,bestPoints:null,gradedAt:null,deletedAt:t,deletedBy:String(teacher.email||'').slice(0,200),refundPosted:!!refund.ok};
+  });
+  await rtdb.ref(`rashiLetters/recordingAudit/${requestId}`).update({
+    requestId,studentId:item.practiceStudentId,sectionId:item.sectionId,attemptId:item.attemptId,classId:item.workspaceClassId||null,
+    result:'deleted',points:0,reviewedBy:teacher.email,reviewedAt:t}).catch(()=>{});
+  // A deleted bad recording does not use up one of his 3 readings for the day.
+  if(Number(record.createdAt)>0)await rashiReleaseDaily(item.practiceStudentId,rashiDateOf(Number(record.createdAt))).catch(()=>{});
+  const refunded=record.submitCharged===true&&refund.ok?rashiCore.SUBMIT_COST:0;
+  return {ok:true,refunded,refundPosted:!!refund.ok,takenBack};
+}
+// Each boy's running letter scores: every graded reading adds its letters (seen / missed) to the boy's total for that letter.
+// Worked out from the saved readings each time, so it can never drift from the marks.
+async function rashiLetterStats(teacher,body){
+  const ids=Array.isArray(body.studentIds)?body.studentIds.slice(0,120):[];
+  const out={};
+  for(const id of ids){
+    if(!teacherClassScope.validKey(id)||(teacher.scope&&!teacher.scope.students?.[id]))continue;
+    const rows=(await rtdb.ref(`rashiLetters/recordings/${id}`).get()).val()||{};
+    const letters={};let readings=0;
+    for(const record of Object.values(rows)){
+      if(!record||!record.letterReview||(teacher.scope&&!teacherClassScope.recordAllowed(teacher.scope,id,record)))continue;
+      letterMarks.addLetters(letters,record.letterReview.letters);readings++;
+    }
+    out[id]={letters,readings};
+  }
+  return {ok:true,students:out};
 }
 
 async function requireStudent(req){
@@ -384,6 +599,9 @@ async function studentPointHistory(studentId){
         classId:item.classId || null,
         rewardId:item.rewardId || null,
         rewardName:item.rewardName || null,
+        modeNames:item.modeNames || null,
+        refundedAt:item.refundedAt || null,
+        refundedAmount:item.refundedAmount ?? null,
         balanceAfter:item.balanceAfter ?? null,
       });
     });
@@ -477,6 +695,7 @@ function classRewardCooldown(item,live,completed){
 function modeVoterCount(voters){return Object.values(voters||{}).filter(Boolean).length;}
 function maxModeTotal(modes){return modes.reduce((m,x)=>Math.max(m,Number(x.total)||0),0);}
 
+const NO_STUDENT_CAP=Number.MAX_SAFE_INTEGER;
 function classRewardGoalFromRoot(root,studentId,classId,rewardId){
   const item=root?.classRewardCatalog?.[rewardId];
   if(!item || item.active===false) return null;
@@ -484,9 +703,10 @@ function classRewardGoalFromRoot(root,studentId,classId,rewardId){
   const live=root?.classRewardRounds?.[classId]?.[rewardId]||{};
   const perStudentCost=Math.max(1,Number(live.perStudentCost)||Number(item.costPerStudent)||100);
   const goalPoints=Math.max(1,Number(live.goalPoints)||perStudentCost*count);
-  const studentCap=Math.max(1,Number(live.maxPerStudent)||Math.min(goalPoints,Math.ceil((goalPoints/count)*2)));
+  const studentCap=NO_STUDENT_CAP; // no per-student limit: a student may give as many of his own points as he has
   const settingsAvailable=root?.settings?.classRewardAvailability?.[rewardId];
-  const available=item.available!==false && settingsAvailable!==false;
+  // The prize's own Available flag is what the teacher sets; the older settings flag only counts for prizes that have none.
+  const available=typeof item.available==='boolean'?item.available:settingsAvailable!==false;
   const modeVoting=isGimkitReward(item,rewardId);
 
   if(modeVoting){
@@ -593,6 +813,16 @@ async function classRewardStatusForStudent(studentId,preferredClassId=''){
   };
 }
 
+const classRewardStore={
+  get:async path=>(await rtdb.ref(path).get()).val(),
+  tx:(path,fn)=>rtdb.ref(path).transaction(fn),
+  set:(path,value)=>rtdb.ref(path).set(value)
+};
+// Best effort: put back or finish any class contribution an earlier crash left half-done for this student.
+async function repairClassRewardCharges(studentId){
+  try{const r=await classRewardCharge.repair(classRewardStore,studentId);if(r.refunded||r.rebuilt)console.warn('CLASS_REWARD_REPAIR',studentId,JSON.stringify(r))}
+  catch(err){console.warn('class reward repair',err)}
+}
 async function contributeToClassReward(studentId,rewardId,amount,preferredClassId='',requestedModeIds=[]){
   amount=Math.floor(Number(amount||0));
   if(!Number.isFinite(amount)||amount<1) return {ok:false,error:'Enter how many points you want to contribute.'};
@@ -618,27 +848,23 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
   const allowed=Math.max(0,Math.min(balance,goal.remainingStudentCap,goal.modeVoting?Number.MAX_SAFE_INTEGER:goal.remainingGoal));
   if(amount>allowed) return {ok:false,error:`You can contribute up to ${allowed} points to this goal right now.`};
 
-  const balRef=rtdb.ref(`${SR_ROOT}/students/${studentId}/rewardBalance`);
-  let balanceAfter=null;
-  const balTx=await balRef.transaction(cur=>{
-    // A cold transaction may start with null before the server value arrives.
-    // Preserve null so Firebase retries against the actual balance.
-    if(cur===null)return null;
-    const current=Math.max(0,Number(cur)||0);
-    if(current<amount) return;
-    return current-amount;
-  });
-  if(!balTx.committed||balTx.snapshot.val()===null) return {ok:false,error:'You do not have enough points for that contribution.'};
-  balanceAfter=Math.max(0,Number(balTx.snapshot.val())||0);
+  // Take the points and write a durable marker in ONE atomic step (class-reward-charge-core.cjs). From here on the
+  // points are either recorded in the class round, or refunded, or (if this process dies) refunded/rebuilt by repair().
+  const chargeId=`classreward_${studentId}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`.slice(0,120);
+  const charged=await classRewardCharge.charge(classRewardStore,studentId,chargeId,{classId,rewardId,amount,modeIds:goal.modeVoting?selectedModes:null});
+  if(!charged.ok) return {ok:false,error:'You do not have enough points for that contribution.'};
+  const balanceAfter=charged.balance;
 
   const item=root?.classRewardCatalog?.[rewardId]||{};
   const roundRef=rtdb.ref(`${SR_ROOT}/classRewardRounds/${classId}/${rewardId}`);
   let roundError='', winner=null, allocations={};
-  const roundTx=await roundRef.transaction(cur=>{
+  let roundTx=null;
+  try{
+  roundTx=await roundRef.transaction(cur=>{
     let live=cur&&typeof cur==='object'?{...cur}:{};
     const perStudentCost=Math.max(1,Number(live.perStudentCost)||goal.perStudentCost);
     const goalPoints=Math.max(1,Number(live.goalPoints)||goal.goalPoints);
-    const maxPerStudent=Math.max(1,Number(live.maxPerStudent)||goal.studentCap);
+    const maxPerStudent=Number.MAX_SAFE_INTEGER; // no per-student limit
     const cooldownDays=Math.max(0,Number(item.cooldownDays)||0);
     const now=Date.now();
 
@@ -706,6 +932,7 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
         completedAt,
         cooldownUntil,
         lastWinner:winner||live.lastWinner||null,
+        applied:classRewardCharge.rememberApplied(live,chargeId,now),
       };
     }
 
@@ -742,18 +969,24 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
       updatedAt:now,
       completedAt:completeTime,
       cooldownUntil:justCompleted&&cooldownDays>0?now+cooldownDays*DAY_MS:null,
+      applied:classRewardCharge.rememberApplied(live,chargeId,now),
     };
   });
 
-  if(!roundTx.committed){
-    await balRef.transaction(cur=>Math.max(0,Number(cur)||0)+amount).catch(()=>{});
-    return {ok:false,error:roundError||'Could not add those points to the class goal. Please try again.'};
+  }catch(err){
+    // The round update threw (for example "maxretry"). The points were already taken, so give them back.
+    console.error('Class reward round update failed; refunding the contribution',chargeId,err);
+    roundTx=null;
+  }
+  if(!roundTx||!roundTx.committed){
+    const back=await classRewardCharge.refund(classRewardStore,studentId,chargeId).catch(err=>{console.error('Class reward refund failed; repair() will retry',chargeId,err);return null});
+    return {ok:false,error:(roundTx?roundError:'')||(back&&back.removed?'Could not add those points to the class goal. Your points were returned. Please try again.':'Could not add those points to the class goal. Please try again; if your points look wrong they will be put back automatically.')};
   }
 
   const modeNames=goal.modeVoting?selectedModes.map(id=>goal.modes.find(m=>m.id===id)?.name||id):[];
-  const contributionRef=rtdb.ref(`${SR_ROOT}/classRewardContributionsByStudent/${studentId}`).push();
+  const contributionRef=rtdb.ref(`${SR_ROOT}/classRewardContributionsByStudent/${studentId}/${chargeId}`);
   const contribution={
-    id:contributionRef.key,
+    id:chargeId,
     studentId,
     classId,
     className:goal.className,
@@ -769,7 +1002,10 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
     createdAt:Date.now(),
     balanceAfter,
   };
-  await contributionRef.set(contribution).catch(err=>console.warn('Could not save class reward contribution history',err));
+  let historySaved=false;
+  for(let attempt=0;attempt<4&&!historySaved;attempt++){try{await contributionRef.set(contribution);historySaved=true}catch(err){console.error('Could not save class reward contribution history (attempt '+(attempt+1)+')',err,JSON.stringify(contribution));if(attempt<3)await new Promise(r=>setTimeout(r,300*(attempt+1)))}}
+  // History saved: the charge is final. If it could not be saved the marker stays and repair() rebuilds the entry.
+  if(historySaved)await classRewardCharge.confirm(classRewardStore,studentId,chargeId).catch(err=>console.error('Could not clear class reward charge marker',chargeId,err));
 
   const latestRoot=(await rtdb.ref(SR_ROOT).get()).val()||{};
   const latestGoal=classRewardGoalFromRoot(latestRoot,studentId,classId,rewardId);
@@ -972,18 +1208,14 @@ async function approvePendingRequest(requestId,reviewedBy){
   const amount=Number(item.amount || 0);
   let applied=0;
   const balRef=rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`);
-  const bal=await balRef.transaction(cur=>{
-    const old=Number(cur || 0);
-    const next=Math.max(0,old+amount);
-    applied=next-old;
-    return next;
-  });
+  const bal=await balanceCore.change(balRef,amount,{clamp:true});
   if(!bal.committed){
     await ref.update({status:"pending",lastError:"Balance update did not commit",reviewStartedAt:null});
     return {ok:false,error:"Could not update the point balance."};
   }
+  applied=bal.applied;
   const balanceAfter=Number(bal.snapshot.val() || 0);
-  await ref.update({status:"approved",actualAmount:applied,balanceAfter,reviewedBy,reviewedAt:Date.now(),lastError:null});
+  await ref.update({status:"approved",actualAmount:applied,balanceAfter,balanceBefore:bal.before,reviewedBy,reviewedAt:Date.now(),lastError:null});
   await mirrorChazaraPointStatus(item,"approved");
   return {ok:true,status:"approved",actualAmount:applied,balanceAfter,studentName:item.studentName || rewardStudentId};
 }
@@ -1008,10 +1240,11 @@ async function awardMilestoneImmediately({requestId,rewardStudentId,studentId,so
   const tx=await ref.transaction(cur=>cur?undefined:seed);
   if(!tx.committed){const existing=(await ref.get()).val()||{};return{ok:true,newlyAwarded:false,requestId,status:existing.status||'approved',amount:Number(existing.actualAmount??existing.amount??amount)}}
   let applied=0;
-  const bal=await rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`).transaction(cur=>{const old=Number(cur||0),next=Math.max(0,old+amount);applied=next-old;return next});
+  const bal=await balanceCore.change(rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`),amount,{clamp:true});
   if(!bal.committed){await ref.update({status:'error',lastError:'Balance update did not commit'});return{ok:false,error:'Could not add the reward points.'}}
+  applied=bal.applied;
   const balanceAfter=Number(bal.snapshot.val()||0);
-  await ref.update({status:'approved',actualAmount:applied,balanceAfter,approvedAutomatically:true,reviewedBy:reviewedBy||'Verified teacher action',reviewedAt:Date.now()});
+  await ref.update({status:'approved',actualAmount:applied,balanceAfter,balanceBefore:bal.before,approvedAutomatically:true,reviewedBy:reviewedBy||'Verified teacher action',reviewedAt:Date.now()});
   return{ok:true,newlyAwarded:true,requestId,status:'approved',amount:applied,balanceAfter};
 }
 
@@ -1022,6 +1255,59 @@ const posukReview=posukReviewCore.createPosukReview({
   studentInfo:id=>studentInfo(id),
   fileExists:async path=>{const [exists]=await admin.storage().bucket('b3-games.firebasestorage.app').file(path).exists();return exists;}
 });
+
+// Chayus Meter: one point per level, at most 10 a day (chayus-points-core.cjs holds the rules). The student's own
+// page reports counted seconds; no audio is ever sent.
+const chayusRewardIdCache=new Map();
+async function chayusRewardStudentId(studentId){
+  const hit=chayusRewardIdCache.get(studentId);
+  if(hit&&hit.until>Date.now())return hit.id;
+  const id=await resolveRewardStudentId(studentId);
+  if(id)chayusRewardIdCache.set(studentId,{id,until:Date.now()+10*60*1000});
+  return id;
+}
+const chayusStore={
+  get:async path=>(await rtdb.ref(path).get()).val(),
+  tx:(path,fn)=>rtdb.ref(path).transaction(fn)
+};
+async function chayusMeter(req,res,body,action){
+  const practice=await requirePracticeStudent(req,'chayus-meter');
+  if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+  const rewardStudentId=await chayusRewardStudentId(practice.studentId);
+  if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
+  // Quick off-switch: set studentRewards/settings/chayusPointsEnabled to false in the database to stop all Chayus points.
+  const enabled=(await rtdb.ref(`${SR_ROOT}/settings/chayusPointsEnabled`).get()).val()!==false;
+  const result=await chayusPoints.report({
+    enabled,store:chayusStore,studentId:practice.studentId,
+    reportedSeconds:action==='chayus-report'?body.countedSeconds:null,
+    award:({requestId,level,name,day})=>awardMilestoneImmediately({
+      requestId,rewardStudentId,studentId:practice.studentId,source:chayusPoints.SOURCE,amount:1,
+      reason:`Chayus Meter — Level ${level}: ${name}`,
+      record:{chayusDay:day,chayusLevel:level},reviewedBy:'Chayus Meter (automatic)'
+    })
+  });
+  return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
+}
+
+// Shorashim review points: 1 point per 100 words reviewed (review and games together), at most 10 a day
+// (shorashim-words-core.cjs holds the rules). Quick off-switch: studentRewards/settings/shorashimWordPointsEnabled=false.
+async function shorashimWordPoints(req,res,body,action){
+  const practice=await requirePracticeStudent(req,shorashimWords.SOURCE);
+  if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+  const rewardStudentId=await chayusRewardStudentId(practice.studentId);
+  if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
+  const enabled=(await rtdb.ref(`${SR_ROOT}/settings/shorashimWordPointsEnabled`).get()).val()!==false;
+  const result=await shorashimWords.report({
+    enabled,store:chayusStore,studentId:practice.studentId,
+    words:action==='shorashim-words-report'?body.words:null,batchId:body.batchId,
+    award:({requestId,point,day})=>awardMilestoneImmediately({
+      requestId,rewardStudentId,studentId:practice.studentId,source:shorashimWords.SOURCE,amount:1,
+      reason:`Shorashim review — ${shorashimWords.WORDS_PER_POINT*point} words today`,
+      record:{shorashimDay:day,shorashimPoint:point},reviewedBy:'Shorashim review (automatic)'
+    })
+  });
+  return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
+}
 
 async function resolveRewardStudentId(posukStudentId){
   // Filter in code: the database has no ".indexOn": "b3StudentId" rule, and
@@ -1325,13 +1611,12 @@ async function reverseRecordingPointsForTeacherRejection(studentId,eventId,event
 
   let applied=0;
   const balRef=rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`);
-  const bal=await balRef.transaction(cur=>{
-    const old=Number(cur||0),next=Math.max(0,old+requested);applied=next-old;return next;
-  });
+  const bal=await balanceCore.change(balRef,requested,{clamp:true});
   if(!bal.committed){
     await reversalRef.update({status:"error",lastError:"Balance reversal did not commit"});
     return {ok:false,error:"Could not remove the linked reward points."};
   }
+  applied=bal.applied;
   const balanceAfter=Number(bal.snapshot.val()||0);
   await reversalRef.update({status:"approved",actualAmount:applied,balanceAfter,reviewedAt:Date.now(),lastError:null});
   await eventRef.update({
@@ -1465,13 +1750,12 @@ async function handleRemoval(studentId,eventId){
     }
     let applied=0;
     const balRef=rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`);
-    const bal=await balRef.transaction(cur=>{
-      const old=Number(cur||0),next=Math.max(0,old+requested);applied=next-old;return next;
-    });
+    const bal=await balanceCore.change(balRef,requested,{clamp:true});
     if(!bal.committed){
       await reversalRef.update({status:"error",lastError:"Balance reversal did not commit"});
       return {ok:false,error:"Could not remove the linked reward points."};
     }
+    applied=bal.applied;
     const balanceAfter=Number(bal.snapshot.val()||0);
     await reversalRef.update({status:"approved",actualAmount:applied,balanceAfter,reviewedAt:Date.now(),lastError:null});
     await eventRef.update({removalPointRequestId:requestId,removalPointRequestStatus:"approved",pointReversedAt:Date.now(),pointReversalAmount:applied});
@@ -1556,7 +1840,9 @@ exports.studentRewardsAutoAward = onRequest(
       if(req.query&&req.query.rashi==="submit")return await rashiStudentSubmit(req,res);
       const body=req.body&&typeof req.body==="object"&&!Buffer.isBuffer(req.body)?req.body:{};
       const action=String(body.action||"").trim();
+      if(action==="submission-open-status")return await submissionOpenStatus(req,res,body);
       if(action==="rashi-student-status")return await rashiStudentStatus(req,res);
+      if(action==="rashi-student-letters")return await rashiStudentLetters(req,res);
       if(action){
         if(action==="student-point-history" || action==="class-reward-status" || action==="contribute-class-reward"){
           const student=await requireStudent(req);
@@ -1567,19 +1853,32 @@ exports.studentRewardsAutoAward = onRequest(
             return res.status(200).json({ok:true,history});
           }
           if(action==="class-reward-status"){
+            await repairClassRewardCharges(student.studentId);
             const status=await classRewardStatusForStudent(student.studentId,preferredClassId);
             return res.status(200).json({ok:true,...status});
           }
+          await repairClassRewardCharges(student.studentId);
           const result=await contributeToClassReward(student.studentId,String(body.classRewardId||""),body.amount,preferredClassId,body.modeIds);
           if(!result.ok) return res.status(409).json({error:result.error});
           return res.status(200).json(result);
         }
+        if(action==="chayus-report"||action==="chayus-status")return await chayusMeter(req,res,body,action);
+        if(action==="shorashim-words-report"||action==="shorashim-words-status")return await shorashimWordPoints(req,res,body,action);
         if(action==="posuk-submit"){
           const practice=await requirePracticeStudent(req,posukReviewCore.SOURCES.submit);
           if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+          const openSel=posukReviewCore.posukKeysForSelection(String(body.selectionKey||''));
+          if(openSel&&!submissionOpenCore.isPosukOpen(await submissionOpenConfig(practice.classId),practice.studentId,openSel.keys))return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
           const result=await posukReview.submit({studentId:practice.studentId,classId:practice.classId,
             selectionKey:String(body.selectionKey||''),attemptId:String(body.attemptId||''),
             hebrewText:String(body.hebrewText||''),sefer:String(body.sefer||'')});
+          return res.status(200).json(result);
+        }
+        if(action==="posuk-student-delete"){
+          // A student deletes their own recording, only while the teacher has not graded it (discard refuses otherwise).
+          const practice=await requirePracticeStudent(req,posukReviewCore.SOURCES.submit);
+          if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+          const result=await posukReview.discard({byStudent:true,studentId:practice.studentId,submissionId:String(body.submissionId||'')});
           return res.status(200).json(result);
         }
         const teacher=await requireTeacher(req);
@@ -1590,12 +1889,24 @@ exports.studentRewardsAutoAward = onRequest(
             points:body.points,gold:body.gold===true,mistakes:body.mistakes});
           return res.status(200).json(result);
         }
+        if(action==="posuk-word-marks"){
+          const result=await posukReview.saveWordMarks({teacherEmail:teacher.email,scope:teacher.scope,
+            studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
+            readWrong:body.readWrong,translationWrong:body.translationWrong});
+          return res.status(200).json(result);
+        }
         if(action==="posuk-delete"){
           const result=await posukReview.discard({teacherEmail:teacher.email,scope:teacher.scope,
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||'')});
           return res.status(200).json(result);
         }
         await authorizeChazaraAction(teacher,body);
+        if(action==="chayus-class-history"){
+          // Read only: each student's recorded Chayus Meter days (level, counted minutes, points) for the selected class.
+          if(!teacher.scope||!teacher.scope.selected)return res.status(400).json({error:'Choose a class.'});
+          const history=await chayusPoints.classHistory({get:async p=>(await rtdb.ref(p).get()).val(),students:teacher.scope.students,days:body.days,nowMs:Date.now()});
+          return res.status(200).json({ok:true,classId:teacher.scope.selected,...history});
+        }
         if(action==="read-rewards-data"){
           const data=await readStudentRewardsData(body.classId||"all");
           return res.status(200).json({ok:true,...data});
@@ -1612,16 +1923,19 @@ exports.studentRewardsAutoAward = onRequest(
             for(const record of Object.values(rows)){
               if(!record||(teacher.scope&&!teacherClassScope.recordAllowed(teacher.scope,id,record)))continue;
               if(record.status==='pending'&&Number(record.createdAt)>=from&&Number(record.createdAt)<to)pending++;
-              else if(typeof record.grade==='number'&&Number(record.gradedAt)>=from&&Number(record.gradedAt)<to)graded.push({grade:record.grade,gradedAt:Number(record.gradedAt)});
+              else if(Number(record.gradedAt)>=from&&Number(record.gradedAt)<to){const m=rashiMarkOf(record);if(m)graded.push({...m,gradedAt:Number(record.gradedAt)});}
             }
             out[id]={graded,pending};
           }
           return res.status(200).json({ok:true,students:out});
         }
         if(action==="rashi-list-pending"){
-          const requests=await rashiTeacherList(teacher);
-          return res.status(200).json({ok:true,requests});
+          const listed=await rashiTeacherList(teacher);
+          return res.status(200).json({ok:true,requests:listed.requests,recent:listed.recent});
         }
+        if(action==="rashi-letter-marks")return res.status(200).json(await rashiLetterMarks(teacher,body));
+        if(action==="rashi-delete")return res.status(200).json(await rashiDelete(teacher,body));
+        if(action==="rashi-letter-stats")return res.status(200).json(await rashiLetterStats(teacher,body));
         if(action==="rashi-approve"||action==="rashi-reject"){
           const request=await rashiAuthorizeRequest(teacher,body.requestId);
           const isPassage=!!rashiCore.sectionText(request.sectionId);

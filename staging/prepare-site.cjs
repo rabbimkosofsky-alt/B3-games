@@ -5,6 +5,8 @@ const path = require('node:path');
 const { configFromEnvironment, renderConfigScript } = require('./generate-config.cjs');
 
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.mjs', '.cjs', '.css', '.json', '.txt', '.svg', '.xml', '.webmanifest', '.map', '.yaml', '.yml']);
+// Staging Firebase Auth ids (project fun-torah-tools-staging only) that may open Owner Admin in staging besides the staging owner account.
+const STAGING_EXTRA_OWNER_UIDS = ['4rUS8c2iqafUrs7w31ugAo5J2Sg1'];
 const FORBIDDEN = [
   'b3-games.firebaseapp.com',
   'simcha5770@gmail.com',
@@ -28,8 +30,7 @@ const PRODUCTION_ROSTER_MARKERS = [
 ];
 // Pages that sync real students to Nigri with the shared key: never packaged for staging.
 const NIGRI_PAGES_DISABLED_IN_STAGING = new Set([
-  'sync-to-nigri/school-marks.html', 'weekly-quiz/b3schoolmarksbridge.html',
-  'sync-to-nigri/chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html'
+  'weekly-quiz/b3schoolmarksbridge.html', 'weekly-quiz/chossid-lamdan.html'
 ]);
 const PRODUCTION_STUDENT_NAMES = [
   'Mayer Chaim Chaikin', 'Chaim Chaikin', 'Yossi Gourarie', 'Sholom DovBer Huebner',
@@ -165,9 +166,10 @@ function stageSource(siteRoot, env = process.env) {
       content = content.replace(pattern, 'const LEGACY_CLASS_MIGRATION={et:[],wt:[]};');
     }
     if (relative === 'class-gallery/index.html') {
-      const pattern = /const PRESENCE_STUDENTS\s*=\s*\{[\s\S]*?\n\};/;
+      // The flat gallery embeds the real class lists (ROSTERS); staging gets empty ones.
+      const pattern = /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/;
       if (!pattern.test(content)) throw new Error('Cannot safely remove the embedded class-gallery student roster.');
-      content = content.replace(pattern, 'const PRESENCE_STUDENTS={};');
+      content = content.replace(pattern, "const ROSTERS={'B3 WT':[],'B3 ET':[]};");
     }
     if (relative === 'chazara/teacher.html') {
       const pattern = /ET=new Set\(\[[\s\S]*?\]\),WT=new Set\(\[[\s\S]*?\]\);/;
@@ -198,6 +200,12 @@ function stageSource(siteRoot, env = process.env) {
       const refusal = 'q("gateMsg").textContent=user?"This Google account is not the Fun Torah Tools owner.":';
       if (!content.includes(refusal)) throw new Error('Cannot find the Owner Admin refusal message to extend for staging.');
       content = content.replace(refusal, 'q("gateMsg").textContent=user?"This account is not the staging owner. This browser is signed in as "+(user.email||"(no email)")+", email verified: "+(user.emailVerified?"yes":"NO")+". The staging owner is owner@funtorahtools-staging.test: sign in at /staging/owner-signin.html.":');
+      // Staging only: the owner's own Google account (matched by its staging user id, so the real email is never written into staging pages)
+      // may also open Owner Admin. The staging database rules and functions already treat this id as an active owner (b3Games/admins).
+      const ownerCheck = 'function isOwner(user){return user?.emailVerified===true&&String(user.email||"").toLowerCase()===OWNER;}';
+      if (!content.includes(ownerCheck)) throw new Error('Cannot find the Owner Admin owner check to extend for staging.');
+      content = content.replace(ownerCheck, 'function isOwner(user){return user?.emailVerified===true&&(String(user.email||"").toLowerCase()===OWNER||STAGING_EXTRA_OWNER_UIDS.indexOf(user.uid)>=0);}');
+      content = content.replace('function isOwner(user)', 'const STAGING_EXTRA_OWNER_UIDS=' + JSON.stringify(STAGING_EXTRA_OWNER_UIDS) + ';\nfunction isOwner(user)');
     }
     if (relative === 'guest-mode.js') {
       // The Guest Mode sample gradebook is keyed by real student names (Last First). Staging gets generic names.

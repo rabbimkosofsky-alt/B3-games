@@ -70,7 +70,8 @@
     const l = allLaunches[lid]; if (!l) return null;
     const qs = questionsOf(l), sr = (allResponses[lid] || {})[sid] || {};
     let correct = 0, answered = 0;
-    qs.forEach((q, i) => { const r = sr[i] || sr[String(i)]; if (r) { answered++; if (r.correct) correct++; } });
+    qs.forEach((q, i) => { const r = sr[i] || sr[String(i)]; if (r) { answered++; correct += (r.points != null && isFinite(Number(r.points))) ? Number(r.points) : (r.correct ? 1 : 0); } });
+    correct = Math.round(correct * 100) / 100;
     const done = !!(completions[lid] && completions[lid][sid]) || (qs.length > 0 && answered === qs.length);
     return { correct, answered, total: qs.length, pct: qs.length ? Math.round(correct / qs.length * 100) : null, done };
   }
@@ -179,8 +180,9 @@
     drawPageHeader();
     (questions || []).forEach((q, i) => {
       const resp = studentResponses[i] || studentResponses[String(i)] || null;
-      const chosenText = resp ? choiceLabel(arr(q.choices), Number(resp.choiceIndex)) : '— no answer —';
-      const correctText = choiceLabel(arr(q.choices), Number(q.correctIndex));
+      const T = window.WQTypes, special = !!(T && T.typeOf(q) !== 'mc'), view = special ? T.publicQuestion(q, { reveal: true, seed: meta && meta.launchId || '' }) : null;
+      const chosenText = resp ? (special ? (T.answerText(view, T.answerOf(resp)) || '— no answer —') : choiceLabel(arr(q.choices), Number(resp.choiceIndex))) : '— no answer —';
+      const correctText = special ? T.keyText(view) : choiceLabel(arr(q.choices), Number(q.correctIndex));
       const isCorrect = !!(resp && resp.correct);
       doc.setFontSize(9);
       const qLines = doc.splitTextToSize(String(q.q || ''), colQ - 4).length;
@@ -307,7 +309,7 @@
       try {
         const l = allLaunches[s.lid], sr = (allResponses[s.lid] || {})[s.id] || {};
         const pdf = buildStudentReportPDF({ quizTitle: packet.name, className: packet.grade, dateStr: packet.date,
-          attemptTag: s.attempt || attemptTag(l), studentName: s.nigriName, scoreText: 'Score: ' + s.mark + '%' }, questionsOf(l), sr);
+          launchId: s.lid, attemptTag: s.attempt || attemptTag(l), studentName: s.nigriName, scoreText: 'Score: ' + s.mark + '%' }, questionsOf(l), sr);
         const safeName = (s.nigriName || 'student').replace(/[^A-Za-z0-9 _-]/g, ''), safeQuiz = (packet.name || 'Report').replace(/[^A-Za-z0-9 _-]/g, '');
         return Object.assign({}, s, { report_base64: pdf, report_filename: safeName + ' - ' + safeQuiz + '.pdf' });
       } catch (e) { console.error('Report build failed for', s.nigriName, e); return s; }
@@ -375,6 +377,12 @@
   // Show "Already sent to Nigri" on the button when this test was synced before.
   function refreshNigriButton() {
     const btn = $('nigriOpenBtn'); if (!btn) return;
+    let tag = $('nigriSentTag');
+    if (!tag) { tag = document.createElement('span'); tag.id = 'nigriSentTag'; tag.className = 'small'; tag.style.cssText = 'font-weight:700;align-self:center;margin-right:6px'; btn.insertAdjacentElement('afterend', tag); }
+    const sent = resultsLaunchId ? ((allLaunches[rootLaunchId(resultsLaunchId)] || {}).nigriSync) : null;
+    tag.hidden = btn.hidden || !resultsLaunchId;
+    tag.textContent = sent ? '✓ Sent to Nigri ' + new Date(Number(sent.at)).toLocaleDateString() + (sent.testId ? ' (mark #' + sent.testId + ')' : '') : 'Not sent to Nigri';
+    tag.style.color = sent ? '#1d6b2f' : '#a1303c';
     const base = resultsLaunchId ? allLaunches[rootLaunchId(resultsLaunchId)] : null, s = base && base.nigriSync;
     btn.textContent = s ? 'Send to Nigri again' : 'Send to Nigri';
     btn.title = s ? 'Already saved to Nigri on ' + new Date(Number(s.at)).toLocaleDateString() + ' as ' + (s.topic || '') + '. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.';
@@ -384,4 +392,9 @@
     renderResults = function () { const r = original.apply(this, arguments); try { refreshNigriButton(); } catch (e) {} return r; };
   }
   refreshNigriButton();
+  // The Given list (teacher-builder.js) sends and shows sent / not sent through this.
+  window.B3QuizNigri = {
+    open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },
+    sentInfo(launchId) { const b = allLaunches[rootLaunchId(launchId)]; return (b && b.nigriSync) || null; }
+  };
 })();

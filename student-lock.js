@@ -16,6 +16,9 @@
   window.__b3StudentLockLoaded = true;
   var script = document.currentScript;
   var feature = script && script.getAttribute('data-feature') || '';
+  // A page that serves two tiles (practice and ?mode=quiz) names the quiz tile's feature in data-feature-quiz.
+  var featureQuiz = script && script.getAttribute('data-feature-quiz') || '';
+  if (featureQuiz) { try { var qp = new URLSearchParams(location.search); if (qp.get('mode') === 'quiz' || qp.get('tool') === 'test-me') feature = featureQuiz; } catch (e) { /* practice tile */ } }
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 30 * 60 * 1000;
@@ -33,11 +36,12 @@
   function showCover() {
     if (!cover) {
       cover = document.createElement('div'); cover.id = 'b3StudentLockCover';
-      cover.setAttribute('role', 'alertdialog'); cover.setAttribute('aria-live', 'assertive'); cover.setAttribute('aria-label', 'Locked by your teacher');
+      cover.setAttribute('role', 'alertdialog'); cover.setAttribute('aria-live', 'assertive'); var lockedText = feature === 'multiplayer-center' ? 'Games are locked right now' : 'Locked by your teacher';
+      cover.setAttribute('aria-label', lockedText);
       cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;' +
         'background:linear-gradient(160deg,#1e3a8a,#0f172a);color:#fff;text-align:center;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:24px';
       var lock = document.createElement('div'); lock.textContent = '🔒'; lock.style.cssText = 'font-size:96px;line-height:1';
-      var title = document.createElement('div'); title.textContent = 'Locked by your teacher'; title.style.cssText = 'font-size:clamp(28px,6vw,52px);font-weight:800';
+      var title = document.createElement('div'); title.textContent = lockedText; title.style.cssText = 'font-size:clamp(28px,6vw,52px);font-weight:800';
       cover.append(lock, title);
       if (feature !== 'home') {
         var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = 'Back to home';
@@ -46,7 +50,7 @@
       }
       document.documentElement.appendChild(cover);
     }
-    cover.hidden = false;
+    cover.hidden = false; cover.style.display = 'flex';   // the inline display would otherwise beat the hidden attribute
     if (document.body) {
       if (!document.body.hasAttribute('data-b3-lock-inert')) { wasInert = document.body.inert === true; document.body.setAttribute('data-b3-lock-inert', '1'); }
       document.body.inert = true;
@@ -56,7 +60,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (e) { /* ignore */ } });
   }
   function hideCover() {
-    if (cover) cover.hidden = true;
+    if (cover) { cover.hidden = true; cover.style.display = 'none'; }
     if (document.body && document.body.hasAttribute('data-b3-lock-inert')) { document.body.removeAttribute('data-b3-lock-inert'); document.body.inert = wasInert; }
     document.documentElement.style.overflow = '';
   }
@@ -65,7 +69,7 @@
   var TILE_ALIAS = { 'gallery': 'class-gallery', 'tag': 'class-gallery', 'rashi': 'rashi-letters' };
   function decorateTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.game-card[data-game-id]'), function (card) {
-      var id = card.getAttribute('data-game-id'), f = TILE_ALIAS[id] || id, st = states[f];
+      var id = card.getAttribute('data-tile-key') || card.getAttribute('data-game-id'), f = TILE_ALIAS[id] || id, st = states[f];
       var locked = !!(st && st.locked);
       card.toggleAttribute('data-teacher-locked', locked);
       if (locked) card.setAttribute('aria-disabled', 'true'); else card.removeAttribute('aria-disabled');
@@ -98,8 +102,12 @@
   // ---------- deciding ----------
   function evaluate() {
     if (!core) return;
-    var list = Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
-    states = core.evaluateStudent(list, Date.now());
+    // The locks come from the class the student is in right now (live lesson's class, else the class in session);
+    // only when neither applies is a tool locked because ANY of his classes locks it.
+    var now = Date.now(), live = String(window.ClassPointerLiveClass || ''),
+      current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
+      list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
+    states = core.evaluateStudent(list, now);
     var mine = states[feature];
     if (feature && feature !== 'home' && mine && mine.locked) showCover(); else hideCover();
     // Class Pointer is spread over many pages (lesson overlay, whiteboard, share button), not one page of its own: while it
@@ -162,7 +170,7 @@
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(function (cid) {
       db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; locksByClass[cid] = snap.val() || {}; remember(); evaluate();
+        readFailed = false; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
       }, function () { readFailed = true; /* keep the last known state */ });
     });
     evaluate();
@@ -171,7 +179,7 @@
   async function start() {
     if (started) return; started = true;
     try {
-      if (!window.B3StudentLockCore) await load(new URL('student-lock-core.js', base).href);
+      if (!window.B3StudentLockCore) await load(new URL('student-lock-core.js', base).href + (script && /[?]/.test(script.src) ? '?' + script.src.split('?')[1] : ''));
       core = window.B3StudentLockCore;
       // What was known on the previous page: covers at once, before the network answers.
       try {
@@ -181,7 +189,21 @@
       setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
       await follow();
     } catch (error) { console.warn('Student lock check unavailable; the page stays open.', error); }
+    startArcadeInvites();
   }
+
+  // Game invitations and "who is online" for the Arcade: a pop-up on any student page (multiplayer/invites.js).
+  // It stays quiet while the Arcade is locked for this student.
+  async function startArcadeInvites() {
+    try {
+      if (window.top !== window) return;
+      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261129-invites1', base).href);
+      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
+    } catch (e) { /* invitations are optional */ }
+  }
+
+  // The sharing code tells us which class's lesson the student is following; his locks then come from that class.
+  window.addEventListener('b3:live-class', function () { evaluate(); });
 
   // ---------- who is the student ----------
   function whoIsHere() { try { return sessionStorage.getItem('b3Games_studentId') || ''; } catch (e) { return ''; } }

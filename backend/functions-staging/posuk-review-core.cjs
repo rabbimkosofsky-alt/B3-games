@@ -23,6 +23,8 @@
 // them for grades or points. Submissions, per-posuk review status and all
 // point changes are written only by this server code (rules: write false).
 
+const wordMarks = require('./posuk-word-marks-core.cjs');
+
 const SUBMIT_COST = 5;
 const GOLD_POINTS = 10;
 const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
@@ -67,6 +69,8 @@ function blockedReason(row, now){
   return '';
 }
 
+const balanceCore = require('./rewards-balance-core.cjs');
+
 function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRewards', resolveRewardStudentId, studentInfo, fileExists }){
   const reviewsRef = sid => rtdb.ref(`posukPractice/reviews/${sid}`);
   const submissionRef = (sid, id) => rtdb.ref(`posukPractice/submissions/${sid}/${id}`);
@@ -88,13 +92,13 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       const existing = (await ref.get()).val() || {};
       return { ok: true, newlyPosted: false, status: existing.status || 'approved', amount: Number(existing.actualAmount ?? existing.amount ?? amount) };
     }
-    const bal = await rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`).transaction(cur => Number(cur || 0) + amount);
+    const bal = await balanceCore.change(rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`), amount);
     if(!bal.committed){
       await ref.update({ status: 'error', lastError: 'Balance update did not commit' });
       return { ok: false, error: 'Could not update the point balance.' };
     }
     const balanceAfter = Number(bal.snapshot.val() || 0);
-    await ref.update({ status: 'approved', actualAmount: amount, balanceAfter, approvedAutomatically: true,
+    await ref.update({ status: 'approved', actualAmount: amount, balanceAfter, balanceBefore: bal.before, approvedAutomatically: true,
       reviewedBy: 'Posuk Practice teacher review', reviewedAt: now() });
     return { ok: true, newlyPosted: true, status: 'approved', amount, balanceAfter };
   }
@@ -106,10 +110,23 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     if(!sel) fail('Choose a valid posuk.');
 
     const attempt = (await rtdb.ref(`posukPractice/attempts/${studentId}/${selectionKey}/${attemptId}`).get()).val();
-    const audioPath = String(attempt?.combinedAudioStoragePath || '');
-    if(!attempt || !audioPath) fail('The recording was not saved. Please record again.', 409);
+    // Mishnayos Practice: one recording per line. The attempt holds lineAudio/<line number>; all of them are sent together.
+    const isMishnah = attempt?.unit === 'mishnah';
+    const lineAudio = [];
+    if(attempt && isMishnah && attempt.lineAudio && typeof attempt.lineAudio === 'object'){
+      for(const [n, v] of Object.entries(attempt.lineAudio)){
+        const line = Number(n), p = String(v?.path || '');
+        if(!v || !Number.isInteger(line) || line < 1 || line > 80 || !p) continue;
+        if(!p.startsWith(`posukPractice/${studentId}/`) || p.includes('..')) fail('That recording does not belong to you.', 403);
+        if(fileExists && !(await fileExists(p))) fail('A line recording was not uploaded. Please record it again.', 409);
+        lineAudio.push({ line, path: p, mimeType: String(v.mime || '').slice(0, 60) || null, durationMs: Number(v.durationMs) || null });
+      }
+      lineAudio.sort((a, b) => a.line - b.line);
+    }
+    const audioPath = lineAudio.length ? lineAudio[0].path : String(attempt?.combinedAudioStoragePath || '');
+    if(!attempt || !audioPath || (isMishnah && !lineAudio.length)) fail('The recording was not saved. Please record again.', 409);
     if(!audioPath.startsWith(`posukPractice/${studentId}/`) || audioPath.includes('..')) fail('That recording does not belong to you.', 403);
-    if(fileExists && !(await fileExists(audioPath))) fail('The recording file was not uploaded. Please record again.', 409);
+    if(!lineAudio.length && fileExists && !(await fileExists(audioPath))) fail('The recording file was not uploaded. Please record again.', 409);
 
     const existing = (await submissionRef(studentId, attemptId).get()).val();
     if(existing) return { ok: true, alreadySubmitted: true, submission: existing };
@@ -140,7 +157,8 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       perek: sel.perek, startPosuk: sel.start, endPosuk: sel.end, posukKeys: sel.keys,
       hebrewText: String(hebrewText || '').slice(0, 4000),
       audioStoragePath: audioPath, mimeType: String(attempt.combinedAudioMimeType || '').slice(0, 60) || null,
-      durationMs: Number(attempt.combinedDurationMs) || null,
+      durationMs: Number(attempt.combinedDurationMs) || lineAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || null,
+      ...(isMishnah ? { unit: 'mishnah', lineAudio } : {}),
       status: 'pending', submittedAt: t, submitCost: SUBMIT_COST
     };
     await submissionRef(studentId, attemptId).set(submission);
@@ -149,7 +167,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     const rewardStudentId = resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null;
     if(rewardStudentId){
       charge = await postPoints({ requestId: `posuksubmit_${studentId}_${attemptId}`.slice(0, 220), rewardStudentId, studentId,
-        source: SOURCES.submit, amount: -SUBMIT_COST, reason: `Posuk Practice submitted — Perek ${sel.perek} · Posuk ${sel.start}${sel.end > sel.start ? '–' + sel.end : ''}`,
+        source: SOURCES.submit, amount: -SUBMIT_COST, reason: `${isMishnah ? 'Mishnayos' : 'Posuk'} Practice submitted — ${sel.prefix} Perek ${sel.perek} · ${isMishnah ? 'Mishnah section' : 'Posuk'} ${sel.start}${sel.end > sel.start ? '–' + sel.end : ''}`,
         record: { submissionId: attemptId, selectionKey, perek: sel.perek, posuk: sel.start } });
     }
     await submissionRef(studentId, attemptId).update({ submitCharged: !!charge.ok, rewardStudentId: rewardStudentId || null });
@@ -168,7 +186,9 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return { ref, before };
   }
   const keysOf = sub => Array.isArray(sub.posukKeys) ? sub.posukKeys : (posukKeysForSelection(sub.selectionKey)?.keys || []);
-  const refLabel = sub => `Perek ${sub.perek} · Posuk ${sub.startPosuk}${sub.endPosuk > sub.startPosuk ? '–' + sub.endPosuk : ''}`;
+  const unitWord = sub => sub && sub.unit === 'mishnah' ? 'Mishnah section' : 'Posuk';
+  const toolName = sub => sub && sub.unit === 'mishnah' ? 'Mishnayos Practice' : 'Posuk Practice';
+  const refLabel = sub => `Perek ${sub.perek} · ${unitWord(sub)} ${sub.startPosuk}${sub.endPosuk > sub.startPosuk ? '–' + sub.endPosuk : ''}`;
 
   // points: a whole number 0-10. Can be called again to change the grade.
   // (Old cached pages that send gold + mistakes still work.)
@@ -238,7 +258,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       if(rewardStudentId){
         award = await postPoints({ requestId: `posukgrade_${studentId}_${submissionId}_${seq}`.slice(0, 220), rewardStudentId, studentId,
           source: SOURCES.gold, amount: delta,
-          reason: `Posuk Practice grade ${score}/10${prior ? ' (already had ' + prior + ')' : ''}${paidBefore ? ' — grade changed' : ''} — ${refLabel(sub)}`,
+          reason: `${toolName(sub)} grade ${score}/10${prior ? ' (already had ' + prior + ')' : ''}${paidBefore ? ' — grade changed' : ''} — ${refLabel(sub)}`,
           record: { submissionId, selectionKey: sub.selectionKey, perek: sub.perek || null, posuk: sub.startPosuk || null, score, priorPoints: prior } });
       }else award = { ok: false, error: 'No Student Rewards profile.' };
       if(!award.ok){
@@ -254,13 +274,22 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
   // The teacher deletes a waiting recording without grading it. The record is
   // kept (status "deleted"), nothing is awarded, the posuk is not locked, and
   // the 5-point submit charge is always refunded.
-  async function discard({ teacherEmail, scope, studentId, submissionId }){
+  // byStudent: the student deleting their own recording (same rule: only while it is still waiting for the teacher).
+  async function discard({ teacherEmail, scope, studentId, submissionId, byStudent = false }){
     const t = now();
-    const { ref } = await loadForTeacher({ scope, studentId, submissionId });
+    let ref;
+    if(byStudent){
+      if(!validKey(studentId)) fail('Student sign-in required.', 401);
+      if(!validKey(submissionId)) fail('Missing submission.');
+      ref = submissionRef(studentId, submissionId);
+      if(!(await ref.get()).val()) fail('Recording not found.', 404);
+    }else{
+      ({ ref } = await loadForTeacher({ scope, studentId, submissionId }));
+    }
     const tx = await ref.transaction(cur => {
       if(cur === null) return null;
       if(cur.status !== 'pending') return;
-      return { ...cur, status: 'deleted', deletedAt: t, deletedBy: String(teacherEmail || '').slice(0, 200), pointsAwarded: 0 };
+      return { ...cur, status: 'deleted', deletedAt: t, deletedBy: byStudent ? 'student' : String(teacherEmail || '').slice(0, 200), pointsAwarded: 0 };
     });
     if(!tx.committed){
       const live = (await ref.get()).val() || {};
@@ -288,7 +317,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       const rewardStudentId = sub.rewardStudentId || (resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null);
       refund = rewardStudentId
         ? await postPoints({ requestId: `posukrefund_${studentId}_${submissionId}`.slice(0, 220), rewardStudentId, studentId,
-            source: SOURCES.refund, amount: SUBMIT_COST, reason: `Posuk Practice recording deleted by teacher, 5 points refunded — ${refLabel(sub)}`,
+            source: SOURCES.refund, amount: SUBMIT_COST, reason: `${toolName(sub)} recording deleted by ${byStudent ? 'student' : 'teacher'}, 5 points refunded — ${refLabel(sub)}`,
             record: { submissionId, selectionKey: sub.selectionKey, perek: sub.perek || null, posuk: sub.startPosuk || null } })
         : { ok: false, error: 'No Student Rewards profile.' };
       await ref.update({ refundPosted: !!refund.ok });
@@ -296,7 +325,23 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return { ok: true, refunded: refund.ok && sub.submitCharged === true ? SUBMIT_COST : 0, refundPosted: !!refund.ok };
   }
 
-  return { submit, grade, discard, postPoints };
+  // The teacher taps words of the posuk (read wrong / translated wrong). This only stores the marks and the SUGGESTED
+  // score worked out from them. It never touches status, score, points, the lock or the Student Rewards balance.
+  async function saveWordMarks({ teacherEmail, scope, studentId, submissionId, readWrong, translationWrong }){
+    const { ref, before } = await loadForTeacher({ scope, studentId, submissionId });
+    if(before.status === 'deleted') fail('This recording was deleted.', 409);
+    const record = wordMarks.build(before.hebrewText, readWrong, translationWrong);
+    const t = now();
+    const tx = await ref.transaction(cur => {
+      if(cur === null) return null;
+      if(cur.status === 'deleted') return;
+      return { ...cur, wordReview: { ...record, markedAt: t, markedBy: String(teacherEmail || '').slice(0, 200) } };
+    });
+    if(!tx.committed) fail('Could not save the word marks. Please try again.', 409);
+    return { ok: true, total: record.total, suggested: record.suggested, markedAt: t };
+  }
+
+  return { submit, grade, discard, postPoints, saveWordMarks };
 }
 
 module.exports = { createPosukReview, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,

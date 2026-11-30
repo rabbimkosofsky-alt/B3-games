@@ -11,10 +11,20 @@ explicit owner approval for production deployments.
 If GitHub issues are unavailable or another agent has overlapping work, stop
 rather than guessing. These instructions also apply to Claude Desktop.
 
-## Worktrees: do not pile up project copies (disk space rule)
+## Worktrees: one per session, cleaned up after merge (disk space rule)
 Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every coding assistant (Claude, Codex, anyone else) must:
-- Reuse an existing worktree or the main folder where possible. Do NOT create a new project copy for a small task; just make a branch in the folder you are already in.
-- Remove any worktree you create once its PR is merged or closed (`git worktree remove <path>`, then delete the local branch). Check first that nothing is uncommitted or unpushed.
+- Every new session must create its own task branch and its own git worktree from current `origin/main` (fetch first) before changing any code. Never edit, commit, or switch branches in the main folder or any other shared checkout.
+- When your branch's PR is merged or closed, remove your worktree (`git worktree remove <path>`) and delete the local branch. Check first that nothing is uncommitted or unpushed. Merged: `git branch -d`. Closed without merging: push the branch to GitHub first, then `git branch -d`. Never use `git branch -D` without asking him. Never delete remote branches.
 - Never run `npm install` or `npm ci` in a worktree that does not need it (for example when only editing HTML, docs or notes).
 - Never delete a worktree you did not create, and never delete one with uncommitted work, without asking him first.
 - Worktrees he still needs (never remove): multiplayer-center, ftt-staging-site-368, firebase-cost-audit.
+
+## Test it yourself in real browsers before saying it is ready
+He often cannot test, so "ready" means you already tested it. For every fix or feature:
+- Test it yourself in real browsers (Playwright) on a staging preview of your branch (see AGENTS.md for the preview channel), using only the fictional staging accounts. Never real students, never live.
+- Cover both sides: student browsers and a teacher browser, as the feature needs (for example two students plus a teacher for anything multiplayer or lock related).
+- Send him screenshots of the key steps (use `SendUserFile`), named so each shows what step it proves.
+- If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
+- Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
+- Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
+- The PR description lists what the browser tests covered and what is left for his judgment.
