@@ -75,6 +75,7 @@ const PAGE_GROUPS: Record<string, string[]> = {
     "sync-to-nigri/classtime.html",
     "sync-to-nigri/index.html",
     "sync-to-nigri/school-marks.html",
+    "sync-to-nigri/weekly-marks.html",
     "work-timer/index.html",
     "work_timer_v4/index.html"
   ]
