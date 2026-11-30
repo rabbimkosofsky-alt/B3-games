@@ -459,3 +459,10 @@ test('student home: the Chayus Meter tile is titled Davening and opens the ET or
   assert.match(home, /data-game-id="chayus-meter"\]\[data-class-href-/);
   assert.match(home, /home-tool-registry\.js\?v=20261129-davening-tile/);
 });
+
+test('a rejected Chayus save is shown to the student instead of being ignored', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  assert.match(src, /id="chayusSaveWarn"/);
+  assert.match(src, /showSaveProblem\(result\)/);
+  assert.match(src, /NOT being saved/);
+});

@@ -56,6 +56,8 @@
 .chayus-level-bar{height:12px;border-radius:8px;background:#e3ecf8;overflow:hidden;margin:10px 0 6px}
 .chayus-level-bar i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#00aa91,#ffb938);transition:width .8s ease}
 .chayus-level-next{margin:0;font-size:14px;font-weight:750;color:#516686}
+.chayus-save-warn{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff1f0;border:2px solid #d93025;color:#9a1c12;font-size:14px;font-weight:800}
+.chayus-save-warn[hidden]{display:none}
 .chayus-celebrate{position:relative;margin:12px 0 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#fff3c4,#ffe0a3);color:#5c3b00;font-size:21px;font-weight:950;text-align:center;overflow:hidden;animation:chayusCelebrate .6s ease}
 .chayus-celebrate[hidden]{display:none}
 .chayus-celebrate small{display:block;font-size:15px;font-weight:800;margin-top:4px}
@@ -100,6 +102,7 @@
   <div class="chayus-level-head"><span id="chayusLevelName" class="chayus-level-name"></span><span id="chayusPoints" class="chayus-points"></span></div>
   <div class="chayus-level-bar" aria-hidden="true"><i id="chayusLevelFill"></i></div>
   <p id="chayusLevelNext" class="chayus-level-next"></p>
+  <p id="chayusSaveWarn" class="chayus-save-warn" role="alert" hidden></p>
 </div>
 <div id="chayusControls" class="chayus-controls"></div>
 <p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while a voice is heard: a normal voice counts fully and a stronger voice counts up to double, so shouting adds nothing more. Class audio from your speakers does not count. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
@@ -168,28 +171,45 @@
     celebrateTimer = setTimeout(() => { celebrateBox.hidden = true; }, 6000);
   }
   // Hands today's running total to the server (one number). Safe to call often: it skips when nothing changed.
+  // A save that the server did not accept must never be silent: the meter still moves on this screen, so
+  // without a warning a boy would believe his teacher can see his davening when nothing was stored.
+  const saveWarn = $('chayusSaveWarn');
+  function showSaveProblem(result) {
+    const why = result && result.error ? String(result.error) : 'The server did not answer.';
+    saveWarn.textContent = '⚠️ Your Chayus time is NOT being saved, so your teacher cannot see it yet. (' + why + ') '
+      + 'The meter will keep trying. Please tell your teacher.';
+    saveWarn.hidden = false;
+  }
+  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.textContent = ''; }
   async function reportNow(force) {
-    if (!points || signedOut || reporting || !meter) return;
+    if (!points || reporting || !meter) return;
     const seconds = meter.live().countedSeconds;
-    if (!force && seconds === lastReported) return;
+    // A page that started signed out may get its sign-in a moment later, so it tries again instead of giving up.
+    if (!force && !signedOut && seconds === lastReported) return;
     reporting = true;
     try {
       const result = await points.report(seconds);
       if (result && result.ok) {
+        signedOut = false; clearSaveProblem();
         lastReported = seconds; server = result;
         if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
+        if (result.awardError) showSaveProblem({ error: result.awardError });
       } else if (result && result.signedOut) {
         signedOut = true;
+      } else {
+        showSaveProblem(result);
       }
     } finally { reporting = false; paintLevel(); }
   }
   async function loadSavedDay() {
-    if (!points || signedOut) return;
+    if (!points) return;
     const result = await points.status();
     if (result && result.ok) {
+      signedOut = false; clearSaveProblem();
       server = result;
       if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
     } else if (result && result.signedOut) signedOut = true;
+    else showSaveProblem(result);
     paintLevel();
   }
   // A new school day starts from zero.
