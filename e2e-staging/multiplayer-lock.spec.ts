@@ -7,7 +7,8 @@ import { loadCredentials, signInAdult } from './staging-common';
 // Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
 // Set FTT_LOCK_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
 const SITE = String(process.env.FTT_LOCK_PREVIEW || '').replace(/\/$/, '');
-if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('Set FTT_LOCK_PREVIEW to a fun-torah-tools-staging address.');
+// Never run against anything but a staging address. With no address set (for example the routine CI smoke run) the file is skipped.
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_LOCK_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_LOCK_SHOTS || path.join('staging-results', 'lock-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
@@ -63,7 +64,7 @@ const lockedTitle = (page: Page) => page.locator('#b3-gate-overlay, #b3StudentLo
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(12 * 60 * 1000);
-test.skip(students.length < 2 || !teacherAccount, 'NOT VERIFIED: fictional staging credentials are not configured');
+test.skip(!SITE || students.length < 2 || !teacherAccount, 'NOT VERIFIED: set FTT_LOCK_PREVIEW and the fictional staging credentials to run this');
 
 test.beforeAll(async ({ browser }) => {
   s1 = await newPage(browser); s2 = await newPage(browser); teacher = await newPage(browser); teacherArcade = await newPage(browser);
