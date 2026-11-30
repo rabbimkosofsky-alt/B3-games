@@ -13,6 +13,7 @@ const DM = require('./homework-messages.cjs');
 const hwItems = require('./homework-items-core.cjs');
 
 const WS = 'b3-2026';
+const NOTE_VOICE_BYTES = 3 * 1000 * 1000; // a recorded note on an assignment: up to 5 minutes, same as Messages voice notes
 const key = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
 // Assignment label shown to teachers: 'homework' (default) or 'classwork' (Class Assignment).
@@ -134,7 +135,7 @@ function present(def, rec, now) {
 const instructionVoicePath = (classId, aid) => base(classId) + '/instructionVoice/' + aid;
 const ownsAssignment = (def, actorId) => !!def.createdBy && def.createdBy === actorId;
 function instructionVoiceChange(body) {
-  if (body.voiceDataURL != null) return { set: cleanVoiceData(body.voiceDataURL) };
+  if (body.voiceDataURL != null) return { set: cleanVoiceData(body.voiceDataURL, NOTE_VOICE_BYTES) };
   if (body.removeVoice === true) return { remove: true };
   return null;
 }
@@ -145,13 +146,13 @@ async function readInstructionVoice(store, classId, def) {
   return { ok: true, voiceDataURL };
 }
 
-function cleanVoiceData(value) {
+function cleanVoiceData(value, maxBytes = 100000) {
   if (typeof value !== 'string') fail(400, 'Record a short voice note first.');
   const match = value.match(/^data:(audio\/(?:webm|ogg|mp4|mpeg));base64,([A-Za-z0-9+/]+={0,2})$/i);
   if (!match) fail(400, 'Use a supported audio recording.');
   const audio = Buffer.from(match[2], 'base64');
-  if (!audio.length || audio.length > 100000 || audio.toString('base64') !== match[2])
-    fail(413, 'Voice notes must be shorter than 15 seconds. Please record a shorter note.');
+  if (!audio.length || audio.length > maxBytes || audio.toString('base64') !== match[2])
+    fail(413, maxBytes > 100000 ? 'That recording is too long. Please record a shorter note (up to 5 minutes).' : 'Voice notes must be shorter than 15 seconds. Please record a shorter note.');
   const mime = match[1].toLowerCase();
   const validAudio = mime === 'audio/webm' ? audio.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex'))
     : mime === 'audio/ogg' ? audio.subarray(0, 4).toString('ascii') === 'OggS'
@@ -304,7 +305,7 @@ async function teacherDo(store, identity, body, now, newId) {
       audience = [...new Set(body.studentIds)].filter(s => key(s) && has(members, s));
       if (!audience.length) fail(400, 'Choose students who are in this class.');
     }
-    const voice = body.voiceDataURL == null ? null : cleanVoiceData(body.voiceDataURL);
+    const voice = body.voiceDataURL == null ? null : cleanVoiceData(body.voiceDataURL, NOTE_VOICE_BYTES);
     const id = newId();
     if (!key(id)) fail(500, 'Could not create the assignment.');
     // autoDone: the site marks each boy done by itself (see itemDone / markDone). Older assignments keep hand-in and check.
