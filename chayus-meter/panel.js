@@ -58,6 +58,8 @@
 .chayus-level-next{margin:0;font-size:14px;font-weight:750;color:#516686}
 .chayus-save-warn{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff1f0;border:2px solid #d93025;color:#9a1c12;font-size:14px;font-weight:800}
 .chayus-save-warn[hidden]{display:none}
+.chayus-signin-btn{display:block;margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#d93025;color:#fff;font-size:15px;font-weight:900;cursor:pointer}
+.chayus-signin-btn:disabled{opacity:.6;cursor:default}
 .chayus-celebrate{position:relative;margin:12px 0 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#fff3c4,#ffe0a3);color:#5c3b00;font-size:21px;font-weight:950;text-align:center;overflow:hidden;animation:chayusCelebrate .6s ease}
 .chayus-celebrate[hidden]{display:none}
 .chayus-celebrate small{display:block;font-size:15px;font-weight:800;margin-top:4px}
@@ -140,7 +142,7 @@
     const earned = server && Number.isFinite(server.points) ? server.points : null;
     levelName.textContent = info.level ? 'Level ' + info.level + ' · ' + info.name : 'Level 0 · ' + info.name;
     levelPoints.textContent = server && server.paused ? 'Points are paused right now'
-      : signedOut ? 'Sign in from the home page to save your points'
+      : signedOut ? 'Please sign in again to save your points'
       : earned === null ? info.level + ' / ' + info.maxLevel + ' levels today'
       : earned + ' / ' + info.maxLevel + ' points today';
     levelFill.style.width = Math.round(info.progressToNext * 100) + '%';
@@ -180,7 +182,18 @@
       + 'The meter will keep trying. Please tell your teacher.';
     saveWarn.hidden = false;
   }
-  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.textContent = ''; }
+  // A refused or missing login gets its own plain message and a button straight to sign-in.
+  function showSignInProblem() {
+    saveWarn.replaceChildren();
+    const text = document.createElement('div');
+    text.textContent = '⚠️ Please sign in again. Your meter is working on this screen, but you are not signed in as yourself, so your Chayus time is NOT being saved and your teacher cannot see it.';
+    const go = document.createElement('button');
+    go.type = 'button'; go.className = 'chayus-signin-btn'; go.textContent = 'Sign in again';
+    go.onclick = () => { go.disabled = true; if (points && points.signInAgain) points.signInAgain(); };
+    saveWarn.append(text, go);
+    saveWarn.hidden = false;
+  }
+  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.replaceChildren(); }
   async function reportNow(force) {
     if (!points || reporting || !meter) return;
     const seconds = meter.live().countedSeconds;
@@ -194,8 +207,8 @@
         lastReported = seconds; server = result;
         if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
         if (result.awardError) showSaveProblem({ error: result.awardError });
-      } else if (result && result.signedOut) {
-        signedOut = true;
+      } else if (result && (result.signedOut || result.needsSignIn)) {
+        signedOut = true; showSignInProblem();
       } else {
         showSaveProblem(result);
       }
@@ -208,7 +221,7 @@
       signedOut = false; clearSaveProblem();
       server = result;
       if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
-    } else if (result && result.signedOut) signedOut = true;
+    } else if (result && (result.signedOut || result.needsSignIn)) { signedOut = true; showSignInProblem(); }
     else showSaveProblem(result);
     paintLevel();
   }

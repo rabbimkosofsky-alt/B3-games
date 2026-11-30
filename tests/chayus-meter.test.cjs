@@ -466,3 +466,13 @@ test('a rejected Chayus save is shown to the student instead of being ignored', 
   assert.match(src, /showSaveProblem\(result\)/);
   assert.match(src, /NOT being saved/);
 });
+
+test('a bad or missing sign-in tells the boy to sign in again, with a button', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const panel = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  const points = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'points.js'), 'utf8');
+  assert.match(panel, /Please sign in again/);
+  assert.match(panel, /result\.needsSignIn/);
+  assert.match(points, /needsSignIn: response\.status === 401/);
+  assert.match(points, /signInAgain/);
+});
