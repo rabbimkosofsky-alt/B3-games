@@ -451,6 +451,7 @@ test('teachers are routed to the Chayus Meter teacher dashboard everywhere', () 
 });
 
 test('student home: the Chayus Meter tile is titled Davening and opens the ET or WT combined page', () => {
+  const fs = require('node:fs'); const path = require('node:path'); const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const registry = read('shared/home-tool-registry.js');
   assert.match(registry, /id:"chayus-meter"[^\n]*studentTitle:"Davening"/);
   assert.match(registry, /classHref:\{et:"davening_student_app_et\/index\.html",wt:"davening_student_app_wt\/index\.html"\}/);
