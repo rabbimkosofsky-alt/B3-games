@@ -170,7 +170,7 @@
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(function (cid) {
       db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; locksByClass[cid] = snap.val() || {}; remember(); evaluate();
+        readFailed = false; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
       }, function () { readFailed = true; /* keep the last known state */ });
     });
     evaluate();
