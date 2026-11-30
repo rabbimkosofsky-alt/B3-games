@@ -34,7 +34,7 @@
     if (checking || document.hidden || !navigator.onLine) return;
     checking = true;
     try {
-      const response = await fetch(location.pathname + location.search, { cache: 'no-store', credentials: 'same-origin' });
+      const response = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) return;
       const fresh = signatureOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
       if (!fresh || fresh === mine) return;
