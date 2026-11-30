@@ -47,7 +47,7 @@ function renderQuizList() {
   const all = everything.filter(x => x.q.draft !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
   const given = givenLaunchRows();
-  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.length };
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.filter(x => x.l.hiddenFromList !== true).length };
   ['current', 'given', 'past', 'drafts'].forEach(k => {
     const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
     if (n) n.textContent = counts[k];
@@ -116,7 +116,11 @@ function ensureGivenData() {
 }
 // Nigri: only East / West Track have a Nigri roster (staging shows the buttons too, switched off). A sent mark is recorded on the original launch.
 function givenNigriApplies(l) { return l.classId === 'et' || l.classId === 'wt' || !!(window.B3_STAGING_FEATURES && window.B3_STAGING_FEATURES.nigriSync === false); }
-function givenNigriInfo(id) { return window.B3QuizNigri ? window.B3QuizNigri.sentInfo(id) : null; }
+function givenNigriInfo(id) {
+  let cur = id;
+  for (let i = 0; i < 10; i++) { const l = (allLaunches || {})[cur] || {}, p = l.retakeOf || l.makeupOf; if (!p || !(allLaunches || {})[p]) break; cur = p; }
+  return ((allLaunches || {})[cur] || {}).nigriSync || null;
+}
 async function hideGivenQuiz(id, hidden) {
   try { await db.ref(QROOT + '/launches/' + id + '/hiddenFromList').set(hidden ? true : null); } catch (e) { alert('Could not ' + (hidden ? 'hide' : 'show') + ' this quiz: ' + (e.message || e)); }
   renderQuizList();
