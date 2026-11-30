@@ -35,6 +35,15 @@ const contexts: BrowserContext[] = [];
 let host: Page, guest: Page, teacher: Page, teacherTool: Page;
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  // A teacher's Class Pointer lesson can be live in the fictional class and would cover the race in the screenshots.
+  // This only hides that overlay for the picture; the locks and the race behave exactly as for a real boy.
+  await ctx.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '#fttTeacherLessonOverlay,#fttShowTeacherLesson,#fttEmbeddedPointerStage,#fttReturnPointerBoard,#fttLessonWaiting,#fttConnectionSign,#fttShareShell,#fttActivityScreenShare{display:none!important}';
+      document.head.appendChild(style);
+    });
+  });
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => undefined));   // a "leave this page?" prompt must never freeze a navigation
