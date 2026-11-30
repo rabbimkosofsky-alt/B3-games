@@ -812,11 +812,9 @@ function renderQuizPreview() {
   stopPreviewReading();
   const oldAudio = byId('previewQuestionAudio'); if (oldAudio) oldAudio.remove();
   const qAudio = h('div', { id: 'previewQuestionAudio', class: 'question-audio', style: 'text-align:center;margin:-6px 0 12px' });
-  const qSpeak = h('button', { type: 'button', class: 'secondary', id: 'previewQuestionListenBtn', text: '🔊 Hear the question', style: 'margin:4px;padding:7px 11px' });
-  qSpeak.onclick = e => { e.stopPropagation(); stopPreviewReading(); playPreviewAudio(previewExtractQuestionType(q.q || '').text, qSpeak, qEl); };
-  const qReadAll = h('button', { type: 'button', class: 'secondary', id: 'previewReadAllBtn', text: '▶ Read question aloud', style: 'margin:4px;padding:7px 11px' });
+  const qReadAll = h('button', { type: 'button', class: 'secondary', id: 'previewReadAllBtn', text: '🔊', title: 'Hear the question and the choices', 'aria-label': 'Hear the question and the choices', style: 'margin:4px;padding:7px 11px' });
   qReadAll.onclick = e => { e.stopPropagation(); readPreviewQuestionAloud(q, qEl); };
-  qAudio.appendChild(qSpeak); qAudio.appendChild(qReadAll); qEl.insertAdjacentElement('afterend', qAudio);
+  qAudio.appendChild(qReadAll); qEl.insertAdjacentElement('afterend', qAudio);
   const box = byId('previewChoices'); box.innerHTML = '';
   if (previewMount) { previewMount.destroy(); previewMount = null; }
   const view = WQT.publicQuestion(q, { reveal: previewChecked, seed: previewSeed(previewIndex) });
@@ -843,7 +841,7 @@ function renderQuizPreview() {
 let previewGrade = { points: 0, correct: false };
 // "Read question aloud" in the preview: the question first, then every choice / item, same as the student page.
 let previewReadList = () => [], previewReadToken = 0, previewReadingNow = false;
-function setPreviewReading(on) { previewReadingNow = on; const b = byId('previewReadAllBtn'); if (b) b.textContent = on ? '■ Stop reading' : '▶ Read question aloud'; }
+function setPreviewReading(on) { previewReadingNow = on; const b = byId('previewReadAllBtn'); if (!b) return; b.textContent = on ? '■' : '🔊'; b.title = on ? 'Stop reading' : 'Hear the question and the choices'; }
 function stopPreviewReading() {
   previewReadToken++;
   try { if (typeof previewAudio !== 'undefined' && previewAudio) { previewAudio.pause(); if (typeof previewAudio.onended === 'function') previewAudio.onended(); } } catch (e) { /* ignore */ }
