@@ -92,10 +92,10 @@
     var box = opts.container, room = null, watch = null, view = 0, creating = false;
     var centerSummarySignatures = Object.create(null);
     var firebase = root.firebase;
-    // A new race on the same page replaces the old one's watcher.
-    if (box && box._b3rLocks) { try { box._b3rLocks.stop(); } catch (e) {} }
+    // Every race object watches for itself: a page can make a new one while the older one still holds the room (Gematria does),
+    // and the older one must still leave when a lock starts. Only the oldest watchers are retired, to keep the number small.
     var locks = watchLocks({ db: db, centerPath: opts.centerPath, role: opts.role, onLock: function () { view++; leave(); showLocked(); } });
-    if (box) box._b3rLocks = locks;
+    if (box) { var held = box._b3rLocks || (box._b3rLocks = []); held.push(locks); while (held.length > 6) { try { held.shift().stop(); } catch (e) {} } }
     function showLocked() {
       var w = draw();
       w.append(el("h3", "", "🔒 " + LOCKED_TEXT), el("p", "b3r-prompt", "You left your race. You can play again when your teacher unlocks games."));

@@ -116,13 +116,14 @@ for (const race of races) {
       await shot(page, `${race.key}-2-${who}-kicked-locked`);
     }
     // Both really left: the room is gone, or nobody in it is still active.
-    const stillActive = await guest.evaluate(async ({ key, code }) => {
+    // (The leave is written a moment after the screen changes, so allow a few seconds.)
+    const activeInRoom = () => guest.evaluate(async ({ key, code }) => {
       const db = (window as any).firebase.database();
       const snap = await db.ref(`multiplayerCenter/workspaces/b3-2026/classes/TEST-ALEF/games/${key}/rooms/${code}`).once('value');
       const room = snap.val();
-      return room ? Object.values(room.players || {}).filter((p: any) => p && !p.left).length : 0;
+      return room ? Object.entries(room.players || {}).filter(([, p]: any) => p && !p.left).map(([id]) => id) : [];
     }, { key: race.key, code: roomCode });
-    expect(stillActive, 'students still active in the race room after the lock').toBe(0);
+    await expect.poll(activeInRoom, { message: 'students still active in the race room after the lock', timeout: 15000 }).toEqual([]);
 
     // The teacher is not kicked.
     await expect(teacherTool.locator('#b3-gate-overlay:visible, #b3StudentLockCover:visible')).toHaveCount(0);
