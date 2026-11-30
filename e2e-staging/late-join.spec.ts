@@ -203,6 +203,17 @@ for (const game of ['tag', 'manhunt'] as const) {
       return room ? Object.values(room.players).filter((p: any) => p.r === room.m.round).length : 0;
     }, { g: game, w: WORKSPACE, c: CLASS, late: students[2].name });
     expect(inRound, 'three boys are in the running round').toBe(3);
+    if (game === 'tag') {
+      // The round lasts 3 minutes. The result ranks each boy by the share of HIS OWN playing time spent as IT.
+      await expect(s3.locator('#pgResult .pg-result-card')).toContainText('% as IT', { timeout: 240000 });
+      const rows = await s3.locator('#pgResult li').allTextContents();
+      expect(rows.length).toBe(3);
+      const shares = rows.map(r => Number((r.match(/(\d+)% as IT/) || [])[1]));
+      expect([...shares].sort((a, b) => a - b), 'ranked from the smallest share').toEqual(shares);
+      const lateRow = rows.find(r => r.includes('You'))!;
+      expect(lateRow, 'the late boy played less than the whole round').toMatch(/of [0-2]:\d\d\)/);
+      await shot(s3, 'tag-5-result-ranked-by-share-of-own-time');
+    }
     for (const page of [s1, s2, s3]) await page.goto('about:blank');
   });
 }
@@ -302,6 +313,78 @@ test('Tic Tac Toe: a late boy gets "You\'re in the next round" and is pulled in 
   await shot(loserPage, 'tictactoe-8-other-player-waits-for-round-3');
   for (const page of [s1, s2, s3]) await page.goto('about:blank');
 });
+
+// ───────────────────────────── the other nine turn-based games, played to a new round in the browser ─────────────────────────────
+// Two boys play; a third joins late and waits. The round is ended through the game page itself (Connect 4: played out move by move;
+// the others: one boy leaves, and after the short wait the other taps "End game — I win"). The boy in line must then be pulled into
+// round 2 automatically, with working cards for the card games.
+const nine: { key: string; name: string; category: string; hand?: boolean }[] = [
+  { key: 'connect-four', name: 'Connect 4', category: 'strategy' },
+  { key: 'checkers', name: 'Checkers', category: 'strategy' },
+  { key: 'reversi', name: 'Othello', category: 'strategy' },
+  { key: 'ludo', name: 'Ludo', category: 'strategy' },
+  { key: 'memory-match', name: 'Memory Match', category: 'cards' },
+  { key: 'set', name: 'Set', category: 'cards' },
+  { key: 'dominoes', name: 'Dominoes', category: 'cards', hand: true },
+  { key: 'go-fish', name: 'Go Fish', category: 'cards', hand: true },
+  { key: 'uno-style', name: 'Uno-style Cards', category: 'cards', hand: true },
+];
+for (const g of nine) {
+  test(`${g.name}: a late boy is pulled into a new round when the round ends`, async () => {
+    test.setTimeout(8 * 60 * 1000);
+    const code = await startTwoBoyArcadeGame(g.category, g.name, g.key);
+    await openCenter(s3);
+    const card = goingCard(s3, g.name);
+    await expect(card).toBeVisible({ timeout: 45000 });
+    await expect(card).toContainText('join the next round');
+    await card.getByRole('button', { name: 'Join next round' }).click();
+    await expect(s3.locator('#roomState')).toContainText("You're in the next round", { timeout: 30000 });
+    await shot(s3, `${g.key}-1-late-boy-in-the-next-round`);
+    let winnerPage = s1, loserPage = s2;
+    if (g.key === 'connect-four') {
+      // Played out: whoever moves first drops in column 1 four times, the other in column 2, so the first boy wins.
+      let firstPage: Page | null = null;
+      for (let i = 0; i < 24; i += 1) {
+        if ((await arcadeRoom(s1, code))?.state === 'finished') break;
+        for (const page of [s1, s2]) {
+          if (await page.locator('#roomState').getByText('Your turn', { exact: false }).count()) {
+            if (!firstPage) firstPage = page;
+            await page.locator('.connect-board .board-cell').nth(page === firstPage ? 0 : 1).click();
+            await page.waitForTimeout(1200);
+            break;
+          }
+        }
+      }
+      await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 30000 }).toBe('finished');
+      const done = await arcadeRoom(s1, code);
+      const winnerName = done.players.find((p: any) => p.studentId === done.winner).name;
+      winnerPage = winnerName === students[0].name ? s1 : s2; loserPage = winnerPage === s1 ? s2 : s1;
+    } else {
+      await shot(s1, `${g.key}-2-game-running`);
+      await loserPage.getByRole('button', { name: 'Leave game' }).first().click();   // the other boy leaves the game
+      await expect(winnerPage.getByRole('button', { name: /End game — I win/ })).toBeVisible({ timeout: 90000 });
+      await winnerPage.getByRole('button', { name: /End game — I win/ }).click();
+      await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 30000 }).toBe('finished');
+    }
+    await shot(winnerPage, `${g.key}-3-round-over`);
+    await expect.poll(async () => (await arcadeRoom(s1, code))?.round, { timeout: 45000 }).toBe(2);
+    const next = await arcadeRoom(s1, code);
+    expect(next.state).toBe('playing');
+    expect(next.players.map((p: any) => p.name).sort()).toEqual([students[0].name, students[1].name, students[2].name].filter(nm => nm !== (loserPage === s1 ? students[0].name : students[1].name)).sort());
+    expect(next.waiting || []).toEqual([]);
+    await expect(s3.locator('#players')).toContainText('(you)');
+    await expect(s3.locator('#message')).toContainText('The next round has started', { timeout: 15000 });
+    await expect(s3.locator('#roomState')).not.toContainText("You're in the next round");
+    if (g.hand) {
+      const mine = await callArcade(s3, { action: 'get-private', gameKey: g.key, roomCode: code });
+      expect(mine.ok, 'he can read his own cards: ' + mine.message).toBe(true);
+      expect(mine.data.private.hand.length, 'he was dealt cards in round 2').toBeGreaterThan(0);
+    }
+    await shot(s3, `${g.key}-4-late-boy-in-round-2`);
+    await shot(winnerPage, `${g.key}-5-winner-in-round-2`);
+    for (const page of [s1, s2, s3]) await page.goto('about:blank');
+  });
+}
 
 test('every turn-based Arcade game: a late boy is put in line, not seated, not refused; leaving the line works', async () => {
   const keys = ['connect-four', 'checkers', 'reversi', 'memory-match', 'set', 'ludo', 'dominoes', 'go-fish', 'uno-style'];

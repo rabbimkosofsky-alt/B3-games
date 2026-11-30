@@ -252,7 +252,7 @@
     if (id === me.id) { drawRoom(); return; }
     var wasIt = p.it;
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
-    p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin;
+    p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
     if (L && p.r === L.round && L.round) {
       if (roomMode === 'tag' && p.it && !wasIt && p.from && !L.over) {
         var from = P.get(p.from);
@@ -363,7 +363,7 @@
     if (late) sp = spawnPoint(Math.floor(Math.random() * 12), 12);
     var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';   // a boy who joins late hides
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
-      it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
+      it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });
     ownRef.update({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() });
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
@@ -519,32 +519,36 @@
     P.forEach(function (p) { if (inRound(p) && p.tm === 'h') n++; });
     return n;
   }
+  // How long this boy actually played in the round (a boy who joined late played less), for the fair IT share.
+  function playMs(t) { return Math.max(1000, Math.round(Math.min(t, L.startedAt + L.roundMs) - L.from0)); }
   function finishRound(t) {
     L.over = true; L.overAt = t; L.v = 0;
-    ownRef.update({ ms: Math.round(L.ms), fin: 1, v: 0, ts: TS() });
+    ownRef.update({ ms: Math.round(L.ms), pt: playMs(t), fin: 1, v: 0, ts: TS() });
     drawResult();
     setTimeout(function () { if (L && L.over) drawResult(); }, 1800);
   }
 
   // ---------- results ----------
   function members() {
-    var list = [{ id: me.id, n: me.name, a: me.av, it: L.it, ms: L.ms, tm: L.tm, by: L.by, self: true }];
-    P.forEach(function (p) { if (p.id !== me.id && p.r === L.round) list.push({ id: p.id, n: p.n, a: p.a, it: p.it, ms: p.ms, tm: p.tm, by: p.by }); });
+    var list = [{ id: me.id, n: me.name, a: me.av, it: L.it, ms: L.ms, pt: playMs(L.overAt || now()), tm: L.tm, by: L.by, self: true }];
+    P.forEach(function (p) { if (p.id !== me.id && p.r === L.round) list.push({ id: p.id, n: p.n, a: p.a, it: p.it, ms: p.ms, pt: p.pt || L.roundMs, tm: p.tm, by: p.by }); });
     return list;
   }
   function drawResult() {
     if (!L || !L.over) return;
     var list = members(), box = $('pgResult'), card = text('div', 'pg-result-card'), key;
     if (L.mode === 'tag') {
-      list.sort(function (a, b) { return a.ms - b.ms; });
-      var best = list[0] && list[0].ms;
-      key = list.map(function (m) { return m.id + ':' + Math.round(m.ms / 1000); }).join('|');
+      // Fair for late joiners: each boy is ranked by the share of HIS OWN playing time that he spent as IT.
+      list.forEach(function (m) { m.share = Math.min(1, m.ms / Math.max(1000, m.pt)); });
+      list.sort(function (a, b) { return a.share - b.share; });
+      var best = list[0] && list[0].share;
+      key = list.map(function (m) { return m.id + ':' + Math.round(m.share * 100); }).join('|');
       card.appendChild(text('h2', '', '⏱️ Time’s up!'));
-      var winners = list.filter(function (m) { return Math.round(m.ms / 1000) === Math.round(best / 1000); });
-      card.appendChild(text('p', '', winners.map(function (m) { return m.n; }).join(' & ') + (winners.length > 1 ? ' were' : ' was') + ' IT the least. 🏆'));
+      var winners = list.filter(function (m) { return Math.round(m.share * 100) === Math.round(best * 100); });
+      card.appendChild(text('p', '', winners.map(function (m) { return m.n; }).join(' & ') + (winners.length > 1 ? ' were' : ' was') + ' IT the smallest share of their time. 🏆'));
       var ol = text('ol');
       list.forEach(function (m) {
-        var li = text('li', winners.indexOf(m) >= 0 ? 'win' : ''); li.append(faceEl(m.a), text('span', '', (m.self ? 'You' : m.n) + (m.it ? ' (IT now)' : '')), text('span', 'v', 'IT for ' + fmt(m.ms)));
+        var li = text('li', winners.indexOf(m) >= 0 ? 'win' : ''); li.append(faceEl(m.a), text('span', '', (m.self ? 'You' : m.n) + (m.it ? ' (IT now)' : '')), text('span', 'v', Math.round(m.share * 100) + '% as IT (' + fmt(m.ms) + ' of ' + fmt(m.pt) + ')'));
         ol.appendChild(li);
       });
       card.appendChild(ol);
