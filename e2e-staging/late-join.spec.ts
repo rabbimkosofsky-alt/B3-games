@@ -214,6 +214,8 @@ async function cleanArcadeRooms(gameKey: string) {
   const listed = await callArcade(s1, { action: 'list-rooms' });
   const rooms = Object.values(listed.data?.rooms || {}).filter((r: any) => r.gameKey === gameKey) as any[];
   for (const room of rooms) for (const page of [s1, s2, s3]) await callArcade(page, { action: 'leave', gameKey, roomCode: room.roomCode });
+  // ...and out of the matching line, so a boy left waiting by an earlier run is not paired with one of today's boys.
+  for (const page of [s1, s2, s3]) await callArcade(page, { action: 'cancel-quick-play', gameKey });
   await s3.waitForTimeout(1500);
 }
 async function startTwoBoyArcadeGame(category: string, gameName: string, key: string) {
