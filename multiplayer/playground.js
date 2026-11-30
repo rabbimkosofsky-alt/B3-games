@@ -180,10 +180,12 @@
       if (p.rm) chip.append(text('small', '', ' · in a game'));
       online.appendChild(chip);
       var g = p.gm;
-      if (g && g.s === 'lobby' && MODES[g.m] && (g.k || 1) < MAX_PLAYERS && !roomRef) {
+      // A game that has already started stays in the list: a late boy jumps straight into the round that is going.
+      if (g && (g.s === 'lobby' || g.s === 'playing') && MODES[g.m] && (g.k || 1) < MAX_PLAYERS && !roomRef) {
         any = true;
         var inv = g.i && g.i[me.id], card = text('div', 'pg-room' + (inv ? ' invited' : ''));
-        var info = text('div'); info.append(text('b', '', (inv ? '⭐ ' + (p.n || 'A classmate') + ' invited you!' : (p.n || 'A classmate') + ' is starting a game')), text('small', '', MODES[g.m].icon + ' ' + MODES[g.m].name + ' · ' + (g.k || 1) + ' player' + ((g.k || 1) === 1 ? '' : 's')));
+        var going = g.s === 'playing';
+        var info = text('div'); info.append(text('b', '', (inv ? '⭐ ' + (p.n || 'A classmate') + ' invited you!' : (p.n || 'A classmate') + (going ? ' is playing — jump in!' : ' is starting a game'))), text('small', '', MODES[g.m].icon + ' ' + MODES[g.m].name + ' · ' + (g.k || 1) + ' player' + ((g.k || 1) === 1 ? '' : 's') + (going ? ' · game on' : '')));
         var join = text('button', 'btn', 'Join'); join.type = 'button';
         join.addEventListener('click', function () { join.disabled = true; joinRoom(g.m, g.c); });
         card.append(faceEl(p.a), info, join); rooms.appendChild(card);
@@ -211,7 +213,7 @@
     var ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
       var v = s.val();
-      if (!v || v.state !== 'lobby') throw new Error('That game already started or closed.');
+      if (!v || (v.state !== 'lobby' && v.state !== 'playing')) throw new Error('That game closed.');
       if (Object.keys(v.players || {}).length >= MAX_PLAYERS) throw new Error('That game is full.');
       enterRoom(mode, code, false);
     }).catch(function (e) { notice(e && e.message || 'Could not join that game.', true); drawLobby(); });
@@ -220,6 +222,7 @@
   function enterRoom(mode, code, isHost) {
     roomMode = mode; roomCode = code; roomRef = db.ref(base + '/' + mode + '/rooms/' + code);
     P = new Map(); S = ''; M = {}; L = null; hostId = isHost ? me.id : '';
+    clearTimeout(lateJoinTimer); lateJoinTimer = null;
     ownRef = roomRef.child('players/' + me.id);
     ownRef.onDisconnect().remove();
     clearInterval(roomTimer); roomTimer = setInterval(function () { if (ownRef) ownRef.update({ ts: TS() }).catch(function () {}); }, 5000);
@@ -267,7 +270,18 @@
     }
     if (S === 'playing' && M.round && M.roster && M.roster[me.id]) {
       if (!L || L.round !== M.round) beginRound();
-    } else if (S === 'playing') { drawRoom(); }
+    } else if (S === 'playing') {
+      drawRoom();
+      // Joined while a round was already going: jump in (the roster was fixed before he came, so he spawns in himself).
+      if (!L && M.round && M.roster && !M.roster[me.id] && !lateJoinTimer) lateJoinTimer = setTimeout(function () { lateJoinTimer = null; maybeLateJoin(); }, 700);
+    }
+  }
+  var lateJoinTimer = null;
+  function maybeLateJoin() {
+    if (!roomRef || locked || S !== 'playing' || L || !M.round || !M.roster || M.roster[me.id]) return;
+    if (now() >= (M.startedAt || 0) + (M.roundMs || ROUND_MS)) return;   // that round is over: he plays the next one
+    var over = false; P.forEach(function (p) { if (p.id !== me.id && p.r === M.round && p.fin) over = true; });
+    if (!over) beginRound(true);
   }
   function leaveRoom(quiet) {
     if (!roomRef) return;
@@ -344,9 +358,10 @@
     var a = (index / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
     return { x: 27 + Math.cos(a) * 4.2, y: 13.5 + Math.sin(a) * 3.2 };
   }
-  function beginRound() {
+  function beginRound(late) {
     var ids = Object.keys(M.roster || {}).sort(), idx = Math.max(0, ids.indexOf(me.id)), sp = spawnPoint(idx, ids.length);
-    var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';
+    if (late) sp = spawnPoint(Math.floor(Math.random() * 12), 12);
+    var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';   // a boy who joins late hides
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
       it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });

@@ -20,7 +20,7 @@
   const el = id => document.getElementById(id);
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
   const board = el('board'), actions = el('actions');
-  let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0;
+  let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0, queuedRoundTimer = null, queuedRoundKey = '';
 
   function text(tag, className, value) {
     const node = document.createElement(tag);
@@ -68,6 +68,7 @@
       if (room.state === 'countdown' && Number.isFinite(Number(room.countdownAt)) && activePlayerCount(room) >= 2) runCountdown(room.countdownAt);
       else { clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); countdownTimer = countdownRetryTimer = null; countdownStarting = false; el('countdown').hidden = true; }
       draw();
+      maybeStartQueuedRound();
       if (room.state === 'finished') settleFinishedRoom();
       else el('coinResult').hidden = true;
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
@@ -81,15 +82,39 @@
       }, () => notice('Your private game information could not be loaded. Refresh to reconnect.', true));
     }
   }
-  function unlisten() { if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
+  function unlisten() { if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
   function clearSavedRejoin(code) {
     try {
       const key = 'fttMultiplayerRejoin:' + studentId, saved = JSON.parse(sessionStorage.getItem(key) || 'null');
       if (saved?.roomCode === code) sessionStorage.removeItem(key);
     } catch (e) {}
   }
+  // A boy who joined a game that was already going waits in line and is seated when the round ends.
+  function inLine() { return (room?.waiting || []).some(person => person.studentId === studentId); }
+  const QUEUED_ROUND_DELAY_MS = 6000;
+  function maybeStartQueuedRound() {
+    if (!room || room.state !== 'finished' || !(room.waiting || []).length) return;
+    const seated = (room.players || []).some(player => player.studentId === studentId && player.active !== false);
+    if (!seated && !inLine()) return;
+    const key = roomCode + ':' + (room.round || 1);
+    if (queuedRoundKey === key) return;
+    queuedRoundKey = key;
+    // The boys in line try first; the players try a little later, so one of the browsers always starts it.
+    const delay = Math.max(0, Number(room.finishedAt || Date.now()) + QUEUED_ROUND_DELAY_MS - Date.now()) + (inLine() ? 300 : 2500);
+    let attempts = 0;
+    const attempt = () => {
+      clearTimeout(queuedRoundTimer); queuedRoundTimer = null;
+      if (!room || room.state !== 'finished' || !(room.waiting || []).length || !callable) return;
+      if (window.B3GameGate && window.B3GameGate.isLocked && window.B3GameGate.isLocked()) return;
+      attempts += 1;
+      callable({ action: 'start-queued-round', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode })
+        .catch(() => { if (attempts < 4) queuedRoundTimer = setTimeout(attempt, 1500); });
+    };
+    queuedRoundTimer = setTimeout(attempt, delay);
+  }
   function statusText() {
     if (!room) return 'Connecting…';
+    if (inLine() && room.state !== 'lobby') return room.state === 'finished' ? 'You\'re in the next round. It starts in a moment…' : 'You\'re in the next round. You will join automatically when this round ends.';
     if (room.state === 'lobby') return room.host === studentId ? 'Waiting for classmates. You start the game when everyone is ready.' : 'Waiting for the host to start.';
     if ((room.finished || room.state === 'finished') && room.forfeitBy?.length && room.winner === studentId) return 'Your classmate left, so you win this game.';
     if (room.finished || room.state === 'finished') return room.draw ? 'It’s a draw!' : (room.winner === studentId ? 'You won! Great game.' : ((room.players || []).find(p => p.studentId === room.winner)?.name || 'A classmate') + ' won this game.');
@@ -102,6 +127,7 @@
     const current = (room.players || []).find(player => player.studentId === room.turn);
     return current ? (current.studentId === studentId ? 'Your turn!' : current.name + ' is taking a turn.') : 'Game in progress.';
   }
+  function waitingNames() { return (room?.waiting || []).map(person => person.name + (person.studentId === studentId ? ' (you)' : '')).join(', '); }
   function drawPlayers() {
     const parent = el('players'); parent.replaceChildren();
     (room?.players || []).forEach(player => {
@@ -181,6 +207,12 @@
       return;
     }
     if (room.finished || room.state === 'finished') {
+      if (inLine()) {
+        actions.append(text('div', 'player-turn', statusText()));
+        actions.append(button('Leave the line', leaveRoom, 'quiet', pending));
+        return;
+      }
+      if ((room.waiting || []).length && ids.includes(studentId)) actions.append(text('div', 'player-turn', waitingNames() + ' will join the next round.'));
       if (studentId === room.winner && room.winnerQueue?.length && room.allowSpectators) {
         actions.append(button('🏆 Play the next challenger', () => call('next-round').catch(showError), 'btn', pending));
       } else if (room.winnerQueue?.[0] === studentId && room.allowSpectators && !ids.includes(studentId)) {
@@ -197,8 +229,15 @@
       return;
     }
     if (room.state === 'playing') {
+      if (inLine()) {
+        actions.append(text('div', 'player-turn', statusText()));
+        actions.append(button('Leave the line', leaveRoom, 'quiet', pending));
+        actions.append(button('Browse other games', leaveRoom, 'quiet'));
+        return;
+      }
       if (!ids.includes(studentId)) { addSpectatorControls(); return; }
       actions.append(text('div', 'player-turn', statusText()));
+      if ((room.waiting || []).length) actions.append(text('div', 'player-turn', waitingNames() + ' will join the next round.'));
       if (game?.maxPlayers === 2 && room.allowSpectators && room.winnerQueue?.length) actions.append(text('div', 'player-turn', room.winnerQueue.length + ' classmate(s) are waiting to play the winner.'));
       if (gameKey === 'bingo' && room.host === studentId) actions.append(button('Draw next number', () => call('move', { move: { type: 'draw' } }).catch(showError), 'btn', pending));
       if (gameKey === 'dominoes' && room.turn === studentId) {
@@ -820,7 +859,8 @@
             const mode = isSpectating ? 'spectate' : (result.public?.host === studentId ? 'host' : 'join');
             params.set('b3Multiplayer', mode);
             history.replaceState(null, '', location.pathname + '?' + params.toString());
-            listen(code); notice(isSpectating ? 'You are watching this match.' : 'Connected to your class game.');
+            const waitingNow = (result.public?.waiting || []).some(person => person.studentId === studentId);
+            listen(code); notice(isSpectating ? 'You are watching this match.' : waitingNow ? 'You\'re in the next round. You will join automatically when this round ends.' : result.public?.state && result.public.state !== 'lobby' ? 'You joined a game that is already going.' : 'Connected to your class game.');
           } else if (params.get('b3Multiplayer') === 'start' || !params.has('b3Multiplayer')) {
             if (params.get('b3Multiplayer') === 'start') {
               roomSection.hidden = false;
