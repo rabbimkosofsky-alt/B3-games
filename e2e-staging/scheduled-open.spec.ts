@@ -70,7 +70,7 @@ async function setWindow(startMin: number, endMin: number) {
   await root.locator('[data-os-field="end"]').fill(hhmm(endMin));
   await root.locator('[data-os-field="start"]').dispatchEvent('change');
   await root.locator('[data-os-field="end"]').dispatchEvent('change');
-  await shot(teacher, `teacher-schedule-editor-${hhmm(startMin)}-${hhmm(endMin)}`);
+  await shot(teacher, `teacher-schedule-editor-window-saved`);
   await root.locator('[data-os-save]').click();
   await expect(teacher.locator('#cpMsg')).toContainText('will open by itself', { timeout: 30000 });
   await expect(teacher.locator('#cpOpenSchedules [data-os-tool="chayus-meter"]')).toBeVisible({ timeout: 30000 });

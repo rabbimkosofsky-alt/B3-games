@@ -50,7 +50,7 @@
       }
       document.documentElement.appendChild(cover);
     }
-    cover.hidden = false;
+    cover.hidden = false; cover.style.display = 'flex';   // the inline display would otherwise beat the hidden attribute
     if (document.body) {
       if (!document.body.hasAttribute('data-b3-lock-inert')) { wasInert = document.body.inert === true; document.body.setAttribute('data-b3-lock-inert', '1'); }
       document.body.inert = true;
@@ -60,7 +60,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (e) { /* ignore */ } });
   }
   function hideCover() {
-    if (cover) cover.hidden = true;
+    if (cover) { cover.hidden = true; cover.style.display = 'none'; }
     if (document.body && document.body.hasAttribute('data-b3-lock-inert')) { document.body.removeAttribute('data-b3-lock-inert'); document.body.inert = wasInert; }
     document.documentElement.style.overflow = '';
   }
