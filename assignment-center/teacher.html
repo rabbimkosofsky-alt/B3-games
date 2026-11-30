@@ -256,6 +256,8 @@ main .screen[hidden],.wizard-step[hidden]{display:none!important}
 .track-item.done{background:#f0fbf4;border-color:#8fd8ac}
 .track-item .ti-main{flex:1 1 200px;min-width:0}
 .track-item button{margin:0}
+.track-item .ti-main small{display:block}
+.detail-instructions{white-space:pre-wrap}
 /* Reports */
 .report-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
 .view-switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -376,7 +378,7 @@ function renderVoiceField(){var box=$('voiceControls');$('voiceField').hidden=!v
   else if(voice.existing&&!voice.remove)box.append(el('strong','This assignment has recorded instructions.'),H.instructionPlayer(readInstructions(voice.assignmentId),{label:'🔊 Play recorded instructions'}));
   else if(voice.existing&&voice.remove)box.append(el('strong','The recording will be removed when you save.'));
   var row=el('div',null,'voice-row');
-  voice.recorder=H.voiceRecorder({maxMs:300000,maxBytes:2900000,safeBytes:2800000,bitrate:32000,feedback:$('voiceMsg'),host:box,buttonClass:'sec voice-record',idleLabel:hasVoice()?'🎙 Record again':'🎙 Record instructions',stopLabel:'■ Stop recording',
+  voice.recorder=H.voiceRecorder({maxMs:300000,maxBytes:2900000,safeBytes:2800000,bitrate:32000,feedback:$('voiceMsg'),host:box,buttonClass:'sec voice-record',idleLabel:hasVoice()?'🎙 Record again':'🎙 Record a note',stopLabel:'■ Stop recording',
     recordingText:'Recording now. Read the instructions aloud, then press Stop recording.',busyText:'Getting the recording ready…',cancelledText:'Recording cancelled. Nothing changed.',
     unsupportedText:'Recording is not supported in this browser. Students will still see the written instructions.',failText:'Could not start recording. Students will still see the written instructions.',
     onRecorded:async function(d){voice.pending=d;voice.remove=false;setTimeout(function(){renderVoiceField();updatePreview()},0);return 'Recorded. Press Save to keep it.'}});
