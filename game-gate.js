@@ -215,7 +215,6 @@
   }
 
   function showClosed(title, message, isLock) {
-    setGateLocked(isLock === true);
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
     document.querySelectorAll("audio,video").forEach(function(media){
@@ -223,6 +222,7 @@
       try{media.pause();}catch(error){}
     });
     markFirstDecision();
+    setGateLocked(isLock === true);
     reveal();
     if (!overlay) {
       overlay = document.createElement("div");
