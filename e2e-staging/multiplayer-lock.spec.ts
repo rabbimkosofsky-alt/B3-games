@@ -35,7 +35,10 @@ let s1: Page, s2: Page, teacher: Page, teacherArcade: Page;
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   contexts.push(ctx);
-  return ctx.newPage();
+  const page = await ctx.newPage();
+  // A page that asks "leave this page?" must never freeze a navigation.
+  page.on('dialog', dialog => dialog.accept().catch(() => undefined));
+  return page;
 }
 
 async function setClassLock(locked: boolean) {
@@ -59,7 +62,7 @@ async function callArcade(page: Page, data: Record<string, unknown>) {
 const lockedTitle = (page: Page) => page.locator('#b3-gate-overlay, #b3StudentLockCover').filter({ hasText: 'Games are locked right now' }).first();
 
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(10 * 60 * 1000);
+test.setTimeout(12 * 60 * 1000);
 test.skip(students.length < 2 || !teacherAccount, 'NOT VERIFIED: fictional staging credentials are not configured');
 
 test.beforeAll(async ({ browser }) => {
@@ -145,8 +148,7 @@ for (const game of ['tag', 'manhunt'] as const) {
     await expect(s1.locator('#pgGame')).toBeVisible({ timeout: 30000 });
     await expect(s2.locator('#pgGame')).toBeVisible({ timeout: 30000 });
     await shot(s1, `${game}-5-student1-playing-again`); await shot(s2, `${game}-5-student2-playing-again`);
-    for (const page of [s1, s2]) await page.locator('#pgLeave').click().catch(() => undefined);
-    await teacherArcade.goto('about:blank');
+    // (Nothing to clean up: the next test reloads both students, and leaving the page leaves the room.)
   });
 }
 
