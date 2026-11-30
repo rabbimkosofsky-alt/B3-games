@@ -20,7 +20,7 @@
   const el = id => document.getElementById(id);
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
   const board = el('board'), actions = el('actions');
-  let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0, queuedRoundTimer = null, queuedRoundKey = '';
+  let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0, queuedRoundTimer = null, queuedRoundKey = '', wasInLine = false;
 
   function text(tag, className, value) {
     const node = document.createElement(tag);
@@ -65,6 +65,10 @@
       }
       roomSection.hidden = false;
       el('roomCode').textContent = 'Room code ' + roomCode;
+      // The boy who was waiting in line has just been seated: replace the "you're in the next round" message.
+      const lineNow = inLine();
+      if (wasInLine && !lineNow && (room.players || []).some(player => player.studentId === studentId && player.active !== false)) notice('The next round has started. You are playing!');
+      wasInLine = lineNow;
       if (room.state === 'countdown' && Number.isFinite(Number(room.countdownAt)) && activePlayerCount(room) >= 2) runCountdown(room.countdownAt);
       else { clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); countdownTimer = countdownRetryTimer = null; countdownStarting = false; el('countdown').hidden = true; }
       draw();

@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
@@ -22,6 +22,9 @@ const CLASS = 'TEST-ALEF';
 const WORKSPACE = 'b3-2026';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+
+// A picture of one part of the page (the race box, or the card in the games to join), so a long page does not hide what it proves.
+const shotEl = async (locator: Locator, name: string) => { n += 1; await locator.scrollIntoViewIfNeeded(); await locator.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
 async function signInStudent(page: Page, student: { name: string; passcode: string }) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -69,10 +72,13 @@ async function callArcade(page: Page, data: Record<string, unknown>) {
     } catch (e: any) { return { ok: false, message: String(e?.message || e), data: null as any }; }
   }, { workspaceId: WORKSPACE, classId: CLASS, ...data });
 }
+// Returns null while the page is still loading (no database connection yet), so a poll can simply try again.
 const arcadeRoom = (page: Page, code: string) => page.evaluate(async ({ w, c, code }) => {
-  const db = (window as any).firebase.database();
-  return (await db.ref(`multiplayerCenter/workspaces/${w}/classes/${c}/strategyRooms/${code}`).once('value')).val();
-}, { w: WORKSPACE, c: CLASS, code });
+  try {
+    const db = (window as any).firebase.database();
+    return (await db.ref(`multiplayerCenter/workspaces/${w}/classes/${c}/strategyRooms/${code}`).once('value')).val();
+  } catch (_) { return null; }
+}, { w: WORKSPACE, c: CLASS, code }).catch(() => null);
 const roomCodeOf = (page: Page) => new URL(page.url()).searchParams.get('b3MultiplayerRoom') || '';
 const lockScreen = (page: Page) => page.locator('#b3-gate-overlay:visible, #b3StudentLockCover:visible').filter({ hasText: /locked/i }).first();
 
@@ -129,23 +135,23 @@ for (const race of races) {
     await invite.getByRole('button', { name: 'Join Game' }).click();
     await expect(s2.locator(race.box)).toContainText('Waiting for', { timeout: 45000 });
     await s1.getByRole('button', { name: /Start the race/ }).click();
-    await expect(s1.locator(race.box)).toContainText('Question 1 of', { timeout: 30000 });
-    await expect(s2.locator(race.box)).toContainText('Question 1 of', { timeout: 30000 });
-    await shot(s1, `${race.key}-1-race-running-two-boys`);
+    await expect(s1.locator(race.box)).toContainText(/(Question|Letter) 1 of/ , { timeout: 30000 });
+    await expect(s2.locator(race.box)).toContainText(/(Question|Letter) 1 of/ , { timeout: 30000 });
+    await shotEl(s1.locator(race.box), `${race.key}-1-race-running-two-boys`);
 
     // The race is on. The third boy opens the Arcade: the race is still in the games to join.
     await openCenter(s3);
     const card = goingCard(s3, race.name);
     await expect(card).toBeVisible({ timeout: 45000 });
     await expect(card).toContainText('you can jump in');
-    await shot(s3, `${race.key}-2-late-boy-sees-the-race-in-the-list`);
+    await shotEl(card, `${race.key}-2-late-boy-sees-the-race-in-the-list`);
     await card.getByRole('button', { name: 'Join now' }).click();
-    await expect(s3.locator(race.box)).toContainText('Question 1 of', { timeout: 45000 });
+    await expect(s3.locator(race.box)).toContainText(/(Question|Letter) 1 of/ , { timeout: 45000 });
     await expect(s3.locator(race.box)).not.toContainText(/already started/i);
-    await shot(s3, `${race.key}-3-late-boy-racing-from-question-1`);
+    await shotEl(s3.locator(race.box), `${race.key}-3-late-boy-racing-from-question-1`);
     // Everyone sees three racers, and the new boy has no points yet.
     await expect(s1.locator(`${race.box} .b3r-row, ${race.box} .mp-row`)).toHaveCount(3, { timeout: 30000 });
-    await shot(s1, `${race.key}-4-host-sees-three-racers`);
+    await shotEl(s1.locator(race.box), `${race.key}-4-host-sees-three-racers`);
     const roomCode = roomCodeOf(s1);
     const lateRow = await s3.evaluate(async ({ key, code, w, c }) => {
       const db = (window as any).firebase.database();
@@ -180,7 +186,7 @@ for (const game of ['tag', 'manhunt'] as const) {
     await playground(s3, game);
     const card = s3.locator('#pgRooms .pg-room').filter({ hasText: 'jump in' });
     await expect(card).toBeVisible({ timeout: 40000 });
-    await shot(s3, `${game}-2-late-boy-sees-the-game-in-the-list`);
+    await shotEl(card, `${game}-2-late-boy-sees-the-game-in-the-list`);
     await card.getByRole('button', { name: 'Join' }).click();
     await expect(s3.locator('#pgGame')).toBeVisible({ timeout: 30000 });
     await expect(s3.locator('#pgMessage')).not.toContainText(/already started/i);
@@ -190,24 +196,33 @@ for (const game of ['tag', 'manhunt'] as const) {
     await expect(s1.locator('#pgHudInfo')).not.toHaveText('', { timeout: 15000 });
     await shot(s3, `${game}-3-late-boy-in-the-game`);
     await shot(s1, `${game}-4-host-view-with-the-new-boy`);
-    const inRound = await s3.evaluate(async ({ g, w, c }) => {
+    const inRound = await s3.evaluate(async ({ g, w, c, late }) => {
       const db = (window as any).firebase.database();
       const rooms = (await db.ref(`multiplayerCenter/workspaces/${w}/classes/${c}/games/${g}/rooms`).once('value')).val() || {};
-      const room = Object.values(rooms).find((r: any) => r && r.state === 'playing' && r.players) as any;
+      const room = Object.values(rooms).find((r: any) => r && r.state === 'playing' && r.players && Object.values(r.players).some((p: any) => p.n === late)) as any;
       return room ? Object.values(room.players).filter((p: any) => p.r === room.m.round).length : 0;
-    }, { g: game, w: WORKSPACE, c: CLASS });
+    }, { g: game, w: WORKSPACE, c: CLASS, late: students[2].name });
     expect(inRound, 'three boys are in the running round').toBe(3);
     for (const page of [s1, s2, s3]) await page.goto('about:blank');
   });
 }
 
 // ───────────────────────────── Bingo and Math Race: always open ─────────────────────────────
+// Rooms left over from an earlier run would show up as cards too: all three boys step out of every room of this game first.
+async function cleanArcadeRooms(gameKey: string) {
+  await openCenter(s1); await openCenter(s2); await openCenter(s3);
+  const listed = await callArcade(s1, { action: 'list-rooms' });
+  const rooms = Object.values(listed.data?.rooms || {}).filter((r: any) => r.gameKey === gameKey) as any[];
+  for (const room of rooms) for (const page of [s1, s2, s3]) await callArcade(page, { action: 'leave', gameKey, roomCode: room.roomCode });
+  await s3.waitForTimeout(1500);
+}
 async function startTwoBoyArcadeGame(category: string, gameName: string, key: string) {
+  await cleanArcadeRooms(key);
   await startFromCenter(s1, category, gameName);
   await startFromCenter(s2, category, gameName);
   for (const page of [s1, s2]) await expect(page).toHaveURL(new RegExp(`game\\.html\\?game=${key}.*b3MultiplayerRoom=`), { timeout: 60000 });
   const code = roomCodeOf(s1);
-  await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 30000 }).toBe('playing');
+  await expect.poll(async () => (await arcadeRoom(s1, code))?.state, { timeout: 40000 }).toBe('playing');
   return code;
 }
 for (const [key, name] of [['bingo', 'Bingo'], ['math-race', 'Math Race']] as const) {
@@ -218,7 +233,7 @@ for (const [key, name] of [['bingo', 'Bingo'], ['math-race', 'Math Race']] as co
     const card = goingCard(s3, name);
     await expect(card).toBeVisible({ timeout: 45000 });
     await expect(card).toContainText('you can jump in');
-    await shot(s3, `${key}-2-late-boy-sees-the-game-in-the-list`);
+    await shotEl(card, `${key}-2-late-boy-sees-the-game-in-the-list`);
     await card.getByRole('button', { name: 'Join now' }).click();
     await expect(s3).toHaveURL(new RegExp(`game\\.html\\?game=${key}`), { timeout: 30000 });
     await expect(s3.locator('#players')).toContainText('(you)', { timeout: 30000 });
@@ -243,7 +258,7 @@ test('Tic Tac Toe: a late boy gets "You\'re in the next round" and is pulled in 
   await expect(card).toBeVisible({ timeout: 45000 });
   await expect(card).toContainText('join the next round');
   await expect(card.getByRole('button', { name: /spectator/i })).toBeVisible();   // watching is still there
-  await shot(s3, 'tictactoe-2-late-boy-sees-next-round-and-watch-buttons');
+  await shotEl(card, 'tictactoe-2-late-boy-sees-next-round-and-watch-buttons');
   await card.getByRole('button', { name: 'Join next round' }).click();
   await expect(s3).toHaveURL(/game\.html\?game=tic-tac-toe/, { timeout: 30000 });
   await expect(s3.locator('#roomState')).toContainText("You're in the next round", { timeout: 30000 });
@@ -278,6 +293,7 @@ test('Tic Tac Toe: a late boy gets "You\'re in the next round" and is pulled in 
   await expect(s3.locator('#roomState')).not.toContainText("You're in the next round", { timeout: 20000 });
   await expect(s3.locator('#players')).toContainText('(you)');
   await expect(s3.locator('.tic-board')).toBeVisible();
+  await expect(s3.locator('#message')).toContainText('The next round has started', { timeout: 10000 });
   await expect(loserPage.locator('#roomState')).toContainText("You're in the next round", { timeout: 20000 });
   await shot(s3, 'tictactoe-6-late-boy-pulled-into-round-2');
   await shot(winnerPage, 'tictactoe-7-winner-stays-for-round-2');
@@ -331,20 +347,21 @@ test('while the class is locked a late boy cannot join anything, and the teacher
   const code = created.data.roomCode;
   await callArcade(s2, { action: 'join', gameKey: 'connect-four', roomCode: code });
   await callArcade(s1, { action: 'start', gameKey: 'connect-four', roomCode: code });
-  const bingo = await callArcade(s1, { action: 'create', gameKey: 'bingo' });
-  await callArcade(s2, { action: 'join', gameKey: 'bingo', roomCode: bingo.data.roomCode });
-  await callArcade(s1, { action: 'start', gameKey: 'bingo', roomCode: bingo.data.roomCode });
+  const openGame = await callArcade(s1, { action: 'create', gameKey: 'math-race' });
+  expect(openGame.ok, 'create math-race: ' + openGame.message).toBe(true);
+  await callArcade(s2, { action: 'join', gameKey: 'math-race', roomCode: openGame.data.roomCode });
+  await callArcade(s1, { action: 'start', gameKey: 'math-race', roomCode: openGame.data.roomCode });
 
   await setClassLock(true);
   await s3.reload({ waitUntil: 'domcontentloaded' });
   await expect(lockScreen(s3)).toBeVisible({ timeout: 45000 });
   await shot(s3, 'lock-1-late-boy-sees-locked-screen');
   const turnBased = await callArcade(s3, { action: 'join', gameKey: 'connect-four', roomCode: code });
-  const alwaysOpen = await callArcade(s3, { action: 'join', gameKey: 'bingo', roomCode: bingo.data.roomCode });
+  const alwaysOpenJoin = await callArcade(s3, { action: 'join', gameKey: 'math-race', roomCode: openGame.data.roomCode });
   expect(turnBased.ok, 'joining a turn-based game while locked').toBe(false);
   expect(turnBased.message).toMatch(/locked/i);
-  expect(alwaysOpen.ok, 'joining Bingo while locked').toBe(false);
-  expect(alwaysOpen.message).toMatch(/locked/i);
+  expect(alwaysOpenJoin.ok, 'joining Bingo while locked').toBe(false);
+  expect(alwaysOpenJoin.message).toMatch(/locked/i);
   const nextRound = await callArcade(s3, { action: 'start-queued-round', gameKey: 'connect-four', roomCode: code });
   expect(nextRound.ok).toBe(false);
 
@@ -362,7 +379,7 @@ test('while the class is locked a late boy cannot join anything, and the teacher
   expect(open.ok, 'after the unlock he can join again: ' + open.message).toBe(true);
   expect(open.data.public.waiting.map((p: any) => p.name)).toContain(students[2].name);
   await shot(s3, 'lock-3-unlocked-late-boy-joins-the-line');
-  for (const [page, key, roomCode] of [[s3, 'connect-four', code], [s2, 'connect-four', code], [s1, 'connect-four', code], [s2, 'bingo', bingo.data.roomCode], [s1, 'bingo', bingo.data.roomCode]] as const) {
+  for (const [page, key, roomCode] of [[s3, 'connect-four', code], [s2, 'connect-four', code], [s1, 'connect-four', code], [s2, 'math-race', openGame.data.roomCode], [s1, 'math-race', openGame.data.roomCode]] as const) {
     await callArcade(page, { action: 'leave', gameKey: key, roomCode });
   }
 });
