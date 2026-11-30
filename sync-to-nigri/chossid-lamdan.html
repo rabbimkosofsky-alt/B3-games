@@ -249,7 +249,7 @@ async function start(){
   try{
     const g=window.B3NigriGate&&await window.B3NigriGate.ready;if(g&&!g.allowed)return;
     world=await loadWorld();
-    let list=world.classes.filter(c=>teacherMode||sectionOf(c));
+    let list=world.classes.filter(c=>teacherMode||!ROSTER||sectionOf(c));
     if(!list.length){$('rows').innerHTML='<tr><td colspan="5">No classes found in Student Rewards for this account.</td></tr>';return}
     $('classSel').innerHTML=list.map(c=>'<option value="'+esc(c.id)+'">'+esc(classSection(c))+'</option>').join('');
     const want=(new URLSearchParams(location.search).get('class')||'').toLowerCase();let saved='';try{saved=localStorage.getItem(LAST_KEY)||''}catch(e){}
