@@ -2,7 +2,7 @@
  * Davening sync: one shared davening screen for the ET and WT pages.
  *
  *  - Teacher: the player has full controls. What it is doing (track, play/pause, position, speed) is published to the
- *    teacher's class at  classes/<class>/daveningPlayer/<et|wt>  (the class teacher's existing write access; no new rule).
+ *    teacher's class at  classes/<class>/access/daveningPlayer/<et|wt>  (teacher-write, class-read, as Follow the Teacher; no new rule).
  *  - Student: the same page shows what the teacher is playing and plays it in step. The student can change only his
  *    own volume and mute. His Chayus Meter works as before (microphone off until he turns it on).
  *  - Live meters: while a student's meter is on, a tiny status (on / voice heard / steadiness) is written to
@@ -311,7 +311,7 @@
       let on = 0;
       grid.replaceChildren(...ids.map(id => {
         const d = describeLive(liveData[id], now());
-        if (d.kind === 'voice' || d.kind === 'quiet') on += 1;
+        if (d.kind === 'voice' || d.kind === 'quiet' || d.kind === 'calibrating') on += 1;
         const row = document.createElement('div'); row.className = 'live-row live-' + d.kind; row.dataset.student = id;
         const name = document.createElement('span'); name.className = 'live-name'; name.textContent = roster[id] || id;
         const bar = document.createElement('span'); bar.className = 'live-bar'; const fill = document.createElement('i'); fill.style.width = Math.round((d.steadiness || 0) * 100) + '%'; bar.append(fill);
@@ -345,14 +345,25 @@
   }
 
   // ---------- start ----------
+  let started = false, running = false, tries = 0;
   async function init() {
     const page = root.__daveningPage;
-    if (!page) return;
-    setRole('pending');
+    if (!page || started || running) return;
+    running = true;
+    if (!tries) setRole('pending'); // later looks do not hide a guest's controls again
     let who;
     try { who = await detectRole(); } catch (e) { who = { role: 'guest' }; }
+    running = false;
     setRole(who.role);
-    if (who.role === 'guest') return;
+    if (who.role === 'guest') {
+      // A slow sign-in restore must not leave a student with the full controls: look again a couple of times,
+      // and as soon as anyone signs in.
+      tries += 1;
+      if (tries <= 3) setTimeout(init, 8000);
+      if (tries === 1) { try { root.firebase.auth().onAuthStateChanged(u => { if (u && !started) init(); }); } catch (_) { /* optional */ } }
+      return;
+    }
+    started = true;
     const fb = root.firebase;
     const db = fb.database();
     try {
