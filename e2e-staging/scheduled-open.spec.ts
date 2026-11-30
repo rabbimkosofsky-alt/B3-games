@@ -48,7 +48,14 @@ async function newPage(browser: Browser) {
 }
 const cover = (page: Page) => page.locator('#b3StudentLockCover');
 const meterLocked = async (page: Page) => expect(cover(page)).toBeVisible({ timeout: 45000 });
-const meterOpen = async (page: Page) => { await expect(page.locator('h1')).toContainText('My Chayus Meter'); await expect(cover(page)).toBeHidden({ timeout: 45000 }); };
+const meterOpen = async (page: Page) => {
+  await expect(page.locator('h1')).toContainText('My Chayus Meter');
+  try { await expect(cover(page)).toBeHidden({ timeout: 45000 }); } catch (error) {
+    const info = await page.evaluate(() => ({ state: (window as any).B3StudentLock?.state('chayus-meter'), cache: sessionStorage.getItem('b3StudentLockCache'), now: new Date().toString() }));
+    console.log('DIAG', JSON.stringify(info));
+    throw error;
+  }
+};
 
 async function teacherPanel() {
   await teacher.goto(`${SITE}/admin.html?tab=access&embed=1&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
@@ -80,11 +87,24 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(10 * 60 * 1000);
 test.skip(!SITE || students.length < 2 || !teacherAccount, 'NOT VERIFIED: set FTT_SCHED_PREVIEW and the fictional staging credentials to run this');
 
+// Start every run from a clean class: no open window for the meter, nothing locked.
+async function startClean() {
+  const root = teacher.locator('#cpOpenSchedules');
+  const edit = root.locator('[data-os-edit="chayus-meter"]');
+  if (await edit.count()) {
+    await edit.click();
+    await root.locator('[data-os-off]').click();
+    await expect(teacher.locator('#cpMsg')).toContainText('no longer opens', { timeout: 30000 });
+  }
+  await bigSwitch('open');
+}
+
 test.beforeAll(async ({ browser }) => {
   student = await newPage(browser); other = await newPage(browser); teacher = await newPage(browser);
   await signInStudent(student, students[0]); await signInStudent(other, students[1]);
   await signInAdult(teacher, teacherAccount!, SITE);
   await teacherPanel();
+  await startClean();
 });
 test.afterAll(async () => {
   try { await teacherPanel(); await bigSwitch('open'); } catch (_) { /* best effort: leave the fictional class open */ }
