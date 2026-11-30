@@ -23,7 +23,7 @@
   function cleanKind(kind) { return String(kind || '').toLowerCase() === 'wt' ? 'wt' : 'et'; }
 
   // Where the teacher's player state lives for one class and page.
-  function playerPath(classId, kind) { return 'b3Games/workspaces/' + WS + '/classes/' + classId + '/daveningPlayer/' + cleanKind(kind); }
+  function playerPath(classId, kind) { return 'b3Games/workspaces/' + WS + '/classes/' + classId + '/access/daveningPlayer/' + cleanKind(kind); }
   function livePath(classId, studentId) { return 'b3Games/workspaces/' + WS + '/daveningLive/' + classId + (studentId ? '/' + studentId : ''); }
 
   // What the teacher publishes. Only these fields, only these types.

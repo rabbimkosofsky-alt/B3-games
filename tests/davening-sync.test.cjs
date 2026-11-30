@@ -8,8 +8,8 @@ const root = path.join(__dirname, '..');
 const tracks = [{ name: 'a', file: 'audio/01.mp3' }, { name: 'b', file: 'audio/02.mp3' }, { name: 'c', file: 'audio/03.mp3' }];
 
 test('paths are per class and per page', () => {
-  assert.equal(S.playerPath('et', 'ET'), 'b3Games/workspaces/b3-2026/classes/et/daveningPlayer/et');
-  assert.equal(S.playerPath('c9', 'wt'), 'b3Games/workspaces/b3-2026/classes/c9/daveningPlayer/wt');
+  assert.equal(S.playerPath('et', 'ET'), 'b3Games/workspaces/b3-2026/classes/et/access/daveningPlayer/et');
+  assert.equal(S.playerPath('c9', 'wt'), 'b3Games/workspaces/b3-2026/classes/c9/access/daveningPlayer/wt');
   assert.equal(S.livePath('c9', 's1'), 'b3Games/workspaces/b3-2026/daveningLive/c9/s1');
 });
 
