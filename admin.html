@@ -458,7 +458,7 @@ function renderOwnerPlatformClass(panel){
   +(rows||'<div class="cp-row">No class activities found.</div>')+'</div>'
   +'<div class="cp-msg" style="font-weight:700;font-size:13px;color:#64748b">Open for sending now lives inside each tool (Posuk Practice, Rashi, Mishnayos): open the tool and switch to Student view.</div>'
   +cpOsHtml(id)
-  +'<div class="cp-msg">'+cpEsc(cpMsg)+'</div></div>';
+  +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
  cpBindClassTabs(panel);cpOsBind(panel,id);
  const db=w?.firebase?.database?.(),ws=w?.B3SiteSettings?.workspaceId||"b3-2026",base="b3Games/workspaces/"+ws+"/classes/"+id;
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
