@@ -108,15 +108,20 @@
       const chip = text('span', 'player-chip' + (player.studentId === room.turn ? ' current' : ''), player.name + (player.role === 'teacher' ? ' (teacher)' : '') + (player.studentId === studentId ? ' (you)' : '') + (game?.maxPlayers === 2 ? winBadge(player.studentId) : ''));
       parent.appendChild(chip);
     });
-    drawWaitingLine(parent);
   }
   // Two-player games: who is watching, the play-the-winner line, and each boy's win count.
   function winsOf(id) { return Number(room?.wins?.[id]) || 0; }
   function winBadge(id) { const wins = winsOf(id); return wins ? ' 🏆' + wins : ''; }
-  function drawWaitingLine(parent) {
+  function drawWaitingLine() {
+    // The player chips are hidden on most boards, so the line has its own always-visible panel above the buttons.
+    let parent = el('arcadeLine');
+    if (!parent) { parent = text('div', 'wl-panel'); parent.id = 'arcadeLine'; actions.parentNode.insertBefore(parent, actions); }
+    parent.replaceChildren();
     const spectators = room?.spectators || [];
-    if (game?.maxPlayers !== 2 || (!spectators.length && !room?.allowSpectators)) return;
+    if (game?.maxPlayers !== 2 || (!spectators.length && !room?.allowSpectators) || !['playing', 'finished'].includes(room?.state)) return;
     const box = text('div', 'wl-box'); box.id = 'waitingLine';
+    const wins = text('div', 'wl-wins', '🏆 Wins: ' + (room.players || []).map(player => player.name + (player.studentId === studentId ? ' (you)' : '') + ' ' + winsOf(player.studentId)).join(' · '));
+    box.appendChild(wins);
     const queue = (room.winnerQueue || []).map(id => spectators.find(person => person.studentId === id)).filter(Boolean);
     const queued = new Set(queue.map(person => person.studentId));
     box.appendChild(text('div', 'wl-title', 'Play the winner — the line'));
@@ -763,7 +768,7 @@
     el('room').classList.toggle('mathrace-mode', gameKey === 'math-race');
     el('room').classList.toggle('set-mode', gameKey === 'set');
     el('roomState').textContent = statusText();
-    drawPlayers(); drawBoard(); drawActions();
+    drawPlayers(); drawWaitingLine(); drawBoard(); drawActions();
   }
   function showError(error) { notice(String(error?.message || error || 'The game action could not be saved.'), true); }
   async function leaveRoom() {
