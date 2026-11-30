@@ -4,7 +4,7 @@ on:
     paths:
       - 'sync-to-nigri/school-marks.html'
       - 'weekly-quiz/report-pdf.js'
-      - 'tests/nigri-school-marks-pdf.test.cjs'
+      - 'tests/nigri-reorganize.test.cjs'
       - '.github/workflows/nigri-school-marks-pdf.yml'
   push:
     branches:
@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: '22'
       - name: Test PDF attachments and safety
-        run: node --test tests/nigri-school-marks-pdf.test.cjs
+        run: node --test tests/nigri-reorganize.test.cjs
