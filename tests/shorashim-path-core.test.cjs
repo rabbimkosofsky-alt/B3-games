@@ -6,7 +6,7 @@ const C = require('../shorashim/path-core.js');
 const words = n => Array.from({ length: n }, (_, i) => ({ id: 'shorashim:w' + i, keys: ['shorashim:w' + i] }));
 // A seeded random so the "random" picks can be checked.
 const seeded = seed => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-const opts = extra => ({ countFor: M.countFor, batchSize: 5, rand: seeded(7), ...(extra || {}) });
+const opts = extra => ({ countFor: M.countFor, isLegacy: (r, w) => M.isLegacyMastered(r, { keys: w.keys }), batchSize: 5, rand: seeded(7), ...(extra || {}) });
 const learn = (rec, w) => { rec.cards = rec.cards || {}; w.keys.forEach(k => { rec.cards[k] = { itemKey: k, learnedAt: 1000 }; }); };
 const did = (rec, w, ...stages) => stages.forEach(s => M.recordPractice(rec, w.keys[0], s));
 const SEVEN = ['match', 'mc', 'trace', 'g_match', 'g_shoot', 'g_whack', 'g_race'];
@@ -221,4 +221,49 @@ test('Find the Shoresh and Spot the Words are no longer path steps', () => {
   const rec = {}, w = words(1)[0]; learn(rec, w);
   did(rec, w, 'shoresh', 'spot', 'match');
   assert.equal(C.wordStatus(rec, w, opts()).doneCount, 1); // only the seven count toward mastery
+});
+
+const BEFORE = M.LEGACY_CUTOFF - 86400000, AFTER = M.LEGACY_CUTOFF + 86400000;
+const oldMastered = (rec, w, when) => ['trace', 'mc', 'match'].forEach(s => M.recordPractice(rec, w.keys[0], s, when));
+
+test('words mastered under the OLD rule stay mastered, in the path and everywhere else', () => {
+  const rec = {}, ws = words(12), o = opts();
+  ws.slice(0, 3).forEach(w => { learn(rec, w); oldMastered(rec, w, BEFORE); });
+  assert.equal(C.wordStatus(rec, ws[0], o).complete, true);
+  assert.equal(C.wordStatus(rec, ws[0], o).legacy, true);
+  assert.equal(M.isMasteredGroup(rec, { keys: ws[0].keys }), true);
+  assert.equal(M.groupProgress(rec, { keys: ws[0].keys }).mastered, true);
+  const s = C.nextStep(rec, ws, o);
+  assert.equal(s.words[0].id, 'shorashim:w3'); // already mastered words are not asked again
+  assert.equal(C.progress(rec, ws, o).batch, 1);
+});
+
+test('a word that reaches trace + multiple choice + matching only AFTER the change is not mastered yet', () => {
+  const rec = {}, w = words(1)[0], o = opts(); learn(rec, w); oldMastered(rec, w, AFTER);
+  assert.equal(C.wordStatus(rec, w, o).complete, false);
+  assert.equal(M.isMasteredGroup(rec, { keys: w.keys }), false);
+  assert.deepEqual(C.wordStatus(rec, w, o).need, ['g_match', 'g_shoot', 'g_whack', 'g_race']);
+});
+
+test('practising an old-mastered word again later does not take its mastery away (it is flagged on the first load)', () => {
+  const rec = {}, w = words(1)[0]; learn(rec, w); oldMastered(rec, w, BEFORE);
+  assert.equal(M.grandfather(rec), 1);
+  assert.equal(rec.practice[w.keys[0]].legacy, 1);
+  assert.equal(M.grandfather(rec), 0); // only once
+  M.recordPractice(rec, w.keys[0], 'g_race', AFTER); // practised again after the change: last is now later than the cutoff
+  assert.equal(M.isMasteredGroup(rec, { keys: w.keys }), true);
+  assert.equal(C.wordStatus(rec, w, opts()).complete, true);
+  // but a word that only got there after the change is never flagged
+  const r2 = {}; learn(r2, w); oldMastered(r2, w, AFTER);
+  assert.equal(M.grandfather(r2), 0);
+});
+
+test('no boy\'s mastered count drops: old-rule mastered words are all still mastered', () => {
+  const rec = {}, ws = words(10);
+  const groups = M.groupWords(ws.map((w, i) => ({ key: w.keys[0], front: 'א'.repeat(i + 1), english: 'e' + i })));
+  ws.forEach((w, i) => { learn(rec, w); if (i < 6) oldMastered(rec, w, BEFORE - i * 1000); else if (i < 8) M.recordPractice(rec, w.keys[0], 'mc', BEFORE); });
+  assert.equal(M.summarizeStudent(rec, groups).mastered, 6);
+  M.grandfather(rec);
+  ws.slice(0, 6).forEach(w => M.recordPractice(rec, w.keys[0], 'match', AFTER)); // keeps practising them
+  assert.equal(M.summarizeStudent(rec, groups).mastered, 6);
 });

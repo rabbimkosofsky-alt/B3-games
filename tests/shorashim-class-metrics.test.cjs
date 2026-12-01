@@ -45,7 +45,8 @@ test('mastered / almost mastered / not reviewed split', () => {
   const m = C.boyMetrics('x', rec, resolve, NOW);
   assert.deepEqual([m.mastered, m.almost, m.fresh], [1, 1, 1]);
   // 4 different activities is not enough, the same activity many times does not help
-  rec.practice['shorashim:b'] = { trace: 9, mc: 9, match: 1, g_match: 1, last: NOW };
+  const AFTER = M.LEGACY_CUTOFF + 60000; // practised after the new rule went in
+  rec.practice['shorashim:b'] = { trace: 9, mc: 9, match: 1, g_match: 1, last: AFTER };
   assert.equal(C.boyMetrics('x', rec, resolve, NOW).mastered, 1);
   rec.practice['shorashim:b'].g_whack = 1;
   assert.equal(C.boyMetrics('x', rec, resolve, NOW).mastered, 2);

@@ -51,8 +51,9 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 
-// Opens Shorashim and gives the fictional boy a clean record: the first `learned` words of his path learned,
-// optionally one word already partly done the old way (tracing + multiple choice + matching).
+// Opens Shorashim and gives the fictional boy a clean record: the first `learned` words of his path learned.
+// With `partial`, the first word was already MASTERED under the old rule (tracing + multiple choice + matching, last
+// practised before the new rule went in): it must stay mastered, so the boy's mastered count does not drop.
 async function startShorashim(page: Page, learned: number, opts: { partial?: boolean } = {}) {
   await page.goto(SITE + '/shorashim/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentHome')).toBeVisible({ timeout: 60000 });
@@ -63,7 +64,7 @@ async function startShorashim(page: Page, learned: number, opts: { partial?: boo
     s.cards = {}; s.practice = {}; s.path = {}; s.stats = {}; s.dailyReview = null; delete s.presence;
     w.slice(0, learned).forEach((x: any, i: number) => {
       s.cards[x.keys[0]] = { itemKey: x.keys[0], itemType: 'shorashim', itemId: x.keys[0].split(':')[1], learnedAt: Date.now() - 86400000 * 3, createdAt: Date.now() - 86400000 * 3, reviewCount: 0 };
-      if (partial && i === 0) s.practice[x.keys[0]] = { trace: 1, mc: 1, match: 1, last: Date.now() - 86400000 };
+      if (partial && i === 0) { s.practice[x.keys[0]] = { trace: 1, mc: 1, match: 1, last: (window as any).ShorashimMastery.LEGACY_CUTOFF - 86400000 }; const d = new Date(), pad = (n: number) => String(n).padStart(2, '0'); s.dailyReview = { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, seen: { [x.keys[0]]: Date.now() }, completedAt: null }; }
     });
     saveDB();
   }, { learned, partial: !!opts.partial });
@@ -209,17 +210,20 @@ test('path card: after learning, the seven activities and the 5-activity rule ar
   await expect(a1.locator('.path-chips')).toContainText('Learn the new words');
   await expect(a1.locator('.path-next')).toContainText('learn');
   await shot(a1, 'student-path-learn-first');
-  await startShorashim(a1, 5, { partial: true });
+  await startShorashim(a1, 6, { partial: true }); // word 1 was mastered under the old rule, words 2 to 6 are the batch
   const chips = await a1.locator('.path-chip').allTextContents();
   for (const label of ['Matching', 'Multiple Choice', 'Tracing', 'Match', 'Target Shoot', 'Whack-a-Word', 'Word Race']) expect(chips.join('|')).toContain(label);
   expect(chips.join('|')).not.toContain('Shoresh');
   await expect(a1.locator('.path-rule')).toContainText('5 different activities');
   await expect(a1.locator('.path-pct')).toContainText('of the way to mastered');
   await shot(a1, 'student-path-card-seven-chips');
-  // A word that was partly done the old way (tracing + multiple choice + matching) keeps those 3, and still needs 2 more.
+  // The word that was mastered under the old rule is still mastered (grandfathered) and is not in the batch again; the rest need 5.
+  const legacy = await a1.evaluate(() => { const w = (window as any).B3Path.pathWords().words[0]; return { mastered: (window as any).ShorashimMastery.isMasteredGroup(student(), { keys: w.keys }), flagged: student().practice[w.keys[0]].legacy === 1 }; });
+  expect(legacy).toEqual({ mastered: true, flagged: true });
   const st = await pathState(a1);
-  expect(st.status[0]).toMatchObject({ done: 3, needed: 5, complete: false });
-  expect(st.status[1]).toMatchObject({ done: 0, needed: 5, complete: false });
+  expect(st.total).toBe(5);
+  expect(st.status[0]).toMatchObject({ done: 0, needed: 5, complete: false });
+  expect(st.wordsDone).toBe(0);
 });
 
 test('a boy goes through random activities, never the same one twice in a row, until the batch is mastered', async () => {
@@ -244,7 +248,7 @@ test('every one of the seven activities runs from the path and credits the word'
   // Batch 2: learn five more words, then force each activity not yet seen in the random run above.
   await a1.evaluate(() => {
     const s = student(), w = (window as any).B3Path.pathWords().words;
-    w.slice(5, 10).forEach((x: any) => { s.cards[x.keys[0]] = { itemKey: x.keys[0], itemType: 'shorashim', itemId: x.keys[0].split(':')[1], learnedAt: Date.now() - 86400000, createdAt: Date.now() - 86400000, reviewCount: 0 }; });
+    w.slice(6, 11).forEach((x: any) => { s.cards[x.keys[0]] = { itemKey: x.keys[0], itemType: 'shorashim', itemId: x.keys[0].split(':')[1], learnedAt: Date.now() - 86400000, createdAt: Date.now() - 86400000, reviewCount: 0 }; });
     saveDB();
   });
   for (const stage of SEVEN.filter(s => !seen.includes(s))) {

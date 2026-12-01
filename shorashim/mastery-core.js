@@ -29,6 +29,13 @@
   const MASTERY_ACTIVITIES = ['match', 'mc', 'trace', 'g_match', 'g_shoot', 'g_whack', 'g_race'];
   const MASTERY_NEEDED = 5;
   const MASTERY_STAGES = MASTERY_ACTIVITIES; // old name, kept so nothing else breaks
+  /* Words that were already mastered under the OLD rule (learned + tracing + multiple choice + matching) stay mastered:
+     no boy's mastered count drops. Only words that reach that point after LEGACY_CUTOFF (the moment this rule went in)
+     need the 5 different activities. A word counts as "mastered before" when it had all of the old stages and was last
+     practised before the cutoff, or when the student page flagged it (practice[key].legacy) on its first load after the
+     change, so that practising it again later cannot take the mastery away. */
+  const LEGACY_CUTOFF = 1796125373235; // 2026-12-01 06:42 US Eastern
+  const LEGACY_STAGES = ['trace', 'mc', 'match'];
   // Activities that can never be done for this word (e.g. nothing to trace) are not held against it.
   const neededFor = unavailable => Math.min(MASTERY_NEEDED, MASTERY_ACTIVITIES.length - ((unavailable && unavailable.length) || 0));
 
@@ -154,11 +161,29 @@
     });
     return groupWords(items);
   }
+  const lastOfGroup = (rec, group) => group.keys.reduce((m, k) => Math.max(m, Number(rec.practice && rec.practice[k] && rec.practice[k].last) || 0), 0);
+  function isLegacyMastered(rec, group) {
+    if (!rec || !group) return false;
+    if (!group.keys.some(k => countFor(rec, k, 'learned') > 0)) return false;
+    if (!LEGACY_STAGES.every(id => group.keys.some(k => countFor(rec, k, id) > 0))) return false;
+    return group.keys.some(k => rec.practice && rec.practice[k] && rec.practice[k].legacy) || lastOfGroup(rec, group) < LEGACY_CUTOFF;
+  }
+  // Student page, first load after the change: remember which words were already mastered, for good.
+  function grandfather(rec) {
+    let n = 0;
+    if (!rec || !rec.practice) return n;
+    Object.keys(rec.practice).forEach(k => {
+      const p = rec.practice[k];
+      if (!p || p.legacy || !(Number(p.last) < LEGACY_CUTOFF)) return;
+      if (isLegacyMastered(rec, { keys: [k] })) { p.legacy = 1; n++; }
+    });
+    return n;
+  }
   const isLearnedGroup = (rec, group) => group.keys.some(k => countFor(rec, k, 'learned') > 0);
   // Which of the seven activities this word has been done in (right answer / traced / matched).
   const activitiesDone = (rec, group) => MASTERY_ACTIVITIES.filter(id => group.keys.some(k => countFor(rec, k, id) > 0));
   // Mastered = learned + any 5 different activities done. Words with no traceable letters need 5 of the other 6.
-  function isMasteredGroup(rec, group, unavailable) { return isLearnedGroup(rec, group) && activitiesDone(rec, group).length >= neededFor(unavailable); }
+  function isMasteredGroup(rec, group, unavailable) { return isLearnedGroup(rec, group) && (activitiesDone(rec, group).length >= neededFor(unavailable) || isLegacyMastered(rec, group)); }
   // Progress toward mastered: done / total counts activities (capped, so "5 of 5" is the top).
   function groupProgress(rec, group, unavailable) {
     const acts = activitiesDone(rec, group), total = neededFor(unavailable), learned = isLearnedGroup(rec, group);
@@ -171,7 +196,8 @@
       learnedAt = Math.max(learnedAt, Number(c.learnedAt) || 0);
     });
     const extra = STAGE_IDS.filter(id => id !== 'learned' && !MASTERY_ACTIVITIES.includes(id)).some(id => group.keys.some(k => countFor(rec, k, id) > 0));
-    return { done: Math.min(total, acts.length), total, doneIds: acts, learned, mastered: learned && acts.length >= total, started: acts.length > 0 || extra || reviewCount > 0, last, reviewed, reviewCount, learnedAt };
+    const legacy = isLegacyMastered(rec, group);
+    return { done: legacy ? total : Math.min(total, acts.length), total, doneIds: acts, learned, legacy, mastered: learned && (legacy || acts.length >= total), started: acts.length > 0 || extra || reviewCount > 0 || legacy, last, reviewed, reviewCount, learnedAt };
   }
 
   function wordCounts(rec, group, stageId) { return group.keys.reduce((t, k) => t + countFor(rec, k, stageId), 0); }
@@ -225,5 +251,5 @@
     return a;
   }
 
-  return { STAGES, STAGE_IDS, MASTERY_STAGES, MASTERY_ACTIVITIES, MASTERY_NEEDED, neededFor, activitiesDone, learnedGroups, isMasteredGroup, groupProgress, recordPractice, countFor, exactKey, consonantKey, meaningsOf, sameMeaning, groupWords, summarizeStudent, wordCounts, stagePasses, traceProgress, buildChoices, shuffleIn };
+  return { LEGACY_CUTOFF, isLegacyMastered, grandfather, STAGES, STAGE_IDS, MASTERY_STAGES, MASTERY_ACTIVITIES, MASTERY_NEEDED, neededFor, activitiesDone, learnedGroups, isMasteredGroup, groupProgress, recordPractice, countFor, exactKey, consonantKey, meaningsOf, sameMeaning, groupWords, summarizeStudent, wordCounts, stagePasses, traceProgress, buildChoices, shuffleIn };
 });

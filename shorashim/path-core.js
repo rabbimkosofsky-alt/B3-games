@@ -10,7 +10,8 @@
      3. only then unlock the next batch: every word of the batch must be mastered.
    An activity is only credited for a right answer (first try), so a missed word is not credited for it and comes
    back in the same batch until he gets it right. Earlier words are mixed in for review (never for Tracing).
-   Progress already earned is never taken away: a word already done in 3 activities needs 2 more different ones.
+   Progress already earned is never taken away: a word that was already mastered under the old rule stays mastered
+   (opts.isLegacy, from mastery-core.js), and a word partly done keeps its activities.
 
    Saved on the student record as  rec.path = { batch, doneBatches, keys:[wordId], weak:{wordId:n}, sessions, summary,
    pending (the activity picked to come next), lastStage (the activity he did last) }.
@@ -64,10 +65,11 @@
     const learned = isLearned(rec, word);
     const has = {}; STEP_IDS.forEach(st => { has[st] = countOf(rec, word, st, countFor) > 0; });
     const doneCount = STEP_IDS.filter(st => has[st]).length;
-    const need = doneCount >= needed ? [] : available.filter(st => !has[st]);
+    const legacy = !!(opts.isLegacy && opts.isLegacy(rec, word));
+    const need = legacy || doneCount >= needed ? [] : available.filter(st => !has[st]);
     const weak = Number(p[word.id]) > 0;
-    return { learned, has, available, needed, doneCount, need, weak, complete: learned && doneCount >= needed,
-      steps: 1 + needed, stepsDone: (learned ? 1 : 0) + Math.min(needed, doneCount) };
+    return { learned, has, available, needed, doneCount, need, weak, legacy, complete: learned && (legacy || doneCount >= needed),
+      steps: 1 + needed, stepsDone: (learned ? 1 : 0) + (legacy ? needed : Math.min(needed, doneCount)) };
   }
   const isMastered = (rec, word, countFor, opts) => wordStatus(rec, word, { ...(opts || {}), countFor }).complete;
 

@@ -13,10 +13,10 @@
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const STEP_ICON = { match: '🔗', mc: '🅰️', trace: '✍️', g_match: '🧩', g_shoot: '🎯', g_whack: '🔨', g_race: '🏎️' };
   const GAME_START = { g_match: () => startMatchGame, g_shoot: () => startShootGame, g_whack: () => startWhackGame, g_race: () => startRaceGame };
-  let cache = { sig: '', words: [], byKey: new Map() }, pathRun = false, celebrate = '', saveTimer = null;
+  let cache = { sig: '', words: [], byKey: new Map() }, pathRun = false, celebrate = '', saveTimer = null, grandfathered = null;
 
   const rec = () => { try { return student(); } catch (e) { return null; } };
-    const opts = () => ({ countFor: M.countFor, batchSize: C.batchSizeOf(db.settings), games: typeof gamesUnlocked !== 'function' || gamesUnlocked() });
+    const opts = () => ({ countFor: M.countFor, isLegacy: (r, w) => M.isLegacyMastered(r, { keys: w.keys }), batchSize: C.batchSizeOf(db.settings), games: typeof gamesUnlocked !== 'function' || gamesUnlocked() });
   function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { saveDB(); } catch (e) { /* offline */ } }, 1200); }
 
   /* ---------- the student's words, in study order ---------- */
@@ -47,6 +47,7 @@
   /* ---------- state ---------- */
   function snapshot() {
     const s = rec(); if (!s) return null;
+    if (grandfathered !== s) { grandfathered = s; if (M.grandfather(s)) saveSoon(); } // words mastered under the old rule stay mastered
     const pw = pathWords(), o = opts();
     const mark = () => JSON.stringify([s.path && s.path.keys, s.path && s.path.batch, s.path && s.path.doneBatches, s.path && s.path.pending, s.path && s.path.lastStage]);
     const before = mark();
