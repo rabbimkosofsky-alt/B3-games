@@ -36,7 +36,9 @@ const QUIZ = (title: string) => ({
 
 const contexts: BrowserContext[] = [];
 let teacher: Page; const boys: Page[] = [];
+let pageCount = 0;
 async function newPage(browser: Browser, nigriStandIn = false) {
+  const label = nigriStandIn ? 'teacher' : 'boy' + (++pageCount);
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 900 } });
   await ctx.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -60,6 +62,13 @@ async function newPage(browser: Browser, nigriStandIn = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  page.on('response', async r => {
+    if (!/weeklyquizstudent/i.test(r.url()) || r.status() < 400) return;
+    try { console.log('REFUSED', label, r.status(), (r.request().postData() || '').slice(0, 160), (await r.text()).slice(0, 120), 'at', new Date().toISOString().slice(11, 23)); } catch { /* page closing */ }
+  });
+  page.on('crash', () => console.log('PAGE-CRASH', label));
+  page.on('pageerror', e => console.log('PAGE-JS-ERROR', label, String(e).slice(0, 300)));
+  page.on('close', () => console.log('PAGE-CLOSED', label));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_NAME_NOT_RESOLVED|Class Pointer/.test(m.text())) console.log('PAGE-ERROR:', m.text().slice(0, 250)); });
   return page;
 }
@@ -80,8 +89,10 @@ const teacherEval = <T,>(fn: (a: any) => T | Promise<T>, arg?: any) => teacher.e
 async function giveQuiz(quizId: string, s: { pacing: string; change: string; show: string; timer: number }) {
   // currentQuizId is a page-level `let`, so it is set from the page's own scope (a string is evaluated there).
   await teacher.waitForFunction(`!!(quizzes && quizzes[${JSON.stringify(quizId)}])`, null, { timeout: 30000 });
-  await teacher.evaluate(`currentQuizId=${JSON.stringify(quizId)};showSetupStep('assign')`);
+  await teacher.evaluate(`showTab('setup');currentQuizId=${JSON.stringify(quizId)};showSetupStep('assign')`);
+  await expect(teacher.locator('#giveClassPicker .class-choice.active')).toBeVisible({ timeout: 30000 });   // the class list loads first
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 20000 });
+  await expect(teacher.locator('#giveStudents label')).toHaveCount(3, { timeout: 30000 });
   await teacher.locator('#givePacing').selectOption(s.pacing);
   await teacher.locator('#giveChange').selectOption(s.change);
   await teacher.locator('#giveShow').selectOption(s.show);
@@ -114,7 +125,8 @@ test.beforeAll(async ({ browser }) => {
   for (let i = 0; i < 3; i++) await signInStudent(boys[i], students[i]);
 });
 test.afterAll(async () => {
-  try { await teacherEval(async ({ root }) => { const db = (window as any).firebase.database(); await db.ref(root).remove().catch(() => {}); }, { root: QROOT }); } catch { /* the class is deleted by the caller */ }
+  // Remove what this run wrote (the temporary class itself is deleted by the caller with scripts/staging-test-class.mjs).
+  try { await teacherEval(async ({ root }) => { const db = (window as any).firebase.database(); for (const c of ['launches', 'responses', 'completions', 'quizzes', 'audit', 'settings']) await db.ref(root + '/' + c).remove().catch(() => {}); }, { root: QROOT }); } catch { /* the caller also cleans up */ }
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
@@ -240,9 +252,9 @@ test('3. Send marks to Nigri: only finished boys, ✓ on each, never the same ma
 
 test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyone, time up locks, marks at the end', async () => {
   // End quiz one first so the boys land on the new one.
-  await teacherEval(async () => { (window as any).confirm = () => true; await (window as any).stopLaunch(); });
+  await teacherEval(async () => { (window as any).confirm = () => true; try { await (window as any).stopLaunch(); } catch (e) { /* nothing was out */ } });
   await teacher.waitForTimeout(1500);
-  const two = await giveQuiz('wqtest2', { pacing: 'teacher', change: 'no', show: 'reveal', timer: 15 });
+  const two = await giveQuiz('wqtest2', { pacing: 'teacher', change: 'no', show: 'reveal', timer: 45 });
   await teacher.locator('#giveOpenPanelBtn').click();
   for (const b of boys) await b.goto(two.link, { waitUntil: 'domcontentloaded' });
   for (const b of boys) await expect(b.locator('#quizCard')).toBeVisible({ timeout: 45000 });
@@ -255,18 +267,25 @@ test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyo
   await expect(boys[0].locator('#qmeta')).toContainText('Question 1 of 3');   // he stays put
   await shot(boys[0], 'boy1-waiting-for-your-teacher');
   // Boy 2 does not answer in time: the question locks by itself, he cannot answer.
-  await expect(boys[1].locator('#qTimer')).toContainText("Time's up", { timeout: 40000 });
+  await expect(boys[1].locator('#qTimer')).toContainText("Time's up", { timeout: 90000 });
   await expect(boys[1].locator('#submitBtn')).toBeHidden();
   await shot(boys[1], 'boy2-time-is-up-question-locked');
-  await expect(teacher.locator('#liveCountdown')).toContainText('Time is up', { timeout: 10000 });
+  await expect(teacher.locator('#liveCountdown')).toContainText('Time is up', { timeout: 20000 });
   await shot(teacher, 'teacher-timer-ran-out-question-locked');
   // Teacher presses Next for everyone: all three boys move to question 2.
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   for (const b of boys) await expect(b.locator('#qmeta')).toContainText('Question 2 of 3', { timeout: 15000 });
   await shot(boys[2], 'boy3-moved-to-question-2-with-teacher-next');
   // A setting changed while the quiz is live reaches the boys: "show if right" goes to "at the end".
+  const dump = async (tag: string) => console.log('STATE', tag, await teacher.evaluate('JSON.stringify({a:liveLaunch.activeQuestion,qs:liveLaunch.questionStates,s:liveLaunch.settings,t:Date.now()})'));
+  await dump('after-next-1');
   await teacher.locator('#liveShow').selectOption('end');
+  await dump('after-setting-change');
+  await dump('before-answer-2');
   await answer(boys[0], 'Second right');
+  await teacher.waitForTimeout(1500);
+  await dump('after-answer-2');
+  console.log('BOY1-STATE', await boys[0].evaluate('JSON.stringify({d:displayedQuestion,a:launchData.activeQuestion,qs:launchData.questionStates,skew:clockSkew,now:Date.now()})'));
   await expect(status(boys[0])).toContainText('Waiting for your teacher', { timeout: 10000 });
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   await expect(boys[0].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 15000 });
