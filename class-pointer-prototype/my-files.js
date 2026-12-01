@@ -28,7 +28,11 @@
 
   // quiet: a refresh the student did not ask for (something new arrived): no "Loading…", and the list is not emptied if it fails.
   let knownSig=null,lastKeys=null,noticeTimer=0;
-  async function refresh(quiet){
+  // The list that is being loaded now: opening a worksheet waits for it, so a worksheet that was just saved is opened with
+  // his answers, never as a blank copy.
+  let listing=Promise.resolve();
+  function refresh(quiet){const run=loadList(quiet);listing=run.catch(()=>{});return run}
+  async function loadList(quiet){
     if(quiet!==true)page.say('Loading…');
     try{
       const [files,folders,sheets,raw,snap]=await Promise.all([store.list(),store.folders().catch(()=>state),Saved.worksheets.list().catch(()=>[]),store.prefs().catch(()=>null),Saved.snapshot().catch(()=>null)]);
@@ -212,11 +216,13 @@
   }
 
   // ---------- One Open button for every kind of file ----------
-  function openItem(item){
+  async function openItem(item){
     if(item.kind==='worksheet'){
-      if(item.filled)return openFilled(item.filled);
-      if(item.copy)return openPdf(item.copy,{sheetName:item.name});
-      if(item.sheet)return startWorksheet(item.sheet);
+      await listing;
+      const now=items.find(entry=>entry.key===item.key)||item;
+      if(now.filled)return openFilled(now.filled);
+      if(now.copy)return openPdf(now.copy,{sheetName:now.name});
+      if(now.sheet)return startWorksheet(now.sheet);
       return undefined;
     }
     if(item.kind==='pdf')return openPdf(item.files[0]);

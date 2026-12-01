@@ -66,7 +66,7 @@ async function newPage(browser: Browser, width = 1400, height = 900) {
     try {
       const response = await route.fetch();
       await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });
-    } catch (_) { await route.abort(); }
+    } catch (_) { await route.abort().catch(() => undefined); }
   });
   const page = await ctx.newPage();
   page.on('dialog', dialog => { dialog.accept().catch(() => undefined); });
@@ -260,7 +260,7 @@ test('student A fills in the worksheet in Hebrew, with a tick and a drawing, and
   await expect(layer.locator('.ftt-ws-box')).toHaveCount(3, { timeout: 60000 });
   await expect(layer.locator('textarea').first()).toHaveValue('שרה, אברהם ושלושה מלאכים');
   await expect(layer.locator('[role=checkbox]')).toHaveAttribute('aria-checked', 'true');
-  await expect(fresh.locator('#viewerProgress')).toHaveText('3 of 4 answered');
+  await expect(fresh.locator('#viewerProgress')).toHaveText('4 of 4 answered');
   await shot(fresh, 'student-a-on-another-computer-answers-kept');
 });
 
@@ -272,6 +272,9 @@ test('student B fills in his own copy: English answers, not mixed up with studen
   await shot(student, 'student-b-my-files-with-his-copy');
   await tile(student).getByRole('button', { name: 'Open' }).click();
   const layer = student.locator('.ftt-ws-layer');
+  // It opens on page 2, where he left off; his page 2 answer is there, then page 1.
+  await expect(layer.locator('textarea')).toHaveValue('He loved to welcome guests', { timeout: 60000 });
+  await student.getByRole('button', { name: /Previous/ }).click();
   await expect(layer.locator('textarea').first()).toHaveValue('Three angels visited Avraham', { timeout: 60000 });
   await expect(layer.locator('[role=checkbox]')).toHaveAttribute('aria-checked', 'false');
 });
