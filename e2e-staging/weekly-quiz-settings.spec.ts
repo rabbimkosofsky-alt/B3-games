@@ -246,8 +246,30 @@ test('3. Send marks to Nigri: only finished boys, ✓ on each, never the same ma
   expect(sent2).toHaveLength(2);
   expect(sent2[1].students.map((s: any) => s.name)).toEqual(['Test Student A2']);
   expect(sent2[1].students[0].mark).toBe(33);
+  // Nigri cannot add a boy to the mark already sent, so he went in ONE clearly named follow-up, never under the same name.
+  expect(sent2[0].test_name).toBe('Settings quiz one');
+  expect(sent2[1].test_name).toBe('Settings quiz one (late boys)');
   await expect(liveRow('Test Student A2').locator('.nigri-sent')).toBeVisible();
   await shot(teacher, 'teacher-nigri-marks-second-boy-sent-first-not-repeated');
+  // A third boy finishing later cannot get another follow-up: nothing more is sent.
+  await boys[2].bringToFront();
+  await expect(boys[2].locator('#qmeta')).toContainText('Question 2 of 3', { timeout: 6000 });   // he already answered question 1
+  await answer(boys[2], 'Second wrong A'); await expect(boys[2].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 6000 });
+  await answer(boys[2], 'Third wrong A'); await boys[2].locator('#finishBtn').click();
+  await expect(boys[2].locator('#completeCard')).toBeVisible({ timeout: 15000 });
+  await expect(btn).toContainText('(1)', { timeout: 15000 });
+  await btn.click();
+  await expect(teacher.locator('#nigriMarksStatus')).toContainText('by hand', { timeout: 10000 });
+  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(2);
+  // A changed mark: teacher adjusts boy 1's first answer after it was sent -> warning for that boy only, nothing resent.
+  await teacher.evaluate(`db.ref(QROOT + '/responses/' + activeLaunchId + '/test_student_alef/0').update({ points: 0, correct: false, adjusted: true })`).catch(() => undefined);
+  const changed = liveRow('Test Student A1').locator('.nigri-changed');
+  await expect(changed).toContainText('mark changed since sending — update in Nigri?', { timeout: 20000 });
+  await expect(liveRow('Test Student A2').locator('.nigri-changed')).toHaveCount(0);
+  await shot(teacher, 'teacher-nigri-mark-changed-since-sending-warning');
+  await changed.click();
+  await expect(changed).toHaveCount(0, { timeout: 15000 });
+  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(2);
 });
 
 test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyone, time up locks, marks at the end', async () => {

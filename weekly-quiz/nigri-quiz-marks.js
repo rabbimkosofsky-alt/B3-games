@@ -30,23 +30,32 @@
   }
   const sentRecord = id => (liveLaunch && liveLaunch.nigriMarks && liveLaunch.nigriMarks[id]) || null;
   window.nigriMarkSent = sentRecord;
+  // A boy whose mark is different now from what was sent (e.g. the teacher adjusted an answer).
+  window.nigriMarkChange = id => { const rec = sentRecord(id); if (!rec || !liveLaunch) return null; const m = quizMark(id); return m !== null && Number(rec.mark) !== m ? { was: Number(rec.mark), now: m } : null; };
+  // The teacher says he updated that boy in Nigri by hand: remember the new mark so the warning goes away.
+  window.nigriMarkAcknowledge = async id => {
+    const c = window.nigriMarkChange(id); if (!c) return;
+    if (!confirm('Nigri has ' + c.was + '%, the quiz now says ' + c.now + '%. Nigri cannot be changed from here. Press OK once you have changed it in Nigri yourself, to clear this warning.')) return;
+    await db.ref(QROOT + '/launches/' + activeLaunchId + '/nigriMarks/' + id + '/mark').set(c.now);
+  };
 
   // Who would go now: finished and not yet sent.
   function plan() {
-    const rows = rosterRowsForLaunch(), toSend = [], already = [], notDone = [];
+    const rows = rosterRowsForLaunch(), toSend = [], already = [], notDone = [], changed = [];
     rows.forEach(st => {
-      if (sentRecord(st.id)) { already.push(st); return; }
+      const rec = sentRecord(st.id);
+      if (rec) { already.push(st); const m = quizMark(st.id); if (m !== null && Number(rec.mark) !== m) changed.push({ id: st.id, name: st.name, was: Number(rec.mark), now: m }); return; }
       const m = quizMark(st.id);
       if (m === null) notDone.push(st); else toSend.push({ id: st.id, name: st.name, nigriName: nigriNameFor(st.id, st.name), mark: m });
     });
-    return { toSend, already, notDone };
+    return { toSend, already, notDone, changed };
   }
 
   const btn = () => byId('nigriMarksBtn');
   function refreshButton() {
     const b = btn(); if (!b) return;
     const out = !!liveLaunch;
-    const p = out ? plan() : { toSend: [], already: [], notDone: [] };
+    const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [] };
     b.disabled = !out || sending;
     b.textContent = !out ? 'Send marks to Nigri' : (p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri');
     b.title = !out ? '' : (p.toSend.length ? 'Sends the marks of ' + p.toSend.length + ' finished boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every finished boy has already been sent.' : 'No boy has finished yet.'));
@@ -61,8 +70,14 @@
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const blocked = window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
-    const snap = liveLaunch.quizSnapshot || {}, title = snap.title || 'Weekly Quiz';
+    const snap = liveLaunch.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
+    // Nigri cannot add boys to a mark that already exists. So the first send is the one mark; boys who finish later go in ONE
+    // clearly named follow-up mark (only ever one), after the teacher has been told.
+    const isFollowUp = !!(liveLaunch.nigriMarksEntry || p.already.length);
+    if (isFollowUp && liveLaunch.nigriFollowUp) { const m = 'The follow-up mark was already sent. Nigri cannot add more boys to it, so please enter ' + p.toSend.map(x => x.name).join(', ') + ' in Nigri by hand.'; say(m, 'err'); alert(m); return; }
+    const title = isFollowUp ? baseTitle + ' (late boys)' : baseTitle;
     const old = liveLaunch.nigriSync ? '\n\nNote: this quiz was already sent from Results ("Send to Nigri"). Sending here adds another mark on Nigri.' : '';
+    if (isFollowUp && !confirm('Nigri cannot add boys to the mark already sent for “' + baseTitle + '”.\n\nThese ' + p.toSend.length + ' boy(s) will be sent as ONE separate follow-up mark named “' + title + '” (only one follow-up is ever allowed). Continue?')) return;
     if (!confirm('Send ' + p.toSend.length + ' mark' + (p.toSend.length === 1 ? '' : 's') + ' for “' + title + '” to Nigri with your own Nigri login?\n\n'
       + p.toSend.map(x => x.name + ': ' + x.mark + '%').join('\n')
       + (p.already.length ? '\n\nAlready sent, skipped: ' + p.already.map(x => x.name).join(', ') : '')
@@ -85,7 +100,8 @@
       if (res && res.ok && data.status === 'success') {
         const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
         const ok = p.toSend.filter(x => !failed.some(f => f.includes(x.nigriName)));
-        const updates = {}; ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || '') }; });
+        const updates = {}; if (ok.length) { if (isFollowUp) updates['nigriFollowUp'] = { testId: String(data.test_id || ''), name: title, at: TS() }; else updates['nigriMarksEntry'] = { testId: String(data.test_id || ''), name: title, at: TS() }; }
+        ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || '') }; });
         if (Object.keys(updates).length) await ref.update(updates);
         say('Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.' + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''), failed.length ? 'err' : 'ok');
       } else {
