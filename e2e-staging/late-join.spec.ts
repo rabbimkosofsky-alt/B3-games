@@ -43,7 +43,14 @@ let s1: Page, s2: Page, s3: Page, teacher: Page;   // s1 and s2 play; s3 is the 
 async function newPage(browser: Browser, clockAheadMs = 0) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
   // A device whose own clock runs ahead (the page must still use the server's clock).
-  if (clockAheadMs) await ctx.addInitScript((ahead: number) => { const real = Date.now.bind(Date); Date.now = () => real() + ahead; }, clockAheadMs);
+  if (clockAheadMs) await ctx.addInitScript((ahead: number) => {
+    const RealDate = Date, real = RealDate.now.bind(RealDate);
+    class FastDate extends RealDate {
+      constructor(...args: any[]) { if (args.length === 0) super(real() + ahead); else super(...(args as [any])); }
+      static now() { return real() + ahead; }
+    }
+    (window as any).Date = FastDate;
+  }, clockAheadMs);
   // A teacher's Class Pointer lesson can be live in the fictional class and would cover the game in the screenshots (picture only).
   await ctx.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
