@@ -1164,7 +1164,7 @@ function renderNav(mode,questions){
 
 async function submitAnswer(){
   if(submitting)return;
-  const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||responseFor(displayedQuestion))return;
+  const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||(responseFor(displayedQuestion)&&quizSettings().changeAnswers==='no')||timeIsUp(displayedQuestion))return;
   const s=document.getElementById('answerStatus');
   if(!currentAnswer){s.textContent=q.type==='mc'||q.type==='truefalse'?'Choose an answer first.':'Finish your answer first.';s.className='status bad';return;}
   const answer=currentAnswer,simple=answer.choiceIndex!==undefined;

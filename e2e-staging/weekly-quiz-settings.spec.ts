@@ -59,7 +59,8 @@ async function newPage(browser: Browser, nigriStandIn = false) {
   }
   contexts.push(ctx);
   const page = await ctx.newPage();
-  page.on('dialog', d => d.accept().catch(() => undefined));
+  page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
+  page.on('console', m => { if (m.type() === 'error' && !/ERR_NAME_NOT_RESOLVED|Class Pointer/.test(m.text())) console.log('PAGE-ERROR:', m.text().slice(0, 250)); });
   return page;
 }
 async function signInStudent(page: Page, student: { name: string; passcode: string }) {
@@ -77,7 +78,9 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 const teacherEval = <T,>(fn: (a: any) => T | Promise<T>, arg?: any) => teacher.evaluate(fn as any, arg) as Promise<T>;
 // Give a quiz through the teacher page: pick the quiz, choose the settings in the form, press "Give quiz".
 async function giveQuiz(quizId: string, s: { pacing: string; change: string; show: string; timer: number }) {
-  await teacherEval(async ({ quizId }) => { (window as any).currentQuizId = quizId; (window as any).showSetupStep('assign'); }, { quizId });
+  // currentQuizId is a page-level `let`, so it is set from the page's own scope (a string is evaluated there).
+  await teacher.waitForFunction(`!!(quizzes && quizzes[${JSON.stringify(quizId)}])`, null, { timeout: 30000 });
+  await teacher.evaluate(`currentQuizId=${JSON.stringify(quizId)};showSetupStep('assign')`);
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 20000 });
   await teacher.locator('#givePacing').selectOption(s.pacing);
   await teacher.locator('#giveChange').selectOption(s.change);
