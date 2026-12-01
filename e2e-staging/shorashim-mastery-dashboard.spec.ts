@@ -300,8 +300,11 @@ test('Class tab: This week and All time follow the filter; test and demo account
   await teacher.locator('#cdFilter [data-period="today"]').click();
   await expect(teacher.locator('.cd-table')).toContainText(students[2].name, { timeout: 60000 });
   const before = await teacher.locator('#teacherStats .tstat', { hasText: 'Boys who practised' }).innerText();
-  await a3.evaluate(async ({ id, root }) => { await cloudDb.ref(`${root}/students/${id}/name`).set('Shazak'); }, me);
+  await a3.evaluate(async ({ id, root }) => { cloudStudentName = 'Shazak'; await cloudDb.ref(`${root}/students/${id}/name`).set('Shazak'); }, me);
+  await a3.goto('about:blank'); // his page would otherwise save his real name straight back
   try {
+    await teacher.reload({ waitUntil: 'domcontentloaded' }); // the teacher's list of boys is read when the page opens
+    await expect(teacher.locator('.cd-table')).toContainText(students[0].name, { timeout: 90000 });
     await expect(teacher.locator('.cd-table')).not.toContainText(students[2].name, { timeout: 60000 });
     await expect(teacher.locator('.cd-table')).not.toContainText('Shazak');
     await expect(teacher.locator('.cd-note').first()).toContainText('hidden from this page');
@@ -309,6 +312,9 @@ test('Class tab: This week and All time follow the filter; test and demo account
     expect(after).not.toEqual(before); // one fewer boy in "of N"
     await shot(teacher, 'teacher-class-test-account-hidden');
   } finally {
+    await a3.goto(SITE + '/shorashim/index.html', { waitUntil: 'domcontentloaded' });
+    await a3.waitForFunction(() => { try { return !!cloudStudentId && cloudEnabled === true; } catch (_) { return false; } }, null, { timeout: 60000 });
     await a3.evaluate(async ({ id, root, name }) => { await cloudDb.ref(`${root}/students/${id}/name`).set(name); }, me);
+    await a3.waitForTimeout(1500);
   }
 });
