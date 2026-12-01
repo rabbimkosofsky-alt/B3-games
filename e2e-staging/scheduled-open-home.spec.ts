@@ -62,8 +62,7 @@ test('B3 ET: Davening opens by itself at 8:45, closes at 9:45, and an open page 
   await page.clock.setFixedTime(at('09:45'));
   await page.waitForTimeout(3000);
   await expect(page.locator('#b3StudentLockCover')).toBeHidden();
-});
-  await shot(page, 'et-0945-davening-covered-again');
+  await shot(page, 'et-0945-davening-page-after-window-follows-class-lock');
 });
 
 test('B3 WT: Davening opens by itself at 12:20 and closes at 1:10', async ({ page }) => {
