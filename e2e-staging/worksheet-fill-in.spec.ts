@@ -341,7 +341,7 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await expect(live.locator('.ftt-saved-toast', { hasText: 'marked your work' })).toBeVisible({ timeout: 30000 });
   await shot(live, 'student-a-told-his-marked-copy-arrived');
   await myFiles(live);
-  const marked = live.locator('article.mf-item', { hasText: 'Marked: ' }).first();
+  const marked = live.locator('article.mf-item', { hasText: 'Marked: ' + SHEET }).first();
   await expect(marked).toBeVisible({ timeout: 60000 });
   await expect(marked.locator('.mf-marked')).toHaveText('✔ Marked');
   await expect(marked).toContainText('From my teacher');
@@ -366,7 +366,7 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await bar.getByRole('button', { name: /Send back to student/ }).click();
   await expect(note).toContainText("✓ Saved in Test Student A2's My files", { timeout: 90000 });
   await shot(teacher, 'teacher-marked-copy-saved-for-signed-out-student-b');
-  // Pressing it again does not make a second copy.
+  // Pressing it again (after more marking) sends another copy; each press is its own new file.
   await bar.getByRole('button', { name: /Send back to student/ }).click();
   await expect(note).toContainText('✓ Saved in', { timeout: 90000 });
 
@@ -376,7 +376,7 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await myFiles(later);
   await expect(later.locator('#mfNotice')).toContainText('Your teacher marked your work', { timeout: 60000 });
   await shot(later, 'student-b-signs-in-later-notice-and-marked-badge');
-  const markedB = later.locator('article.mf-item', { hasText: 'Marked: ' });
+  const markedB = later.locator('article.mf-item', { hasText: 'Marked: ' + SHEET });
   await expect(markedB.first()).toBeVisible({ timeout: 60000 });
   await expect(markedB.first().locator('.mf-marked')).toHaveText('✔ Marked');
   await expect(markedB.first().locator('.mf-thumb img')).toBeVisible({ timeout: 30000 });
@@ -386,8 +386,8 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await expect.poll(() => pictureB.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 30000 }).toBeGreaterThan(50);
   await shot(later, 'student-b-opens-his-marked-copy');
   await later.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
-  // Pressing twice made one copy only, and his own worksheet file has no badge.
-  await expect(markedB).toHaveCount(1);
+  // Two presses made two new files, and his own worksheet file has no badge.
+  await expect(markedB).toHaveCount(2);
   await expect(later.locator('article.mf-worksheet', { hasText: SHEET }).locator('.mf-marked')).toHaveCount(0);
 });
 
@@ -414,7 +414,7 @@ test('cleanup: the test worksheet is stopped, removed from the library, and the 
     const student = await newPage(browser);
     await signInStudent(student, account);
     await myFiles(student);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       const mine = student.locator('article.mf-item', { hasText: ANY }).first();
       if (!(await mine.count())) break;
       await mine.locator('summary').click();

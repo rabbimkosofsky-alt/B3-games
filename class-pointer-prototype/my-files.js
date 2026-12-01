@@ -54,7 +54,7 @@
     if(!news.length)return;
     try{localStorage.setItem('fttMyFiles:'+who()+':seenMarked',JSON.stringify(seen.concat(news.map(file=>file.id)).slice(-60)))}catch(_){}
     const box=$('mfNotice');
-    box.textContent='🔔 Your teacher marked your work: '+news.slice(0,3).map(file=>file.name).join(', ')+(news.length>3?' and '+(news.length-3)+' more':'')+'. Look for the ✔ Marked badge.';box.hidden=false;
+    box.textContent='🔔 Your teacher marked your work: '+news.slice(0,3).map(file=>file.name.replace(/^Marked:\s*/,'')).join(', ')+(news.length>3?' and '+(news.length-3)+' more':'')+'. Look for the ✔ Marked badge.';box.hidden=false;
     clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{box.hidden=true},20000);
   }
   // A short notice when the teacher sends something while this page is open.
