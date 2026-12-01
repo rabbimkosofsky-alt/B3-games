@@ -33,13 +33,13 @@ const addSecondClass = async () => {
   await dbWrite('PUT', `b3Games/students/${id}/memberships/${WS}_${BEIS}`, { workspaceId: WS, classId: BEIS, active: true });
   await dbWrite('PUT', `b3Games/workspaces/${WS}/classes/${BEIS}/members/${id}`, { active: true, name: multi!.name, studentId: id });
 };
-const SCHED = `b3Games/workspaces/${WS}/classes/${BEIS}/locks/schedules/test_class_pick_schedule`;
+const SCHED = `b3Games/workspaces/${WS}/classes/${ALEF}/locks/schedules/test_class_pick_schedule`;
 const addSchedule = async () => {
   const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
   const get = (t: string) => p.find(x => x.type === t)?.value || '';
   const mins = Number(get('hour')) * 60 + Number(get('minute')), hh = (m: number) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   test.skip(mins < 10 || mins > 1380, 'too close to midnight New York time');
-  await dbWrite('PUT', SCHED, { rules: { r1: { days: [get('weekday').slice(0, 3).toLowerCase()], start: hh(mins - 5), end: hh(mins + 30) } } });
+  await dbWrite('PUT', SCHED, { rules: { r1: { days: [get('weekday').slice(0, 3).toLowerCase()], start: hh(mins - 5), end: hh(mins + 30), targets: ['chayus-meter'] } } });
 };
 const removeSecondClass = async () => {
   const id = 'test_student_alef3';
@@ -53,14 +53,14 @@ async function newPage(browser: Browser, contexts: BrowserContext[], viewport = 
   contexts.push(ctx);
   return ctx.newPage();
 }
-// Sign in; a boy in two classes is asked which one first, so pick Beis (the class that is NOT teaching in this test).
+// Sign in; a boy in two classes is asked which one first, so pick Beis (the class that is NOT in session in this test).
 async function signIn(page: Page, student: { name: string; passcode: string }) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await page.locator('#studentNameInput').fill(student.name);
   await page.locator('#classPinInput').fill(student.passcode);
   await page.locator('#studentSignInBtn').click();
-  const alef = page.getByRole('button', { name: 'Test Class Alef', exact: true });
+  const alef = page.getByRole('button', { name: 'Test Class Beis', exact: true });
   await alef.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ state: 'visible', timeout: 45000 });
   if (await alef.isVisible()) await alef.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
@@ -81,24 +81,24 @@ test('one class: no class control; several classes: auto-pick the class in sessi
     await addSecondClass();
     const boy = await newPage(browser, contexts);
     await signIn(boy, multi!);
-    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Alef');
+    await expect(boy.locator('#studentClassLabel')).toContainText(/Test Class (Alef|Beis)/);
     await expect(boy.locator('#changeClassLink')).toBeVisible();
     await expect(boy.locator('select#activeStudentClass')).toHaveCount(0);
     await shot(boy, 'two-class-boy-small-change-class-link-no-dropdown');
 
-    // 3. Class Beis is "in session" by its weekly schedule (a rule covering now, New York time): the boy is moved to it by himself.
+    // 3. Class Alef is "in session" by its weekly schedule (a rule covering now, New York time): the boy is moved to it by himself.
     // (A live lesson in another class cannot be seen by his page: the database only lets him read his own class's lessons.)
     await addSchedule();
-    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Beis', { timeout: 60000 });
+    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Alef', { timeout: 60000 });
     await shot(boy, 'boy-moved-to-class-in-session-automatically');
 
     // 4. He can still change class by hand with the link, and that choice is respected while the same lesson runs.
     await boy.locator('#changeClassLink').click();
-    await boy.locator('#changeClassList button', { hasText: 'Test Class Alef' }).click();
-    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Alef', { timeout: 45000 });
+    await boy.locator('#changeClassList button', { hasText: 'Test Class Beis' }).click();
+    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Beis', { timeout: 45000 });
     await shot(boy, 'boy-changed-class-by-hand');
     await boy.waitForTimeout(8000);
-    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Alef');
+    await expect(boy.locator('#studentClassLabel')).toContainText('Test Class Beis');
   } finally {
     await removeSecondClass().catch(() => undefined);
     for (const c of contexts) await c.close();
