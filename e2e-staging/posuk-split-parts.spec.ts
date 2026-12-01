@@ -60,7 +60,8 @@ async function shot(page: Page, name: string) {
 
 const LONG = 11;     // Bereishis 1:11, about 18 words: splits into 3 parts
 const SHORTER = 4;   // Bereishis 1:4, about 13 words: splits into 2 parts
-const student = () => credentials!.studentAccounts.find(s => s.name === 'Test Student A1')!;
+// Two fresh fictional boys of the Alef test class: A2 does the whole split flow, A3 only looks at the default view.
+const student = (name = 'Test Student A2') => credentials!.studentAccounts.find(s => s.name === name)!;
 const teacher = () => credentials!.adultAccounts.find(a => a.email === 'teacher.alef@funtorahtools-staging.test')!;
 const openPosuk = (page: Page, n: number) => page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + n, { waitUntil: 'domcontentloaded' });
 
@@ -95,7 +96,7 @@ test.describe.serial('posuk practice: split into parts', () => {
 
   test('normal one-recording way is still the default, with a Split button', async ({ browser }) => {
     const page = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
-    await signInStudent(page, student());
+    await signInStudent(page, student('Test Student A3'));
     await openPosuk(page, SHORTER);
     await expect(page.locator('#combinedRecordBtn')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#splitToggleRow')).toBeVisible();
@@ -116,8 +117,14 @@ test.describe.serial('posuk practice: split into parts', () => {
     const page = await ctx.newPage();
     await signInStudent(page, student());
     await openPosuk(page, LONG);
-    await expect(page.locator('#splitOnBtn')).toBeVisible({ timeout: 60000 });
-    // leftovers from an earlier run: start clean
+    await expect(page.locator('#splitOnBtn').or(page.locator('#splitOffBtn')).first()).toBeVisible({ timeout: 60000 });
+    // saved parts left behind by an earlier run come back on their own: throw them away to start clean
+    await page.waitForTimeout(3000);
+    if (await page.locator('#splitOffBtn').isVisible()) {
+      page.once('dialog', d => d.accept());
+      await page.locator('#splitOffBtn').click();
+    }
+    await expect(page.locator('#splitOnBtn')).toBeVisible();
     await page.locator('#splitOnBtn').click();
     const parts = await page.locator('.split-row').count();
     expect(parts).toBeGreaterThanOrEqual(2); expect(parts).toBeLessThanOrEqual(4);
@@ -168,7 +175,7 @@ test.describe.serial('posuk practice: split into parts', () => {
   test('teacher hears the parts in order like one recording and grades with tap-the-words', async () => {
     await teacherPage.goto(SITE + '/record_pesukim/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await teacherPage.locator('#gradeTabBtn').click();
-    const card = teacherPage.locator('.wt-card', { hasText: 'Test Student A1' }).filter({ hasText: new RegExp('Posuk ' + LONG + '\\b') }).first();
+    const card = teacherPage.locator('.wt-card').filter({ hasText: 'Test Student A2' }).filter({ hasText: 'Posuk ' + LONG }).first();
     await expect(card).toBeVisible({ timeout: 60000 });
     await card.locator('.wt-grade').click();
     const open = teacherPage.locator('.gm-open .grade-card').first();
@@ -194,7 +201,7 @@ test.describe.serial('posuk practice: split into parts', () => {
     await open.locator('.gw-t[data-t="4"]').click();
     await expect(open.locator('[data-field="marksMsg"]')).toContainText(/Word marks saved/, { timeout: 30000 });
     await open.locator('[data-pts="7"]').click();
-    await expect(open.locator('[data-field="msg"]')).toContainText(/Saved: 7\/10/, { timeout: 30000 });
+    await expect(open.locator('[data-field="msg"]')).toContainText(/Saved 7\/10/, { timeout: 30000 });
     await shot(teacherPage, '10-teacher-marked-words-and-graded-7-of-10');
   });
 
