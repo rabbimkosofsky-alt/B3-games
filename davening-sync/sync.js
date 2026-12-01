@@ -180,8 +180,9 @@
     // and live sharing below keep working. (Teacher side is untouched.)
     audio.loop = false; audio.preload = 'none'; audio.muted = true; audio.volume = 0; audio.autoplay = false;
     audio.addEventListener('play', () => { try { audio.pause(); } catch (_) { /* already stopped */ } }, true);
-    const silence = () => { try { if (!audio.paused) audio.pause(); audio.muted = true; audio.volume = 0; } catch (_) { /* best effort */ } };
-    ['volumechange', 'playing', 'loadedmetadata'].forEach(ev => audio.addEventListener(ev, silence));
+    // Also drop the sound file itself, so nothing is fetched or buffered here (the page's own start-up may have set it).
+    const silence = () => { try { if (!audio.paused) audio.pause(); audio.muted = true; audio.volume = 0; if (audio.getAttribute('src')) { audio.removeAttribute('src'); audio.load(); } } catch (_) { /* best effort */ } };
+    ['volumechange', 'playing', 'loadedmetadata', 'loadstart'].forEach(ev => audio.addEventListener(ev, silence));
     ['volume', 'volLabel', 'muteBtn', 'tapAudio'].forEach(id => { const el = $(id); if (el) { const box = el.closest('label.setting') || el; box.hidden = true; box.style.display = 'none'; } });
 
     function say(text) { if (status) status.textContent = text; }
