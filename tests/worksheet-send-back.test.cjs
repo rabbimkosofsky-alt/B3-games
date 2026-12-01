@@ -45,8 +45,7 @@ test('a boy who is not in class gets it by the server, saved in his My files; he
   // Only when he is not in class (absent), never after a timeout (he may already have it, which would make a second copy).
   assert.match(saved,/result\.reason==='absent'/);
   assert.match(saved,/worksheetCall\(\{action:'deliver',studentId:context\.studentId,deliverId:newDeliverId\(\)/);
-  assert.doesNotMatch(saved,/result\.reason==='timeout'[^
-]*deliver/);
+  assert.doesNotMatch(saved,/reason===.timeout.[^;]{0,40}deliver/);
   // The notice names the marked files once per computer, only recent ones.
   assert.match(mine,/function markedNotice\(\)/);assert.match(mine,/file\.marked&&Date\.now\(\)-\(file\.savedAt\|\|0\)<14\*24\*3600\*1000/);
   assert.match(mine,/seenMarked/);assert.match(mine,/markedNotice\(\);/);
