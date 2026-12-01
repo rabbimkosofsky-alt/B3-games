@@ -94,6 +94,10 @@
     } catch (e) {}
   }
   // A boy who joined a game that was already going waits in line and is seated when the round ends.
+  // Times written by the server (when a classmate left, when a round finished) are compared with the SERVER's clock, not this device's,
+  // so a button never appears early on a device whose clock runs ahead.
+  let serverOffset = 0;
+  const serverNow = () => Date.now() + serverOffset;
   function inLine() { return (room?.waiting || []).some(person => person.studentId === studentId); }
   const QUEUED_ROUND_DELAY_MS = 6000;
   function maybeStartQueuedRound() {
@@ -104,7 +108,7 @@
     if (queuedRoundKey === key) return;
     queuedRoundKey = key;
     // The boys in line try first; the players try a little later, so one of the browsers always starts it.
-    const delay = Math.max(0, Number(room.finishedAt || Date.now()) + QUEUED_ROUND_DELAY_MS - Date.now()) + (inLine() ? 300 : 2500);
+    const delay = Math.max(0, Number(room.finishedAt || serverNow()) + QUEUED_ROUND_DELAY_MS - serverNow()) + (inLine() ? 300 : 2500);
     let attempts = 0;
     const attempt = () => {
       clearTimeout(queuedRoundTimer); queuedRoundTimer = null;
@@ -220,7 +224,7 @@
       if (studentId === room.winner && room.winnerQueue?.length && room.allowSpectators) {
         actions.append(button('🏆 Play the next challenger', () => call('next-round').catch(showError), 'btn', pending));
       } else if (room.winnerQueue?.[0] === studentId && room.allowSpectators && !ids.includes(studentId)) {
-        const waitMs = Number(room.finishedAt || 0) + 10000 - Date.now();
+        const waitMs = Number(room.finishedAt || 0) + 10000 - serverNow();
         if (waitMs > 0) {
           actions.append(text('div', 'player-turn', 'You are next! The winner starts the next game…'));
           clearTimeout(awayTimer); awayTimer = setTimeout(() => { awayTimer = null; draw(); }, Math.min(waitMs + 50, 5000));
@@ -271,7 +275,7 @@
     if (!away.length || room.state !== 'playing') return;
     const names = away.map(player => player.name).join(', ');
     const readyAt = Math.max(...away.map(player => Number(player.leftAt) || 0)) + (Number(room.awayGraceMs) || 45000);
-    const waitMs = readyAt - Date.now();
+    const waitMs = readyAt + 500 - serverNow();   // a little extra for the trip to the server
     const alone = activePlayerCount(room) <= 1;
     if (waitMs > 0) {
       actions.append(text('div', 'player-turn', `${names} left the game. Waiting ${Math.ceil(waitMs / 1000)} seconds for them to come back…`));
@@ -285,7 +289,7 @@
     if (countdownTimer) return;
     const overlay = el('countdown'); overlay.hidden = false;
     const tick = () => {
-      const remaining = Number(countdownAt) - Date.now();
+      const remaining = Number(countdownAt) - serverNow();
       overlay.textContent = remaining > 0 ? String(Math.min(3, Math.ceil(remaining / 1000))) : 'Go!';
       if (remaining <= 0 && !countdownStarting) {
         countdownStarting = true; clearInterval(countdownTimer); countdownTimer = null;
@@ -843,6 +847,7 @@
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();
+      db.ref('.info/serverTimeOffset').on('value', snapshot => { serverOffset = Number(snapshot.val()) || 0; });
       firebase.auth().onAuthStateChanged(async user => {
         if (authReady) return;
         authReady = true;

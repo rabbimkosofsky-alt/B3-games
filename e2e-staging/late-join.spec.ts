@@ -40,8 +40,10 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 
 const contexts: BrowserContext[] = [];
 let s1: Page, s2: Page, s3: Page, teacher: Page;   // s1 and s2 play; s3 is the boy who arrives late
-async function newPage(browser: Browser) {
+async function newPage(browser: Browser, clockAheadMs = 0) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  // A device whose own clock runs ahead (the page must still use the server's clock).
+  if (clockAheadMs) await ctx.addInitScript((ahead: number) => { const real = Date.now.bind(Date); Date.now = () => real() + ahead; }, clockAheadMs);
   // A teacher's Class Pointer lesson can be live in the fictional class and would cover the game in the screenshots (picture only).
   await ctx.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -395,6 +397,28 @@ for (const g of nine) {
     for (const page of [s1, s2, s3]) await page.goto('about:blank');
   });
 }
+
+
+test('"End game — I win" is not early on a device whose clock runs ahead, and one tap always works', async ({ browser }) => {
+  test.setTimeout(5 * 60 * 1000);
+  await s1.goto('about:blank');
+  const fast = await newPage(browser, 25000);   // this device's clock is 25 seconds ahead of the server's
+  await signInStudent(fast, students[0]);
+  const saved = s1; s1 = fast;
+  try {
+    const code = await startTwoBoyArcadeGame('strategy', 'Checkers', 'checkers');
+    const leftAt = Date.now();
+    await s2.getByRole('button', { name: 'Leave game' }).first().click();
+    await expect(fast.locator('#actions')).toContainText('left the game', { timeout: 30000 });
+    await fast.waitForTimeout(Math.max(0, 35000 - (Date.now() - leftAt)));
+    await expect(fast.getByRole('button', { name: /End game — I win/ }), 'not shown while the other boy still has time to come back').toHaveCount(0);
+    const end = fast.getByRole('button', { name: /End game — I win/ });
+    await expect(end).toBeVisible({ timeout: 40000 });
+    await end.click();   // ONE tap
+    await expect.poll(async () => (await arcadeRoom(fast, code))?.state, { timeout: 15000 }).toBe('finished');
+    await shot(fast, 'end-game-one-tap-on-a-fast-clock');
+  } finally { s1 = saved; await fast.goto('about:blank'); for (const page of [s2, s3]) await page.goto('about:blank'); }
+});
 
 test('every turn-based Arcade game: a late boy is put in line, not seated, not refused; leaving the line works', async () => {
   const keys = ['connect-four', 'checkers', 'reversi', 'memory-match', 'set', 'ludo', 'dominoes', 'go-fish', 'uno-style'];
