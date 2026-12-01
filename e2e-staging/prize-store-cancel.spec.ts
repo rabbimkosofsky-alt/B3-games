@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInStudent } from './staging-common';
+import { loadCredentials } from './staging-common';
 
 // Prize Store: a fictional boy buys a prize and cancels it. The Cancel must work (the request disappears from
 // "pending", the points come back, a "Request canceled" message shows) or, if it cannot, show a clear reason.
@@ -18,13 +18,21 @@ const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF'
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
+async function signIn(page: Page) {
+  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await page.locator('#studentNameInput').fill(student!.name);
+  await page.locator('#classPinInput').fill(student!.passcode);
+  await page.locator('#studentSignInBtn').click();
+  const pick = page.getByRole('button', { name: 'Test Class Alef' });
+  await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+  if (await pick.isVisible()) await pick.click();
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+}
+
 test.skip(!SITE || !student, 'NOT VERIFIED: set FTT_CANCEL_PREVIEW and the fictional staging credentials');
 
-const balanceOf = async (page: Page) => {
-  const text = await page.locator('#studentMain').innerText();
-  const m = text.match(/(\d+)\s*★/);
-  return m ? Number(m[1]) : NaN;
-};
+const balanceOf = async (page: Page) => Number(await page.locator('.prize-points-pill b').first().innerText());
 
 test('a boy buys a prize and Cancel returns the points and removes the pending request', async ({ browser }) => {
   test.setTimeout(240000);
@@ -37,7 +45,7 @@ test('a boy buys a prize and Cancel returns the points and removes the pending r
     if (r.url().includes('/studentRewardsCancel') && r.request().method() === 'POST') cancelCalls.push({ status: r.status(), body: await r.text().catch(() => '') });
   });
 
-  await signInStudent(page, student!, SITE);
+  await signIn(page);
   await page.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#studentNav').getByText('Rewards').first().click({ timeout: 60000 });
   const buy = page.locator('[data-redeem="pz-pencil"]');
