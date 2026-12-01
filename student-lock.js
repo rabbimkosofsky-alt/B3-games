@@ -223,6 +223,8 @@
     states: function () { return states; },
     // A teacher's temporary unlock is honoured by the older page gate too.
     overrideOpen: function (id) { return !!(states[id] && states[id].kind === 'override-open'); },
+    // A tool inside its own weekly open window (e.g. Chayus Meter during davening). It stays open while the class is locked.
+    scheduledOpen: function (id) { return !!(states[id] && states[id].kind === 'scheduled-open'); },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; }
   };
