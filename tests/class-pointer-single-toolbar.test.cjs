@@ -389,10 +389,12 @@ test('the old dock is gone from the page; only hidden source controls stay',()=>
     assert.doesNotMatch(read('class-pointer-prototype/'+file),/\.teacher-dock|#teacherDock|\.tb-btn|\.tb-menu|dock-left|fullscreen-teacher-toolbar|student-dock-view/,file);
 });
 
-test('Student permissions: a small button beside Load text, which has the big yellow place; a one-time tip while live',()=>{
+test('Permissions (student permissions): a small lock button beside Load text; a one-time tip while live',()=>{
   const dash=read('class-pointer-prototype/teacher-dashboard.js'),css=read('class-pointer-prototype/teacher-dashboard.css'),menuCss=read('class-pointer-prototype/topbar-menu.css');
-  assert.match(dash,/el\('strong',null,'Student permissions'\)/);
-  assert.match(dash,/'Let students point or draw: Student permissions'/);
+  assert.match(dash,/el\('strong',null,'Permissions'\)/);
+  assert.match(dash,/studentsBtn\.append\(icon\('lock',18\),studentsText\)/);
+  assert.match(dash,/studentsBtn\.setAttribute\('aria-label','Student permissions: choose who can point and draw'\)/,'screen readers still hear the whole name');
+  assert.match(dash,/'Let students point or draw: Permissions'/);
   assert.match(dash,/topbar\.append\(shareScreenBtn,loadTextBtn,studentsWrap\)/,'Load text sits where the big Students button was');
   assert.match(dash,/loadTextBtn\.addEventListener\('click',\(\)=>\$\('openTextLesson'\)\?\.click\(\)\)/);
   assert.match(menuCss,/\.cp-topbar \.cp-loadtext-btn\{background:#ffd60a/);

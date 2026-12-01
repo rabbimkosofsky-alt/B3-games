@@ -1,0 +1,181 @@
+/* Class Pointer: the green design (the "Class Pointer mockup", 2026-11-30). Teacher's screen only.
+   Loaded last, so it restyles teacher-dashboard.css and the drawing toolbar without changing those files.
+   Icons in masks are drawn here; every control keeps its words for screen readers. */
+:root{--cp-green:#2f7d4f;--cp-green-dark:#24603d;--cp-green-soft:#eaf4ee;--cp-ink:#1d2a23;--cp-sub:#66756d;--cp-line:#e2e8e4;
+  --cp-canvas:#f4f6f4;--cp-dots:#d3dbd6;--cp-card-shadow:0 1px 2px #1028180d,0 12px 32px #10281814;
+  --cp-font:system-ui,"Segoe UI",sans-serif;--cp-panel-top:84px}
+.cp-vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Page: a light dotted canvas ---------- */
+body.teacher-view{background:radial-gradient(circle,var(--cp-dots) 1.1px,transparent 1.4px) 0 0/22px 22px,var(--cp-canvas);color:var(--cp-ink)}
+body.teacher-view main{background:transparent}
+
+/* ---------- Top bar: white, across the whole window ---------- */
+/* The white band reaches both edges of the window: a layer behind the bar, whose shadow (not its size) goes edge to edge,
+   so the window never scrolls sideways and the bar's own drop-downs are not cut off. */
+body.teacher-view .app-header.cp-header{position:relative;z-index:50}
+body.teacher-view .app-header.cp-header::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-12px;bottom:0;background:#fff;
+  box-shadow:0 0 0 100vmax #fff,0 1px 0 100vmax var(--cp-line);clip-path:inset(0 -100vmax -1px -100vmax);pointer-events:none}
+body.teacher-view .cp-topbar{background:transparent;color:var(--cp-ink);border-radius:0;padding:8px 2px;min-height:52px;gap:10px}
+body.teacher-view.cp-compact-workspace .cp-topbar{padding:8px 2px;gap:10px;border-radius:0}
+body.teacher-view .cp-topbar-spacer{flex:1 1 0;min-width:4px}
+/* Brand: a green tile with a white pointer, the name, and a light "Class Pointer" pill */
+body.teacher-view .cp-topbar-brand{color:var(--cp-ink);font-size:21px;font-weight:800;gap:10px}
+body.teacher-view .cp-topbar-brand:hover{color:var(--cp-green-dark)}
+body.teacher-view .cp-topbar-logo{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--cp-green)}
+body.teacher-view .cp-topbar-logo svg{width:22px;height:22px;stroke:#fff}
+body.teacher-view .cp-topbar-title{gap:12px}
+body.teacher-view .cp-topbar-title h1,body.teacher-view.cp-compact-workspace .cp-topbar-title h1{background:var(--cp-green-soft);color:var(--cp-green-dark);font-size:15px;font-weight:600;padding:7px 13px;border-radius:12px}
+/* Class: "● B4 · Morning ⌄" */
+body.teacher-view .cp-topbar .pointer-class-picker{position:relative;font-size:0;gap:0;height:40px;padding:0 10px 0 14px;border:1px solid var(--cp-line);border-radius:12px;background:#fff}
+body.teacher-view .cp-class-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#b8c3bc;margin-right:8px}
+body.teacher-view.cp-is-live .cp-class-dot{background:#2fa35e;box-shadow:0 0 0 3px #2fa35e26}
+body.teacher-view .cp-topbar .pointer-class-picker select,body.teacher-view.cp-compact-workspace .cp-topbar .pointer-class-picker select{appearance:none;-webkit-appearance:none;background:transparent;color:var(--cp-ink);font:600 15px var(--cp-font);border:0;min-height:38px;padding:0 24px 0 0;min-width:60px;max-width:180px;cursor:pointer}
+body.teacher-view .cp-topbar .pointer-class-picker::after{content:"";position:absolute;right:10px;top:50%;width:16px;height:16px;margin-top:-8px;background:var(--cp-sub);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%209l6%206%206-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%209l6%206%206-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none}
+/* Tabs in the middle: My whiteboard / Student boards / Student screens */
+body.cp-simple.teacher-view .cp-topbar .cp-workspace-tabs{flex:none;margin:0;display:inline-grid;grid-template-columns:repeat(3,auto);gap:2px;padding:4px;background:#f1f4f2;border:1px solid var(--cp-line);border-radius:15px}
+body.cp-simple.teacher-view .cp-topbar .cp-workspace-tab{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 16px;border-radius:11px!important;font:500 15px var(--cp-font);color:#4a5a51!important;white-space:nowrap}
+body.cp-simple.teacher-view .cp-topbar .cp-workspace-tab:hover{color:var(--cp-ink)!important}
+body.cp-simple.teacher-view .cp-topbar .cp-workspace-tab[aria-selected="true"]{background:#fff!important;color:var(--cp-ink)!important;font-weight:600;box-shadow:0 1px 2px #1028181f,0 0 0 1px #1028180a!important}
+body.teacher-view .cp-topbar .cp-tab-icon{display:inline-block!important;width:18px;height:18px;font-size:0;background:currentColor;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+body.teacher-view .cp-topbar [data-workspace="teach"] .cp-tab-icon{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'18'%20height%3D'12'%20rx%3D'2'%2F%3E%3Cpath%20d%3D'M8%2020h8M12%2016v4'%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'18'%20height%3D'12'%20rx%3D'2'%2F%3E%3Cpath%20d%3D'M8%2020h8M12%2016v4'%2F%3E%3C%2Fsvg%3E")}
+body.teacher-view .cp-topbar [data-workspace="whiteboards"] .cp-tab-icon{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'4'%20y%3D'4'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'13.5'%20y%3D'4'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'4'%20y%3D'13.5'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'13.5'%20y%3D'13.5'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'4'%20y%3D'4'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'13.5'%20y%3D'4'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'4'%20y%3D'13.5'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3Crect%20x%3D'13.5'%20y%3D'13.5'%20width%3D'6.5'%20height%3D'6.5'%20rx%3D'1.5'%2F%3E%3C%2Fsvg%3E")}
+body.teacher-view .cp-topbar [data-workspace="screens"] .cp-tab-icon{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'9'%20cy%3D'8'%20r%3D'3.5'%2F%3E%3Cpath%20d%3D'M2.5%2020a6.5%206.5%200%200113%200'%2F%3E%3Cpath%20d%3D'M16%204.5a3.5%203.5%200%20010%207'%2F%3E%3Cpath%20d%3D'M18.5%2014a6.5%206.5%200%20013%206'%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'9'%20cy%3D'8'%20r%3D'3.5'%2F%3E%3Cpath%20d%3D'M2.5%2020a6.5%206.5%200%200113%200'%2F%3E%3Cpath%20d%3D'M16%204.5a3.5%203.5%200%20010%207'%2F%3E%3Cpath%20d%3D'M18.5%2014a6.5%206.5%200%20013%206'%2F%3E%3C%2Fsvg%3E")}
+/* Joined: dots, then "0 of 3 joined" */
+body.teacher-view .cp-joined-dots{display:inline-flex;flex:none;padding-left:8px}
+body.teacher-view .cp-joined-dot{display:grid;place-items:center;width:26px;height:26px;margin-left:-8px;border-radius:50%;border:2px solid #fff;background:#dfe5e1;color:#fff;font:700 11px var(--cp-font)}
+body.teacher-view .cp-joined-dot.cp-joined-in{background:var(--cp-green)}
+body.teacher-view .cp-topbar .cp-joined{flex:none;color:var(--cp-sub);font-size:15px;max-width:none;overflow:visible}
+/* Order on the right: ... Share screen, Load text, Permissions, Full screen, then the ⋯ menu last */
+body.teacher-view .cp-topbar>.cp-topmenu-wrap{order:1}
+body.teacher-view .cp-topbar>.cp-topbar-holder{order:2}
+body.teacher-view .cp-topbar .pointer-class-picker{flex:none}
+/* A narrower window gives up, in turn: the tab icons, the brand name (the green tile stays and still links back),
+   the joined dots and the words on Share screen / Load text (they keep them for screen readers and tooltips), the pill. */
+@media (max-width:1700px){body.teacher-view .cp-topbar,body.teacher-view.cp-compact-workspace .cp-topbar{gap:8px}body.teacher-view .cp-topbar .cp-tab-icon{display:none!important}body.cp-simple.teacher-view .cp-topbar .cp-workspace-tab{padding:0 12px}body.teacher-view .cp-topbar .cp-topbar-btn,body.teacher-view.cp-compact-workspace .cp-topbar .cp-topbar-btn,body.teacher-view .cp-topbar .cp-students-toggle.cp-students-small{padding:0 12px}}
+@media (max-width:1600px){body.teacher-view .cp-topbar-brandname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+@media (max-width:1500px){body.teacher-view .cp-joined-dots{display:none}body.teacher-view .cp-topbar .cp-sharescreen-btn>span,body.teacher-view .cp-topbar .cp-loadtext-btn>span:not(.cp-ico){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+@media (max-width:1200px){body.teacher-view .cp-topbar-title h1{display:none}body.cp-simple.teacher-view .cp-topbar .cp-workspace-tab{padding:0 9px;font-size:14px}}
+@media (max-width:1150px){body.teacher-view .cp-topbar .cp-students-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+@media (max-width:1000px){body.teacher-view .cp-topbar{flex-wrap:wrap}}
+body.teacher-view .cp-topbar .cp-joined.cp-joined-alert{color:#b45309;font-weight:600}
+/* Buttons: white with a thin line; icons in dark green */
+body.teacher-view .cp-topbar .cp-topbar-btn,body.teacher-view.cp-compact-workspace .cp-topbar .cp-topbar-btn{min-height:42px;padding:0 15px;gap:9px;border-radius:13px;border:1px solid var(--cp-line);background:#fff;color:var(--cp-ink);font:600 15px var(--cp-font);box-shadow:none}
+body.teacher-view .cp-topbar .cp-topbar-btn:hover:not(:disabled){background:#f5f8f6;border-color:#d3ddd6}
+body.teacher-view .cp-topbar .cp-topbar-btn svg{color:var(--cp-green-dark);stroke:currentColor}
+body.teacher-view .cp-topbar .cp-topbar-btn[aria-expanded="true"],body.teacher-view .cp-topbar .cp-students-toggle.cp-students-small[aria-expanded="true"]{background:var(--cp-green-soft);border-color:#bcdcc8;color:var(--cp-green-dark)}
+body.teacher-view .cp-topbar .cp-students-toggle.cp-students-small{min-height:42px;padding:0 15px;border-radius:13px;border:1px solid var(--cp-line);background:#fff;color:var(--cp-ink)}
+body.teacher-view .cp-topbar .cp-students-small .cp-students-text strong{font-size:15px;font-weight:600}
+/* Load text: the light green button (a text takes the board's place) */
+body.teacher-view .cp-topbar .cp-topbar-btn.cp-loadtext-btn,body.teacher-view.cp-compact-workspace .cp-topbar .cp-topbar-btn.cp-loadtext-btn{background:var(--cp-green-soft);border-color:#cfe5d7;color:var(--cp-green-dark);box-shadow:none}
+body.teacher-view .cp-topbar .cp-topbar-btn.cp-loadtext-btn:hover:not(:disabled){background:#dff0e5;border-color:#bcdcc8}
+body.teacher-view .cp-topbar .cp-loadtext-btn .cp-ico svg{background:none;padding:0;width:20px;height:20px}
+/* Full screen and ⋯: square, icon only */
+body.teacher-view .cp-topbar .cp-top-class[data-top="fullscreen"],body.teacher-view .cp-topbar .cp-topmenu-btn{width:42px;padding:0;justify-content:center}
+body.teacher-view .cp-topbar .cp-top-class[data-top="fullscreen"] .cp-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.teacher-view .cp-topbar .cp-top-class[data-top="fullscreen"] .cp-ico{width:19px;height:19px;font-size:0;background:var(--cp-green-dark);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%209V4h5M20%209V4h-5M4%2015v5h5M20%2015v5h-5'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%209V4h5M20%209V4h-5M4%2015v5h5M20%2015v5h-5'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+body.teacher-view .cp-topbar .cp-topmenu-btn svg{color:var(--cp-ink)}
+/* Stop (red) stays for a PDF, whiteboard or screen; a text is closed from its panel. The Live chip: the class dot is green instead. */
+body.teacher-view .cp-topbar .cp-live-wrap{display:flex;align-items:center;gap:8px}
+body.teacher-view .cp-topbar .cp-live-chip{display:none}
+body.teacher-view .cp-topbar .cp-stop-btn{min-height:42px;border-radius:13px}
+body.teacher-view.cp-text-on .cp-topbar .cp-stop-btn{display:none}
+@media (max-width:2000px){body.teacher-view.cp-is-live:not(.cp-text-on) .cp-topbar-title h1,body.teacher-view.cp-is-live:not(.cp-text-on) .cp-joined-dots{display:none}}
+@media (max-width:1500px){body.teacher-view.cp-is-live:not(.cp-text-on) .cp-topbar .cp-stop-btn{width:42px;padding:0;justify-content:center}body.teacher-view.cp-is-live:not(.cp-text-on) .cp-topbar .cp-stop-btn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* Students drawer (Permissions): the chosen level in green */
+body.teacher-view .cp-everyone{background:#f3f6f4}
+body.teacher-view .cp-everyone-opt[aria-pressed="true"]{background:var(--cp-green)!important;border-color:var(--cp-green)!important;color:#fff!important}
+body.teacher-view .cp-permissions-sidebar{border-radius:20px}
+/* The Menu drop-down */
+body.teacher-view .cp-topmenu{border-radius:18px;border:1px solid var(--cp-line);box-shadow:var(--cp-card-shadow)}
+body.teacher-view .cp-topmenu .cp-topmenu-item{background:#f3f6f4;color:var(--cp-ink)}
+body.teacher-view .cp-topmenu .cp-topmenu-item:hover{background:var(--cp-green-soft)}
+body.teacher-view .cp-topmenu-head{color:var(--cp-sub)}
+body.teacher-view .cp-topmenu-item[aria-pressed=true]{background:var(--cp-green-soft)!important;box-shadow:inset 0 0 0 2px var(--cp-green)}
+
+/* ---------- Under the bar: the status line, small and quiet ---------- */
+body.teacher-view .cp-tabs-row{margin:8px 0 6px;min-height:0}
+body.teacher-view .cp-tabs-row:not(:has(#connectionStatus)){display:none}
+body.teacher-view .cp-tabs-row #connectionStatus{margin:0;color:var(--cp-sub);font-size:13px;background:none;border:0;padding:0 4px}
+body.teacher-view #connectionStatus{color:var(--cp-sub);background:none;border:0;font-size:13px}
+
+/* ---------- The lesson: no frame of its own (the page is a card on the canvas) ---------- */
+body.teacher-view #stage:not(.lesson-fullscreen){background:transparent;border-color:transparent;box-shadow:none}
+body.teacher-view #stage.pdf-open:not(.lesson-fullscreen) #pdfView{background:transparent}
+body.teacher-view #cpSourcePicker{background:#fff;border:1px solid var(--cp-line);border-radius:24px;box-shadow:var(--cp-card-shadow)}
+
+/* ---------- Drawing toolbar (left) ---------- */
+body.teacher-view #fttAnnotate .fa-bar{border-radius:22px;padding:8px 8px 10px;gap:4px;background:#fff;color:var(--cp-ink);box-shadow:var(--cp-card-shadow),0 0 0 1px var(--cp-line)}
+body.teacher-view #fttAnnotate .fa-grip{font-size:0;padding:4px 0 6px;width:100%;display:flex;justify-content:center}
+body.teacher-view #fttAnnotate .fa-grip::before{content:"";width:28px;height:4px;border-radius:2px;background:#dfe5e1}
+body.teacher-view #fttAnnotate .fa-tool{width:64px;min-height:54px;border-radius:15px;color:var(--cp-ink);gap:3px}
+body.teacher-view #fttAnnotate .fa-tool:hover{background:#f3f6f4}
+body.teacher-view #fttAnnotate .fa-tool .fa-name{font:500 12px var(--cp-font);color:#4a5a51}
+body.teacher-view #fttAnnotate .fa-tool[aria-pressed="true"]{background:var(--cp-green);color:#fff;box-shadow:0 2px 6px #2f7d4f40}
+body.teacher-view #fttAnnotate .fa-tool[aria-pressed="true"] .fa-name{color:#fff}
+/* The user's icon set (class-icons.js), drawn in one color like the mockup: the same drawings, the tool's color. */
+body.teacher-view #fttAnnotate .fa-tool .fa-ico svg{width:24px;height:24px}
+body.teacher-view #fttAnnotate .fa-tool[aria-pressed="true"] .fa-ico svg{background:none;padding:0}
+body.teacher-view #fttAnnotate svg [stroke]:not([stroke="none"]),body.teacher-view .cp-topbar svg [stroke]:not([stroke="none"]),body.teacher-view .cp-text-panel svg [stroke]:not([stroke="none"]){stroke:currentColor}
+body.teacher-view #fttAnnotate svg [fill]:not([fill="none"]),body.teacher-view .cp-topbar svg [fill]:not([fill="none"]),body.teacher-view .cp-text-panel svg [fill]:not([fill="none"]){fill:currentColor;fill-opacity:.14}
+body.teacher-view .cp-topbar .cp-topmenu-btn svg circle{fill-opacity:1}
+body.teacher-view #fttAnnotate .fa-sep{width:44px;background:var(--cp-line)}
+body.teacher-view #fttAnnotate .fa-color{border:2px solid #fff;box-shadow:0 0 0 1px #d7dfda;width:21px;height:21px}
+body.teacher-view #fttAnnotate .fa-color[aria-pressed="true"]{outline:2px solid var(--cp-green);outline-offset:2px}
+body.teacher-view #fttAnnotate .fa-size[aria-pressed="true"]{background:var(--cp-green-soft)}
+body.teacher-view #fttAnnotate .fa-size[aria-pressed="true"] i{background:var(--cp-green)}
+body.teacher-view #fttAnnotate .fa-undo{background:#f1f4f2;color:var(--cp-ink);box-shadow:none;border-radius:13px;min-height:46px}
+body.teacher-view #fttAnnotate .fa-undo:hover{background:#e7ece9}
+body.teacher-view #fttAnnotate .fa-undo .fa-al{color:#4a5a51;font-weight:600}
+body.teacher-view #fttAnnotate .fa-undo .fa-ai svg *{stroke:currentColor;fill:none}
+
+/* ---------- Bottom bar: one floating pill in the middle, zoom on its own at the right ---------- */
+body.teacher-view #fttAnnotate .fa-actions{background:transparent;box-shadow:none;justify-content:center;align-items:center;column-gap:0;row-gap:6px;min-height:0;padding:0 196px 2px 0}
+body.teacher-view #fttAnnotate .fa-actions>.fa-spacer{display:none}
+body.teacher-view #fttAnnotate .fa-actions>.fa-group{flex-direction:row;align-items:center;gap:0;padding:6px 6px;border:1px solid var(--cp-line);border-left-width:0;border-right:0;background:#fff;box-shadow:0 10px 24px -10px #10281833}
+body.teacher-view #fttAnnotate .fa-actions>.fa-group:first-child{border-left-width:1px;border-radius:20px 0 0 20px;padding-left:8px}
+body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(+.fa-spacer){border-right:1px solid var(--cp-line);border-radius:0 20px 20px 0;padding-right:8px}
+body.teacher-view #fttAnnotate .fa-actions>.fa-group:first-child:has(+.fa-spacer){border-radius:20px}
+body.teacher-view #fttAnnotate .fa-actions>.fa-group+.fa-group:not(:has(.cp-zoom-step))>.fa-group-row{border-left:1px solid var(--cp-line);padding-left:6px;margin-left:2px}
+body.teacher-view #fttAnnotate .fa-actions .fa-group-title{display:none}
+body.teacher-view #fttAnnotate .fa-actions .fa-group-row{gap:2px;align-items:center}
+body.teacher-view #fttAnnotate .fa-actions .fa-act{flex-direction:row;gap:9px;min-height:44px;padding:0 14px;border-radius:13px;color:var(--cp-ink)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:hover{background:#f3f6f4}
+body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-al{font:500 15px var(--cp-font)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:1}
+body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-ai svg{width:21px;height:21px;color:var(--cp-green-dark)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main{background:var(--cp-green);color:#fff;box-shadow:0 2px 8px #2f7d4f40;padding:0 20px;margin:0 6px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main:hover{background:var(--cp-green-dark)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main .fa-al{font-weight:600}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main .fa-ai svg{color:#fff}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-files"]{order:-1}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"]{padding:0 11px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-export"],[data-action="quick-copy"]){padding:0 11px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-export"],[data-action="quick-copy"]) .fa-al,
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"] .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"] .fa-ai svg{color:#94a39a}
+/* A narrower window: the page buttons show their icons only (the words stay for screen readers and tooltips). */
+@media (max-width:1440px){body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-add"],[data-action="page-all"],[data-action="quick-templates"]){padding:0 11px}
+  body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-add"],[data-action="page-all"],[data-action="quick-templates"]) .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+@media (max-width:1200px){body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-files"],[data-action="quick-save"]){padding:0 11px}
+  body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-files"],[data-action="quick-save"]) .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  body.teacher-view #fttAnnotate .fa-actions{padding-right:186px}}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-chip{background:#f1f4f2;color:var(--cp-ink);min-width:36px;width:36px;padding:0}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-chip[aria-pressed="true"]{background:var(--cp-green-soft);color:var(--cp-green-dark);box-shadow:inset 0 0 0 2px var(--cp-green)}
+/* Zoom: − 100% + and fit, its own pill at the right */
+body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){position:absolute;right:0;bottom:2px;border:1px solid var(--cp-line);border-radius:18px;padding:5px 8px}
+body.teacher-view #fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-row{border:0;background:none;padding:0;gap:4px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-step{width:34px;min-width:34px;min-height:34px;padding:0;color:var(--cp-sub)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-pct .fa-al{font:700 15px var(--cp-font);color:var(--cp-ink)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-fit .fa-ai{width:18px;height:18px;font-size:0;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+@media (max-width:1200px){body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-step{width:30px;min-width:30px}body.teacher-view #fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-row{gap:0}
+  body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){padding:5px 4px}body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-pct{min-width:48px;padding:0 4px}}
+/* ---------- Full screen: the canvas behind the lesson; the bottom bar is one white card (the class buttons join it) ---------- */
+body.teacher-view.lesson-expanded::before,body.teacher-view.lesson-expanded,body.teacher-view #stage.lesson-fullscreen{background:radial-gradient(circle,var(--cp-dots) 1.1px,transparent 1.4px) 0 0/22px 22px,var(--cp-canvas)}
+body.teacher-view #stage.lesson-fullscreen{border-color:transparent}
+body.teacher-view.lesson-expanded #fttAnnotate .fa-actions{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:var(--cp-card-shadow);padding:6px 8px;justify-content:center;row-gap:4px}
+body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group,body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:first-child,body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:has(+.fa-spacer){border:0;border-radius:0;box-shadow:none;background:none;padding:0 4px}
+body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group+.fa-group{border-left:1px solid var(--cp-line)!important}
+body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){position:static;border:0;padding:0 4px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary{background:var(--cp-green-soft);color:var(--cp-green-dark);box-shadow:inset 0 0 0 1px #cfe5d7}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary:hover{background:#dff0e5}

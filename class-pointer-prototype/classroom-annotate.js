@@ -16,6 +16,14 @@
    It shows only while the teacher allows at least one tool. */
 (function(){
   const B=window.ClassPointerBridge,FA=window.FTTAnnotate,ICONS=window.ClassPointerIcons||{};
+  // Line icons for the bottom bar (the green design). Decorative: each button has its words.
+  const line=d=>"<svg aria-hidden='true' focusable='false' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'>"+d+"</svg>";
+  const LINE={templates:line("<rect x='4' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/>"),
+    save:line("<path d='M5 4h11l3 3v13H5z'/><path d='M8 4v5h7V4M8 20v-6h8v6'/>"),
+    send:line("<path d='M21 3L10 14M21 3l-7 18-4-7-7-4z'/>"),
+    pages:line("<rect x='7' y='3' width='13' height='15' rx='2'/><path d='M4 7v12a2 2 0 002 2h10'/>"),
+    download:line("<path d='M12 4v11M7 10l5 5 5-5M5 20h14'/>"),
+    copy:line("<rect x='8' y='8' width='12' height='12' rx='2'/><path d='M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2'/>")};
   if(!B||!FA)return;
   const $=id=>document.getElementById(id);
   const teacher=!!B.isTeacher;
@@ -212,10 +220,10 @@
       out.push({group:G,id:'page-next',icon:'▶',label:'Next',title:'Next page',hidden:nav.current>=n-1,onClick:()=>go(nav.current+1)});
       if(nav.kind==='board'){
         out.push({group:G,id:'page-add',icon:ICONS.blankPage||'➕',label:'Add page',title:'Add a blank page after this one',hidden:n>=nav.max,onClick:()=>void api.addPage?.(false)},
-          {group:G,id:'page-all',icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',pressed:!!api.pagesPanelOpen?.(),onClick:()=>api.togglePagesPanel?.()});
+          {group:G,id:'page-all',icon:LINE.pages,label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',pressed:!!api.pagesPanelOpen?.(),onClick:()=>api.togglePagesPanel?.()});
       }
     }
-    out.push({group:G,id:'quick-templates',icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
+    out.push({group:G,id:'quick-templates',icon:LINE.templates,label:'Templates',title:'Start from one of your whiteboard templates',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
     return out;
   }
   // The buttons of the old row under the lesson (zoom, Paste, Copy board, two pages...), read live from that row so they stay the same buttons.
@@ -324,11 +332,11 @@
     const full=expanded();
     return [
       ...pageItems(),
-      {id:'quick-save',group:'Share',icon:'💾',label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
+      {id:'quick-save',group:'Share',icon:LINE.save,label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
       {id:'quick-files',group:'Share',icon:ICONS.fromMyLibrary||'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
-      {id:'quick-send',group:'Share',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
-      {id:'quick-export',group:'Share',icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
-      {id:'quick-copy',group:'Share',icon:'📄',label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
+      {id:'quick-send',group:'Share',icon:LINE.send,label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
+      {id:'quick-export',group:'Share',icon:LINE.download,label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
+      {id:'quick-copy',group:'Share',icon:LINE.copy,label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
       {id:'quick-clear',group:'Share',icon:ICONS.clear||'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
       // Full screen hides the top bar, so its buttons come along here.
       ...(full?fullScreenSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),

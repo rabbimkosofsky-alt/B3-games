@@ -28,7 +28,9 @@ const P={
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>',
  exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
- back:'<path d="M15 6l-6 6 6 6"/>'
+ back:'<path d="M15 6l-6 6 6 6"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 017 0v3"/>',
+ dots:'<circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/>'
 };
 /* Where the whiteboard's own icon set (class-icons.js) has a drawing for the same thing, that one is used. */
 const OWN_ICON={stop:'endClass',exit:'endClass',book:'aText',board:'blankPage'};
@@ -62,10 +64,13 @@ function init(){
  brand.append(logo,el('span','cp-topbar-brandname','SOLS Tools'));
  title.append(brand,h1);
  topbar.append(title);
- const picker=controls.querySelector('.pointer-class-picker');if(picker)topbar.append(picker);
- topbar.append(el('span','cp-topbar-spacer'));
+ const picker=controls.querySelector('.pointer-class-picker');if(picker){picker.prepend(el('span','cp-class-dot'));topbar.append(picker)}
+ const topSpacer=el('span','cp-topbar-spacer');
+ topbar.append(topSpacer,el('span','cp-topbar-spacer cp-topbar-spacer-r'));
+ /* Joined: a dot for each student (green once joined), then "1 of 3 joined". */
+ const joinedDots=el('span','cp-joined-dots');joinedDots.setAttribute('aria-hidden','true');
  const joined=el('span','cp-joined','No students yet');joined.setAttribute('role','status');
- topbar.append(joined);
+ topbar.append(joinedDots,joined);
  /* Always-visible Student sharing switch; it mirrors and clicks the real #cpShareEnabled button. */
  const shareState=el("button","cp-share-state","Student sharing");shareState.type="button";shareState.id="cpShareStateBtn";
  function syncShareState(){
@@ -100,8 +105,8 @@ function init(){
  /* Student permissions: the one place to choose who can point, highlight or draw. A small button beside Load text. */
  const studentsBtn=el('button','cp-topbar-btn cp-students-toggle cp-students-small');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
  const studentsText=el('span','cp-students-text');
- studentsText.append(el('strong',null,'Student permissions'));
- studentsBtn.append(icon('users',18),studentsText);
+ studentsText.append(el('strong',null,'Permissions'));
+ studentsBtn.append(icon('lock',18),studentsText);
  studentsBtn.setAttribute('aria-label','Student permissions: choose who can point and draw');
  studentsBtn.title='Choose which students can point, highlight or draw on your lesson';
  studentsBtn.setAttribute('aria-controls','cpStudentsDrawer');
@@ -109,7 +114,7 @@ function init(){
  const studentsWrap=el('span','cp-students-wrap');
  const studentsHint=el('div','cp-students-hint');studentsHint.id='cpStudentsHint';studentsHint.hidden=true;studentsHint.setAttribute('role','status');
  const hintClose=el('button','cp-students-hint-x','✕');hintClose.type='button';hintClose.setAttribute('aria-label','Close this tip');
- studentsHint.append(el('span',null,'Let students point or draw: Student permissions'),hintClose);
+ studentsHint.append(el('span',null,'Let students point or draw: Permissions'),hintClose);
  studentsWrap.append(studentsBtn,studentsHint);
  /* Share Screen: starts sharing from the hidden Share my screen control. */
  const shareScreenBtn=el('button','cp-topbar-btn cp-sharescreen-btn');shareScreenBtn.type='button';shareScreenBtn.id='cpShareScreenBtn';
@@ -160,7 +165,7 @@ function init(){
  if(back){back.classList.add('cp-topbar-back');holder.append(back)}
  /* The ... menu: settings, Help and Exit. */
  const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';
- menuBtn.replaceChildren(el('span','cp-menu-dots','⋯'),el('span',null,'Menu'));
+ menuBtn.replaceChildren(icon('dots',20),el('span','cp-vh','Menu'));
  menuBtn.setAttribute('aria-haspopup','true');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Settings, Help and Exit');menuBtn.title='Settings, Help and Exit';
  const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
  function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
@@ -383,6 +388,10 @@ function init(){
   let idle=false;try{idle=!!stage&&!docOpen()&&!sharingScreen()&&!document.body.classList.contains('boards-on')}catch{}
   joined.textContent=(total?inClass+' of '+total+' joined':inClass?inClass+' joined':'No students yet')+(waiting?' · '+waiting+' waiting':'')+(idle&&inClass?' · nothing shown':'');
   joined.classList.toggle('cp-joined-alert',waiting>0);
+  const names=live.filter(m=>m.admitted).map(m=>String(m.name||'').trim());
+  const dots=[];for(let i=0;i<Math.min(3,Math.max(total,names.length,3));i++){
+   const d=el('span','cp-joined-dot'+(i<names.length?' cp-joined-in':''),i<names.length?(names[i][0]||'').toUpperCase():'');dots.push(d)}
+  joinedDots.replaceChildren(...dots);
  }
  document.addEventListener('classpointer:roster',queueRender);
  document.addEventListener('classpointer:sharing-permissions',queueRender);
@@ -393,7 +402,7 @@ function init(){
  /* ---------- Tabs row: tabs on the left, live status on the right ---------- */
  const tabs=document.querySelector('.cp-workspace-tabs');
  const tabsRow=el('div','cp-tabs-row');
- if(tabs){tabs.before(tabsRow);tabsRow.append(tabs)}else($('stage')||panel).before(tabsRow)
+ if(tabs){tabs.before(tabsRow);topSpacer.after(tabs)}else($('stage')||panel).before(tabsRow)
  tabsRow.append(el('span','cp-tabs-spacer'));
  const liveWrap=el('div','cp-live-wrap');
  const live=el('span','cp-live-chip','Live');
@@ -408,7 +417,7 @@ function init(){
  if(tabControls)liveWrap.append(tabControls);
  liveWrap.append(stopBtn);
  if(fullBtn)liveWrap.append(fullBtn);
- tabsRow.append(liveWrap);
+ shareScreenBtn.before(liveWrap);
  controls.hidden=true;controls.classList.add('teacher-dashboard-source');
  const emptyActions=document.querySelector('.lesson-actions');if(emptyActions&&!emptyActions.children.length)emptyActions.hidden=true;
 
