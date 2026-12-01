@@ -25,6 +25,7 @@ let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const stamp = new Date().toISOString().replace(/\D/g, '').slice(4, 12);
 const SHEET = 'E2E Chumash worksheet ' + stamp;
+const ANY = /E2E Chumash worksheet \d+/; // every test worksheet of this kind, from this run or an earlier one that stopped half way
 const contexts: BrowserContext[] = [];
 test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
@@ -323,13 +324,13 @@ test('cleanup: the test worksheet is stopped, removed from the library, and the 
   const library = teacher.locator('dialog#pointerPdfLibraryDialog');
   await expect(library).toBeVisible();
   for (let i = 0; i < 6; i += 1) {
-    const sent = library.locator('.pointer-library-row', { hasText: SHEET }).filter({ has: teacher.getByRole('button', { name: 'Stop sharing' }) }).first();
+    const sent = library.locator('.pointer-library-row', { hasText: ANY }).filter({ has: teacher.getByRole('button', { name: 'Stop sharing' }) }).first();
     if (!(await sent.count())) break;
     await sent.getByRole('button', { name: 'Stop sharing' }).click();
     await teacher.waitForTimeout(2500);
   }
   for (let i = 0; i < 6; i += 1) {
-    const mine = library.locator('.pointer-library-row', { hasText: SHEET }).filter({ has: teacher.getByRole('button', { name: 'Delete' }) }).first();
+    const mine = library.locator('.pointer-library-row', { hasText: ANY }).filter({ has: teacher.getByRole('button', { name: 'Delete' }) }).first();
     if (!(await mine.count())) break;
     await mine.getByRole('button', { name: 'Delete' }).click();
     await teacher.waitForTimeout(2500);
@@ -339,7 +340,7 @@ test('cleanup: the test worksheet is stopped, removed from the library, and the 
     await signInStudent(student, account);
     await myFiles(student);
     for (let i = 0; i < 4; i += 1) {
-      const mine = tile(student);
+      const mine = student.locator('article.mf-item', { hasText: ANY }).first();
       if (!(await mine.count())) break;
       await mine.locator('summary').click();
       await mine.getByRole('button', { name: /Delete/ }).click();

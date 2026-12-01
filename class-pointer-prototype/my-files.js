@@ -478,9 +478,11 @@
       if(!reader)throw Core.plain('The PDF reader could not load. Refresh the page and try again.');
       reader.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=3.11.174';
       const data=new Uint8Array(await (await store.readPdf(file)).arrayBuffer());
+      // The boxes are read first: pdf.js takes the bytes over (the array is empty afterwards).
+      const fields=fillOptions&&Fields?Fields.readFields(data):[];
       const loaded=await reader.getDocument({data,isEvalSupported:false,enableXfa:false}).promise.catch(()=>{throw Core.plain('This PDF could not be opened.')});
       closePdf();pdf=loaded;current=file;
-      if(fillOptions)startFiller(file,{...fillOptions,fields:Fields?Fields.readFields(data):[]});
+      if(fillOptions)startFiller(file,{...fillOptions,fields});
       // Use whichever is newer: the place kept in this browser, or the place saved with the file.
       let local=null;try{local=Core.readPosition(localStorage,placeKey(file))}catch(_){}
       const resume=local&&local.at>=file.placeAt?local:{page:file.lastPage,zoom:file.zoom};
