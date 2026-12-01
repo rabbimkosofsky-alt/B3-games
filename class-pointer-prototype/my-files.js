@@ -376,7 +376,8 @@
     const fields=Fields?Fields.cleanFields(options.fields):[];
     fill={copy,marks:options.marks||{},filled:options.filled||null,sheetName:options.sheetName||copy.name,dirty:false,rev:0,fields,
       answers:Fields?Fields.cleanAnswers(options.answers,fields):{text:{},check:{},draw:{}},changedPages:new Set(),saving:false,again:false,failed:false,layer:null,
-      surface:fields.length?{...sheetSurface,defaultTool:'select'}:sheetSurface};
+      // With boxes the answers go in the boxes, so the drawing tools stay folded up (the pencil opens them) instead of covering the page.
+      surface:fields.length?{...sheetSurface,defaultTool:'select',autoOpen:false}:sheetSurface};
     if(!FA||!sheetSurface){page.say('The drawing tools could not load. Refresh the page and try again.');return}
     $('viewerSave').hidden=false;$('viewerSave').disabled=false;$('viewerSave').textContent=fill.filled?'✓ Saved':'💾 Save my worksheet';
     if(fields.length&&Fill){

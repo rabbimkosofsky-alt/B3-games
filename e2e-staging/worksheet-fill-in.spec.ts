@@ -252,6 +252,11 @@ test('student A fills in the worksheet in Hebrew, with a tick and a drawing, and
   await expect(tile(fresh)).toBeVisible({ timeout: 60000 });
   await tile(fresh).getByRole('button', { name: 'Open' }).click();
   const layer = fresh.locator('.ftt-ws-layer');
+  // It opens where he left off (page 2): go back to page 1.
+  await expect(fresh.locator('#viewerCount')).toHaveText(/Page \d of 2/, { timeout: 60000 });
+  await expect(layer.locator('.ftt-ws-box')).toHaveCount(1, { timeout: 60000 });
+  await expect(layer.locator('textarea')).toHaveValue('כי הוא היה אוהב אורחים');
+  await fresh.getByRole('button', { name: /Previous/ }).click();
   await expect(layer.locator('.ftt-ws-box')).toHaveCount(3, { timeout: 60000 });
   await expect(layer.locator('textarea').first()).toHaveValue('שרה, אברהם ושלושה מלאכים');
   await expect(layer.locator('[role=checkbox]')).toHaveAttribute('aria-checked', 'true');
