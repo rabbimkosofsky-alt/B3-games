@@ -361,7 +361,11 @@
       ...zoomItems(),
       {spacer:true},
       {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
-      {id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, whiteboard or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()},
+      ...(boardShare()==='private'
+        ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this whiteboard to the whole class. Right now only you can see it.',cls:'fa-main',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]
+        :boardShare()==='shared'
+        ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing the whiteboard to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
+        :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),
       {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
       {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
       // Full screen hides the top bar, so its buttons come along here.
@@ -427,9 +431,11 @@
   }
   window.addEventListener('resize',()=>{if(hasClass('cp-actions-row'))fillStage(true)});
   // Everything the buttons and menus show, as one string: the toolbar is redrawn only when it changes.
+  // A whiteboard is private until the teacher shows it: 'private', 'shared', or '' when no whiteboard is open.
+  function boardShare(){const api=window.ClassPointerPdf;return api?.isBoardOpen?.()?(api.isBoardShared?.()?'shared':'private'):''}
   function signature(){
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;
-    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
+    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',boardShare(),expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
       !!window.ClassPointerBoards?.groups?.available?.(),!!window.ClassPointerBoards?.groups?.active?.(),window.ClassPointerZoneTools?.signature?.()||'',
       JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),usable('shareScreen'),
       navButtons().map(b=>(b.hidden?'h':'')+(b.disabled?'d':'')+b.textContent).join('~'),document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent||'',

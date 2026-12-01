@@ -416,7 +416,21 @@ function init(){
  },true);
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
+ function boardOpen(){return docOpen()&&!!window.ClassPointerPdf?.isBoardOpen?.()}
+ function boardShared(){return boardOpen()&&!!window.ClassPointerPdf?.isBoardShared?.()}
+ let closingBoard=false;
+ /* Close whiteboard: save it to My files first (the automatic save), then close it. If it could not be saved, ask before losing it. */
+ async function closeBoard(){
+  if(closingBoard)return;closingBoard=true;
+  try{
+   const pdf=window.ClassPointerPdf;
+   const used=(pdf?.boardPictureCount?.()||0)>0||(window.ClassPointerBridge?.highlights?.()||[]).length>0||(pdf?.pagesInfo?.()?.count||1)>1;
+   if(used){const kept=await window.FTTSavedWork?.auto?.flush?.().catch(()=>null);if(!kept?.ok&&!confirm('This whiteboard could not be saved to My files. If you close it, what is on this board will be lost. Close it anyway?'))return}
+   pdf?.close?.();
+  }finally{closingBoard=false}
+ }
  stopBtn.addEventListener('click',()=>{
+  if(boardOpen()){void closeBoard();return}
   if(docOpen())window.ClassPointerPdf?.close?.();
   if(sharingScreen())stopScreen.click();
  });
@@ -483,8 +497,8 @@ function init(){
  /* ---------- Reminder: whiteboard still on while nobody is using it ---------- */
  const IDLE_MS=5*60*1000,AWAY_MS=30*1000;
  const reminder=el('div','cp-board-reminder');reminder.hidden=true;reminder.setAttribute('role','alert');
- const reminderStop=el('button','cp-reminder-stop','Stop whiteboard'),reminderKeep=el('button','cp-reminder-keep','Keep it on');
- const reminderText=el('span',null,'The whiteboard is still on for your students. Close it when you are done.');
+ const reminderStop=el('button','cp-reminder-stop','Stop sharing'),reminderKeep=el('button','cp-reminder-keep','Keep it on');
+ const reminderText=el('span',null,'The whiteboard is still on for your students. Stop sharing it when you are done.');
  reminderStop.type='button';reminderKeep.type='button';
  reminder.append(reminderText,reminderStop,reminderKeep);
  document.body.append(reminder);
@@ -497,7 +511,7 @@ function init(){
  function showReminder(){
   if(!boardLive&&!screenLive)return;
   if(screenLive){reminderText.textContent='You\u2019re still sharing. Stop?';reminderStop.textContent='Stop sharing';reminderKeep.textContent='Keep sharing';tellStudents(true)}
-  else{reminderText.textContent='The whiteboard is still on for your students. Close it when you are done.';reminderStop.textContent='Stop whiteboard';reminderKeep.textContent='Keep it on'}
+  else{reminderText.textContent='The whiteboard is still on for your students. Stop sharing it when you are done.';reminderStop.textContent='Stop sharing';reminderKeep.textContent='Keep sharing'}
   reminder.hidden=false;
  }
  function resetIdle(){clearTimeout(idleTimer);idleTimer=(boardLive||screenLive)?setTimeout(showReminder,IDLE_MS):null}
@@ -508,7 +522,7 @@ function init(){
   if(!live){reminder.hidden=true;clearTimeout(idleTimer);idleTimer=null;document.title=baseTitle;return}
   if(!idleTimer)resetIdle();
  }
- reminderStop.addEventListener('click',()=>{reminder.hidden=true;if(screenLive)tellStudents(false);stopBtn.click()});
+ reminderStop.addEventListener('click',()=>{reminder.hidden=true;if(screenLive)tellStudents(false);if(boardShared()){window.ClassPointerPdf.shareBoard(false);return}stopBtn.click()});
  reminderKeep.addEventListener('click',()=>{reminder.hidden=true;if(screenLive)tellStudents(false);resetIdle()});
  for(const type of ['pointerdown','pointermove','keydown','wheel'])stage?.addEventListener(type,()=>{if(boardLive&&reminder.hidden)resetIdle()},{passive:true});
  // While a screen is shared the teacher works in that window, so any use of this page counts (not only the lesson area).
@@ -520,6 +534,21 @@ function init(){
   else{document.title=baseTitle;if(hiddenAt&&Date.now()-hiddenAt>=AWAY_MS)showReminder();hiddenAt=0}
  });
 
+ /* ---------- Whiteboard sharing: a new board is private; this bar shows it to the class or stops showing it ---------- */
+ const shareBar=el('div','cp-board-share');shareBar.dataset.stageUi='true';shareBar.hidden=true;shareBar.id='cpBoardShare';
+ const shareLabel=el('span','cp-board-share-label'),shareBtn=el('button','cp-board-share-btn');shareBtn.type='button';shareBtn.id='cpBoardShareBtn';
+ shareBar.append(shareLabel,shareBtn);stage?.append(shareBar);
+ for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel'])shareBar.addEventListener(type,e=>e.stopPropagation());
+ shareBtn.addEventListener('click',()=>{const pdf=window.ClassPointerPdf;if(!pdf?.isBoardOpen?.())return;pdf.shareBoard(!pdf.isBoardShared());syncShareBar()});
+ function syncShareBar(){
+  const open=boardOpen(),shared=boardShared();
+  shareBar.hidden=!open;if(!open)return;
+  shareBar.classList.toggle('cp-board-private',!shared);shareBar.classList.toggle('cp-board-live',shared);
+  shareLabel.textContent=shared?'Students can see this board':'🔒 Private — only you can see this';
+  shareBtn.textContent=shared?'Stop sharing':'Show to students';
+  shareBtn.title=shared?'Stop showing it to students. The board stays open for you with all your work.':'Start showing this whiteboard to the whole class';
+ }
+ document.addEventListener('classpointer:board-share',()=>{syncShareBar();syncLive()});
  let wasLive=false;
  function syncLive(){
   const isLive=docOpen()||sharingScreen();
@@ -532,10 +561,13 @@ function init(){
   document.body.classList.toggle('cp-is-live',isLive);
   pickerCard.hidden=isLive||boards||panel.hidden;
   liveWrap.hidden=!isLive;
-  live.textContent='Live: '+(docOpen()?lastDoc:'Shared screen');
-  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,'Stop '+(docOpen()?(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'sharing my screen')));
+  const isBoard=boardOpen();
+  live.textContent=isBoard&&!boardShared()?'Private whiteboard':'Live: '+(docOpen()?(isBoard?'Whiteboard':lastDoc):'Shared screen');
+  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isBoard?'Close whiteboard':'Stop '+(docOpen()?(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'sharing my screen')));
+  stopBtn.title=isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':'Stop what students are watching (PDF, webpage or shared screen)';
+  syncShareBar();
   syncHint();
-  syncReminder(isLive&&((docOpen()&&lastDoc==='Whiteboard')||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());
+  syncReminder(isLive&&((boardShared())||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());
  }
  if(stage)new MutationObserver(syncLive).observe(stage,{attributes:true,attributeFilter:['class']});
  if(stopScreen)new MutationObserver(syncLive).observe(stopScreen,{attributes:true,attributeFilter:['disabled']});
