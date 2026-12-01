@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials } from './staging-common';
+import { loadCredentials, signInAdult } from './staging-common';
 
 // Prize Store: a fictional boy buys a prize and cancels it. The Cancel must work (the request disappears from
 // "pending", the points come back, a "Request canceled" message shows) or, if it cannot, show a clear reason.
@@ -15,6 +15,7 @@ const SHOTS = process.env.FTT_CANCEL_SHOTS || path.join('staging-results', 'priz
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A1');
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
@@ -47,6 +48,8 @@ test('a boy buys a prize and Cancel returns the points and removes the pending r
 
   await signIn(page);
   await page.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
+  // Another session's teacher lesson shared to the staging class can cover the page and keeps coming back; hide it so this test is about the Prize Store only.
+  await page.addStyleTag({ content: '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}' });
   await page.locator('#studentNav').getByText('Rewards').first().click({ timeout: 60000 });
   const buy = page.locator('[data-redeem="pz-pencil"]');
   await expect(buy).toBeVisible({ timeout: 60000 });
@@ -72,4 +75,41 @@ test('a boy buys a prize and Cancel returns the points and removes the pending r
   expect(cancelCalls.at(-1)?.status, 'server answer: ' + cancelCalls.at(-1)?.body).toBe(200);
   expect(dialogs.join(' ')).toContain('Cancel your request');
   await ctx.close();
+});
+
+test('a teacher approves a prize and marks it Given (it used to fail as already handled)', async ({ browser }) => {
+  test.skip(!teacherAccount, 'NOT VERIFIED: no fictional TEST-ALEF teacher account');
+  test.setTimeout(240000);
+  const hide = '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}';
+  const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  const spage = await sctx.newPage();
+  spage.on('dialog', d => d.accept().catch(() => undefined));
+  await signIn(spage);
+  await spage.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
+  await spage.addStyleTag({ content: hide });
+  await spage.locator('#studentNav').getByText('Rewards').first().click({ timeout: 60000 });
+  const pendingBefore = await spage.locator('.cancel-request[data-cancel-request]').count();
+  await spage.locator('[data-redeem="pz-sticker"]').click();
+  await expect(spage.locator('.cancel-request[data-cancel-request]')).toHaveCount(pendingBefore + 1, { timeout: 60000 });
+
+  const tctx = await browser.newContext({ viewport: { width: 1300, height: 1000 } });
+  const tpage = await tctx.newPage();
+  tpage.on('dialog', d => d.accept().catch(() => undefined));
+  await signInAdult(tpage, teacherAccount!, SITE);
+  await tpage.goto(SITE + '/student-rewards/teacher.html', { waitUntil: 'domcontentloaded' });
+  await tpage.getByText(/prize requests? waiting/i).first().click({ timeout: 60000 });
+  const approve = tpage.locator('[data-approve-prize]').first();
+  await expect(approve).toBeVisible({ timeout: 90000 });
+  await shot(tpage, 'teacher-sees-pending-prize');
+  const approveCount = await tpage.locator('[data-approve-prize]').count();
+  const giveBefore = await tpage.locator('[data-give]').count();
+  await approve.click();
+  // Approved: the request leaves the Approve list and appears with a Give button.
+  await expect(tpage.locator('[data-approve-prize]')).toHaveCount(approveCount - 1, { timeout: 30000 });
+  await expect(tpage.locator('[data-give]')).toHaveCount(giveBefore + 1, { timeout: 30000 });
+  await shot(tpage, 'teacher-approved-give-button-shows');
+  await tpage.locator('[data-give]').first().click();
+  await expect(tpage.locator('[data-give]')).toHaveCount(giveBefore, { timeout: 30000 });
+  await shot(tpage, 'teacher-marked-given');
+  await sctx.close(); await tctx.close();
 });
