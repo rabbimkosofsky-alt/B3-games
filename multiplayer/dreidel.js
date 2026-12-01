@@ -83,11 +83,13 @@
     var tex = new T.CanvasTexture(c); tex.anisotropy = 4; return tex;
   }
   function textSprite(text, color, size) {
-    var c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    var g = c.getContext('2d'); g.font = '800 34px system-ui,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 8; g.strokeStyle = '#0a1744'; g.strokeText(text, 128, 34); g.fillStyle = color || '#fff'; g.fillText(text, 128, 34);
+    var c = document.createElement('canvas'); c.width = 512; c.height = 80;
+    var g = c.getContext('2d'), px = 44;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    do { g.font = '800 ' + px + 'px system-ui,Arial,sans-serif'; px -= 2; } while (g.measureText(text).width > 480 && px > 18);
+    g.lineWidth = 9; g.strokeStyle = '#0a1744'; g.strokeText(text, 256, 42); g.fillStyle = color || '#fff'; g.fillText(text, 256, 42);
     var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthTest: false }));
-    sp.scale.set(size || 1.9, (size || 1.9) / 4, 1); sp.renderOrder = 20; return sp;
+    sp.scale.set(size || 1.9, (size || 1.9) / 6.4, 1); sp.renderOrder = 20; return sp;
   }
   function badgeSprite(text, bg) {
     var c = document.createElement('canvas'); c.width = 128; c.height = 128;
@@ -119,7 +121,7 @@
   }
   function setLabel(d, text, color) {
     if (d.label) { d.root.remove(d.label); d.label.material.map.dispose(); d.label.material.dispose(); }
-    d.label = textSprite(text, color || '#fff', 1.55); d.label.position.set(0, 2.1, 0); d.root.add(d.label);
+    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, 2.1, 0); d.root.add(d.label);
   }
 
   // ── The screen ────────────────────────────────────────────────────────────────────────────────────────────────
