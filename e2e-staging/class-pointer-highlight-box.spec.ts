@@ -17,8 +17,8 @@ const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as ({ email: string; password: string; uid?: string } | undefined);
 const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === 'TEST-ALEF' && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
 test.skip(!SITE || !teacherAccount?.uid || studentAccounts.length < 2, 'Needs FTT_WB_PREVIEW and the fictional staging credentials file.');
-test.describe.configure({ mode: 'serial' });
-test.setTimeout(420000);
+test.describe.configure({ mode: 'default' });
+test.setTimeout(240000);
 
 let CLASS = '';
 let n = 0;
@@ -41,7 +41,7 @@ async function openTeacherClassroom(page: Page) {
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
   await page.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ }).first()).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
 }
 async function signInStudent(page: Page, account: { name: string; passcode: string }) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -78,7 +78,7 @@ const drag = async (page: Page, from: { x: number; y: number }, to: { x: number;
 test('teacher: Highlight box in the Shapes menu is yellow and see-through over words, and can be moved, resized and erased', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).first().click();
+  await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toContainText('Private', { timeout: 30000 });
   await pasteWords(teacher, 'Read this lesson');
   const text = teacher.locator('#pdfInk text[data-text-mark]').filter({ hasText: 'Read this lesson' });
@@ -97,11 +97,11 @@ test('teacher: Highlight box in the Shapes menu is yellow and see-through over w
   await shot(teacher, 'teacher-yellow-box-over-words-words-still-readable');
 
   // A second box in another color: the chosen color is used.
-  await teacher.locator('#fttAnnotate [title="Blue"]').first().click().catch(() => undefined);
+  await teacher.locator('#fttAnnotate .fa-color').nth(1).click({ timeout: 5000 });
   const stage = (await teacher.locator('#pdfContent').boundingBox())!;
   const from = { x: stage.x + stage.width * 0.2, y: stage.y + stage.height * 0.7 };
   await chooseHighlightBox(teacher);
-  await teacher.locator('#fttAnnotate [title="Blue"]').first().click().catch(() => undefined);
+  await teacher.locator('#fttAnnotate .fa-color').nth(1).click({ timeout: 5000 });
   await drag(teacher, from, { x: from.x + 160, y: from.y + 60 });
   const two = await marks(teacher);
   expect(two.length).toBe(2);
@@ -135,12 +135,12 @@ test('student: Highlight box on the shared board, yellow by default, seen by the
   await openTeacherClassroom(teacher);
   await signInStudent(student, studentAccounts[0]);
   await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).first().click();
+  await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
   await teacher.locator('#cpBoardShareBtn').click();
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
   // The teacher lets everyone point and highlight.
-  await teacher.getByRole('button', { name: /^\+ Highlight$/ }).first().click().catch(async () => { await teacher.locator('#cpEveryoneLevel [data-level="highlight"]').click(); });
+  await teacher.evaluate(() => (window as any).ClassPointerRoster.setAll('highlight'));
   const overlay = student.locator('#fttTeacherLessonOverlay');
   await expect(overlay).toBeVisible({ timeout: 90000 });
   const button = overlay.locator('button[title="Highlight box"]');

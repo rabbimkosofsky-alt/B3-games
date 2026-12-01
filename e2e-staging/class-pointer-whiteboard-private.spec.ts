@@ -19,8 +19,8 @@ const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as ({ email: string; password: string; uid?: string } | undefined);
 const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === 'TEST-ALEF' && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
 test.skip(!SITE || !teacherAccount?.uid || studentAccounts.length < 2, 'Needs FTT_WB_PREVIEW and the fictional staging credentials file.');
-test.describe.configure({ mode: 'serial' });
-test.setTimeout(420000);
+test.describe.configure({ mode: 'default' });
+test.setTimeout(240000);
 
 let CLASS = '';
 let n = 0;
@@ -52,7 +52,7 @@ async function openTeacherClassroom(page: Page) {
     await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
   }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
 }
 
 async function signInStudent(page: Page, account: { name: string; passcode: string }) {
@@ -82,7 +82,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
 
   // 1. Opening the whiteboard does NOT share it.
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await teacher.locator('[data-source="openWhiteboard"]').click();
   const bar = teacher.locator('#cpBoardShare');
   await expect(bar).toBeVisible({ timeout: 30000 });
   await expect(bar).toContainText('Private — only you can see this');
@@ -211,7 +211,7 @@ test('webpage and still picture open private (nothing reaches the student until 
 
 test('saved board and pasted image open private', async ({ browser }) => {
   const { teacher, student } = await teacherAndStudent(browser);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
   const box = (await teacher.locator('#stage').boundingBox())!;
   await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
