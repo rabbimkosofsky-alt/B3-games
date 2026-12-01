@@ -124,7 +124,7 @@
       await firebase.database().ref(Core.foldersPath(me.classId)).update(changes);
     },
     // Saves a whiteboard. With an id it replaces that saved file; without one it makes a new file.
-    async saveBoard({id,name,folderId,data,picture,subject,template,fromTeacher,important}){
+    async saveBoard({id,name,folderId,data,picture,subject,template,fromTeacher,important,marked}){
       const me=await who(),blob=new Blob([JSON.stringify(data)],{type:'application/json'});
       const problem=Core.sizeProblem('whiteboard',blob.size,me.teacher);
       if(problem)throw Core.plain(problem);
@@ -137,7 +137,7 @@
       if(!id){await checkRoom(me);id=Core.newId()}
       const folder=firebase.storage().ref(me.prefix);
       if(me.teacher)await folder.child(Core.objectName(id,'png')).put(picture,{contentType:'image/png'});
-      await folder.child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'whiteboard',folderId,subject,template,fromTeacher,important,boardPages:Array.isArray(data?.pages)?data.pages.length:1,savedAt:Date.now()})});
+      await folder.child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'whiteboard',folderId,subject,template,fromTeacher,important,marked,boardPages:Array.isArray(data?.pages)?data.pages.length:1,savedAt:Date.now()})});
       // A student's small picture is only for looking at the file later. The save counts without it.
       if(!me.teacher&&picture&&!Core.sizeProblem('png',picture.size))await folder.child(Core.objectName(id,'png')).put(picture,{contentType:'image/png'}).then(null,()=>{});
       return id;
@@ -660,6 +660,47 @@
     // Red pen, so the marks stand out from the student's blue writing.
     try{window.FTTAnnotate?.select?.('pen',{color:'#c62828'})}catch(_){/* the teacher can pick the pen and a color by hand */}
     toast('Marking the worksheet of '+studentName+'. Write ticks and comments with the pen. It saves itself in your files.',9000);
+    markingBar({studentId,studentName,sheetName:file.name});
+  }
+  // While a worksheet is being marked, a small bar says whose it is and offers "Send back to student". The marked pages go
+  // to his page over the class connection and are saved there as a NEW file in his My files (never into his own worksheet file).
+  // He has to be in the class right now: if he is not, nothing is sent and the teacher is told.
+  let marking=null,markingNode=null,markingTimer=0;
+  function markingBar(context){
+    marking=context;
+    if(markingNode)markingNode.remove();
+    clearInterval(markingTimer);
+    const bar=h('div','ftt-marking-bar');bar.setAttribute('role','region');bar.setAttribute('aria-label','Marking a worksheet');
+    bar.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:min(94vw,760px);padding:8px 12px;border-radius:14px;background:#14532d;color:#fff;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006';
+    const text=h('span',null,'Marking '+context.studentName+"'s worksheet"),note=h('span');note.setAttribute('role','status');note.style.cssText='font-weight:500;opacity:.95';
+    const send=button('📨 Send back to student',async()=>{
+      send.disabled=true;note.textContent='Sending…';
+      try{note.textContent=await sendMarkedBack(context)}catch(error){note.textContent=Core.errorText(error)}
+      finally{send.disabled=false}
+    },'main');
+    send.style.cssText='background:#fff;color:#14532d;border:0;border-radius:10px;min-height:36px;padding:4px 12px;font:700 14px system-ui,sans-serif;cursor:pointer';
+    const done=button('Done',()=>closeMarkingBar());done.style.cssText='background:transparent;color:#fff;border:1px solid #86efac;border-radius:10px;min-height:36px;padding:4px 12px;font:600 14px system-ui,sans-serif;cursor:pointer';
+    bar.append(text,send,done,note);document.body.append(bar);markingNode=bar;
+    // The bar goes away when the whiteboard is closed.
+    markingTimer=setInterval(()=>{if(!window.ClassPointerPdf?.pagesInfo?.())closeMarkingBar()},2000);
+  }
+  function closeMarkingBar(){clearInterval(markingTimer);markingNode?.remove();markingNode=null;marking=null}
+  async function sendMarkedBack(context){
+    const pdf=window.ClassPointerPdf,boards=window.ClassPointerBoards;
+    if(!boards?.sendMarkedTo||typeof pdf?.exportPng!=='function')return'Open the classroom first, then try again.';
+    const info=pdf.pagesInfo?.();
+    let pictures;
+    try{pictures=info&&info.count>1&&typeof pdf.exportPagePngs==='function'?await pdf.exportPagePngs():[await pdf.exportPng()]}catch(_){pictures=null}
+    if(!pictures||!pictures.length||!pictures[0])return'The marked pages could not be made. Try again.';
+    const result=await boards.sendMarkedTo(context.studentId,pictures,{name:context.sheetName});
+    if(result.ok)return'✓ Sent. '+context.studentName+' now has a copy in his My files, marked "Marked".';
+    return{
+      absent:context.studentName+' is not in the class right now, so nothing was sent. When he joins, press Send back again.',
+      timeout:context.studentName+"'s page did not answer, so it may not have arrived. Check that he is in the class and press Send back again.",
+      full:context.studentName+"'s My files is full, so the copy was NOT saved. He needs to delete a file first.",
+      off:'Saving is not turned on for '+context.studentName+' yet, or he is signed out, so nothing was saved.',
+      big:'These pages are too big to send. Mark fewer pages or close other pictures, then try again.'
+    }[result.reason]||'It could not be sent. Try again.';
   }
   async function showStudentFiles(panel,ui){
     panel.replaceChildren(h('p','ftt-saved-note','Loading students…'));
@@ -811,6 +852,32 @@
       const text=Core.errorText(error);
       if(/already have \d+ saved files/.test(text))toast('Your teacher sent whiteboard pages, but My files is full ('+Core.LIMITS.studentFiles+' files), so your copy was NOT saved. Delete a file in 📂 My files, then ask your teacher to send them again.',15000);
       return false;
+    }finally{copying.delete(key)}
+  }
+  // The teacher marked this boy's work and sent it back: a NEW file of his own (never written into his own worksheet file) with the
+  // marked pages as pictures and a "Marked" badge. Resolves {ok:true} or {ok:false,reason}. Called by student-boards.js.
+  async function keepMarkedCopy(sent){
+    if(teacherPage)return{ok:false,reason:'teacher'};
+    const pages=Array.isArray(sent?.pages)?sent.pages.filter(p=>p&&typeof p.bg==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.bg)&&p.bg.length<=300000):[];
+    if(!pages.length||pages.length>20||pages.length!==sent.pages.length)return{ok:false,reason:'bad'};
+    const key='marked:'+String(sent.id||'');
+    if(!/^[A-Za-z0-9_-]{8,48}$/.test(String(sent.id||'')))return{ok:false,reason:'bad'};
+    if(kept.has(key))return{ok:true,again:true};
+    if(copying.has(key))return{ok:false,reason:'busy'};
+    copying.add(key);
+    try{
+      const state=await store.folders().catch(()=>NO_FOLDERS);
+      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg,...(p.box&&typeof p.box==='object'?{box:p.box}:{})}))};
+      const label=Core.cleanName(sent.name)||'Worksheet';
+      await store.saveBoard({name:Core.cleanName('Marked: '+label),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(pages[0].bg),
+        subject:Core.cleanName(sent.subject,Core.LIMITS.folderName),fromTeacher:true,important:false,marked:true});
+      kept.add(key);
+      toast('Your teacher marked your work and sent it back. It is in 📂 My files (Marked).',9000);
+      try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'teacher'}}))}catch(_){}
+      return{ok:true};
+    }catch(error){
+      const text=Core.errorText(error);
+      return{ok:false,reason:/already have \d+ saved files/.test(text)?'full':/not turned on|sign in/i.test(text)?'off':'error'};
     }finally{copying.delete(key)}
   }
   async function keepTeacherCopy(activity){
@@ -1065,5 +1132,5 @@
   })();
   auto.start();
 
-  window.FTTSavedWork={saveCurrent,open,sendCurrent,saveGroupBoards,keepTeacherCopy,keepTeacherPages,store,worksheets,snapshot,watch,auto,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
+  window.FTTSavedWork={saveCurrent,open,sendCurrent,saveGroupBoards,keepTeacherCopy,keepMarkedCopy,markingBar,keepTeacherPages,store,worksheets,snapshot,watch,auto,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
 })();

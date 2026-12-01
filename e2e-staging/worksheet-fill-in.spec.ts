@@ -321,6 +321,51 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await teacher.mouse.up();
   await teacher.waitForTimeout(1500);
   await shot(teacher, 'teacher-marked-with-red-tick');
+
+  // Send the marked copy back to student A, who is in the class right now (his page is open and joined).
+  const live = await newPage(browser, 1250, 900);
+  await signInStudent(live, studentA!);
+  const bar = teacher.locator('.ftt-marking-bar');
+  await expect(bar).toContainText("Test Student A1's worksheet");
+  await shot(teacher, 'teacher-send-back-to-student-button');
+  const note = bar.locator('[role=status]');
+  let sent = false;
+  for (let attempt = 0; attempt < 6 && !sent; attempt += 1) {
+    await bar.getByRole('button', { name: /Send back to student/ }).click();
+    await expect(note).not.toHaveText('Sending…', { timeout: 60000 });
+    sent = /✓ Sent/.test(await note.innerText());
+    if (!sent) await teacher.waitForTimeout(8000); // he may still be joining
+  }
+  expect(sent, await note.innerText()).toBe(true);
+  await shot(teacher, 'teacher-marked-copy-sent-back');
+  await expect(live.locator('.ftt-saved-toast', { hasText: 'marked your work' })).toBeVisible({ timeout: 30000 });
+  await shot(live, 'student-a-told-his-marked-copy-arrived');
+  await myFiles(live);
+  const marked = live.locator('article.mf-item', { hasText: 'Marked: ' }).first();
+  await expect(marked).toBeVisible({ timeout: 60000 });
+  await expect(marked.locator('.mf-marked')).toHaveText('✔ Marked');
+  await expect(marked).toContainText('From my teacher');
+  await shot(live, 'student-a-my-files-with-marked-badge');
+  await marked.getByRole('button', { name: 'Open' }).click();
+  const picture = live.locator('dialog.ftt-saved-dialog img.ftt-picture').first();
+  await expect(picture).toBeVisible({ timeout: 60000 });
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 30000 }).toBeGreaterThan(50);
+  await shot(live, 'student-a-opens-his-marked-copy');
+  // His own worksheet file was not touched: it has no Marked badge and still has his answers.
+  await live.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
+  await expect(live.locator('article.mf-worksheet', { hasText: SHEET }).locator('.mf-marked')).toHaveCount(0);
+
+  // Student B is not in the class right now: nothing is sent, and the teacher is told so.
+  await teacher.locator('[data-action=quick-files]').click();
+  const files = teacher.locator('dialog.ftt-saved-dialog');
+  await expect(files).toBeVisible({ timeout: 30000 });
+  await files.getByText('Student files', { exact: true }).click();
+  await files.locator('#fttStudentPick').selectOption({ label: studentB!.name });
+  await files.locator('.ftt-saved-row', { hasText: 'Worksheet, 2 pages' }).first().getByRole('button', { name: '✏️ Mark' }).click();
+  await expect(bar).toContainText("Test Student A2's worksheet", { timeout: 90000 });
+  await bar.getByRole('button', { name: /Send back to student/ }).click();
+  await expect(note).toContainText('is not in the class right now', { timeout: 60000 });
+  await shot(teacher, 'teacher-told-student-b-is-not-in-class');
 });
 
 // ---------- Tidy up the test data ----------

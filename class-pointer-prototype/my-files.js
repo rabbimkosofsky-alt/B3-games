@@ -195,6 +195,7 @@
     else lazyPdfThumb(item,thumb);
     const meta=ui.h('div','mf-meta'),tags=ui.h('div','mf-tags');
     if(item.fromTeacher)tags.append(ui.h('span','mf-badge','From my teacher'));
+    if(item.marked)tags.append(ui.h('span','mf-badge mf-marked','✔ Marked'));
     if(item.subject)tags.append(ui.h('span','mf-subject',item.subject));
     tags.append(ui.h('span','mf-type',M.typeLabel(item.kind)));
     if(item.status)tags.append(ui.h('span','mf-status'+(item.status==='New'?' new':''),item.status));
