@@ -116,3 +116,69 @@ test('the poll reaches boys on different pages and every answer reaches the teac
     for (const c of contexts) await c.close().catch(() => undefined);
   }
 });
+
+test('a closed poll disappears at once on every page; results show only if shared, briefly; pages opened later never show it', async ({ browser }) => {
+  const contexts: BrowserContext[] = [];
+  try {
+    const teacher = await newPage(browser, contexts, { width: 1400, height: 900 });
+    await teacher.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+    await teacher.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+    await teacher.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
+    await teacher.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(teacher.getByRole('button', { name: /Poll/ })).toBeVisible({ timeout: 60000 });
+    await expect.poll(() => teacher.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 60000 }).toBe(true);
+    const [b1, b2, b3] = boys;
+    const s1 = await newPage(browser, contexts), s2 = await newPage(browser, contexts), s3 = await newPage(browser, contexts);
+    await signIn(s1, b1); await connected(s1);
+    await signIn(s2, b2); await goTo(s2, '/daily-checklist/index.html');
+    await signIn(s3, b3); await goTo(s3, '/weekly-quiz/practice.html');
+    const gone = (s: Page) => expect(pollDialog(s)).not.toBeVisible({ timeout: 4000 });
+    const send = async (seconds: string) => {
+      await teacher.getByRole('button', { name: /Poll/ }).click();
+      await teacher.getByLabel('Auto-close timer').selectOption(seconds);
+      await teacher.getByRole('button', { name: 'Send', exact: true }).click();
+      for (const s of [s1, s2, s3]) await expect(s.getByRole('button', { name: '👍 Yes', exact: true })).toBeVisible({ timeout: 30000 });
+    };
+
+    // 1) Teacher presses End poll (results not shared): gone at once everywhere, answered or not.
+    await send('0');
+    await s1.getByRole('button', { name: '👍 Yes', exact: true }).click();
+    await expect(s1.getByText('✅ You picked: ', { exact: false })).toBeVisible({ timeout: 20000 });
+    await teacher.getByRole('button', { name: 'End poll', exact: true }).click();
+    for (const s of [s1, s2, s3]) await gone(s);
+    await shot(s2, 'end-poll-boy-2-nothing-on-screen');
+    // A boy who switches page or reconnects after it ended never sees it.
+    await goTo(s2, '/student-rewards/index.html');
+    await goTo(s3, '/mishnayos/student.html');
+    await s2.waitForTimeout(4000);
+    for (const s of [s2, s3]) await gone(s);
+    await shot(s3, 'after-switching-page-boy-3-nothing-on-screen');
+
+    // 2) Teacher presses Close on an open poll: it ends and disappears at once.
+    await teacher.getByRole('button', { name: 'New poll', exact: true }).click().catch(() => undefined);
+    await teacher.keyboard.press('Escape').catch(() => undefined);
+    await send('0');
+    await teacher.locator('dialog.cp-poll').getByRole('button', { name: 'Close', exact: true }).click();
+    for (const s of [s1, s2, s3]) await gone(s);
+    await shot(s1, 'teacher-close-boy-1-nothing-on-screen');
+
+    // 3) Timer runs out, results shared: results show only briefly, then go.
+    await send('30');
+    await s2.getByRole('button', { name: '👎 No', exact: true }).click();
+    await expect(s2.getByText('✅ You picked: ', { exact: false })).toBeVisible({ timeout: 20000 });
+    await teacher.locator('dialog.cp-poll').getByRole('checkbox', { name: 'Show results to class' }).check();
+    await expect(s1.locator('dialog.cp-poll progress').first()).toBeVisible({ timeout: 20000 });
+    await expect(s1.locator('dialog.cp-poll')).toContainText('Poll ended', { timeout: 45000 });
+    await shot(s1, 'timer-ended-results-shown-briefly-boy-1');
+    for (const s of [s1, s2, s3]) await expect(pollDialog(s)).not.toBeVisible({ timeout: 15000 });
+    await shot(s2, 'results-gone-after-a-few-seconds-boy-2');
+
+    // 4) Timer runs out, results NOT shared: nothing lingers.
+    await teacher.locator('dialog.cp-poll').getByRole('button', { name: /Close|New poll/ }).first().click().catch(() => undefined);
+    await send('30');
+    for (const s of [s1, s2, s3]) await expect(pollDialog(s)).not.toBeVisible({ timeout: 50000 });
+    await shot(s3, 'timer-ended-no-results-boy-3-nothing-on-screen');
+  } finally {
+    for (const c of contexts) await c.close().catch(() => undefined);
+  }
+});
