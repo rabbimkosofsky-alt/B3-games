@@ -88,8 +88,8 @@ body.teacher-view .cp-everyone-opt[aria-pressed="true"]{background:var(--cp-gree
 body.teacher-view .cp-permissions-sidebar{border-radius:20px}
 /* The Menu drop-down */
 body.teacher-view .cp-topmenu{border-radius:18px;border:1px solid var(--cp-line);box-shadow:var(--cp-card-shadow)}
-body.teacher-view .cp-topmenu .cp-topmenu-item{background:#f3f6f4;color:var(--cp-ink)}
-body.teacher-view .cp-topmenu .cp-topmenu-item:hover{background:var(--cp-green-soft)}
+body.teacher-view .cp-topmenu .cp-topmenu-item{background:#f3f6f4!important;color:var(--cp-ink)}
+body.teacher-view .cp-topmenu .cp-topmenu-item:hover{background:var(--cp-green-soft)!important}
 body.teacher-view .cp-topmenu-head{color:var(--cp-sub)}
 body.teacher-view .cp-topmenu-item[aria-pressed=true]{background:var(--cp-green-soft)!important;box-shadow:inset 0 0 0 2px var(--cp-green)}
 
