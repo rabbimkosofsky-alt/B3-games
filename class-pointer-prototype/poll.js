@@ -10,7 +10,7 @@
   // Timers. Teacher: pollTimer ends the poll, tickTimer redraws the countdown. Student: deadline is the local close time, stuTick redraws it, expanded = answer buttons reopened, hideTimer removes the ended notice.
   let pollTimer=null,tickTimer=null,deadline=null,stuTick=null,expanded=false,hideTimer=null;
   // Student answer delivery: an answer counts only once the teacher's page has confirmed it (its next poll-state carries the same choice). Until then it is re-sent every 1.5 s and the student is told so.
-  let pending=null,retryTimer=null,lost=null,wasFailing=false;
+  let pending=null,retryTimer=null,lost=null,wasFailing=false,seenOpen=null; // seenOpen: id of the poll this page showed while it was open. An ended poll this page never saw open is never shown (reconnect, page switch).
   const RETRY_MS=1500,FAIL_AFTER_MS=5000;
   const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
   const stopTimers=()=>{clearTimeout(pollTimer);clearInterval(tickTimer);clearInterval(stuTick);clearTimeout(hideTimer);pollTimer=tickTimer=stuTick=hideTimer=null;stopRetry()};
@@ -34,7 +34,7 @@
   const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
   function button(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
   function show(){if(!dialog.open){lastFocus=document.activeElement;dialog.showModal()}}
-  function close(){clearTimeout(hideTimer);hideTimer=null;if(!B.isTeacher&&!poll?.open)dismissed=poll?.id;dialog.close();dialog.classList.remove('cp-poll-mini');delete dialog.dataset.mode;lastFocus?.focus?.()}
+  function close(){clearTimeout(hideTimer);hideTimer=null;if(!B.isTeacher&&!poll?.open)dismissed=poll?.id;const was=dialog.open;dialog.close();dialog.classList.remove('cp-poll-mini');delete dialog.dataset.mode;if(was)lastFocus?.focus?.()}
   // Students: a poll that still needs an answer is a centred dialog; once answered (or ended) it shrinks to a small corner card that never blocks the lesson.
   function place(mode){
     dialog.classList.toggle('cp-poll-mini',mode==='mini');
@@ -89,7 +89,7 @@
       dialog.append(el('p','Answered ('+answered.length+'): '+(answered.join(', ')||'Nobody yet')),el('p',"Hasn’t answered ("+waiting.length+'): '+(waiting.join(', ')||'Nobody')));
     }
     const label=el('label'),toggle=el('input');toggle.type='checkbox';toggle.checked=poll.show;toggle.onchange=()=>{poll.show=toggle.checked;broadcast()};label.append(toggle,document.createTextNode(' Show results to class'));dialog.append(label);
-    dialog.append(button(poll.open?'End poll':'New poll',()=>{if(poll.open)endPoll();else compose()}),button('Close',close));
+    dialog.append(button(poll.open?'End poll':'New poll',()=>{if(poll.open)endPoll();else compose()}),button('Close',()=>{if(poll?.open)endPoll();close()}));
   }
   function compose(){
     dialog.classList.remove('cp-poll-wide');dialog.replaceChildren(el('h2','📊 Ask your class'));const q=el('input');q.placeholder='Question (optional — you can ask out loud)';q.maxLength=240;q.setAttribute('aria-label','Question (optional)');
@@ -116,6 +116,9 @@
   function studentResults(){
     const focused=document.activeElement?.dataset?.choice;
     clearTimeout(hideTimer);hideTimer=null;
+    if(poll.open)seenOpen=poll.id;
+    // A closed poll vanishes at once. Only a poll this page showed while open, with "Show results to class" on, stays up briefly for the results (or to say a late answer was not counted).
+    else if(!((poll.show&&seenOpen===poll.id)||lost===poll.id)){clearInterval(stuTick);stuTick=null;dismissed=poll.id;close();return}
     const answered=poll.choice!=null;
     const mode=poll.open&&(!answered||expanded)?'modal':'mini';
     dialog.replaceChildren(el('h2',poll.open?(answered&&mode==='mini'?'📊 Poll':'📊 Your turn!'):'📊 Poll ended'));if(poll.question)dialog.append(el('p',poll.question));
@@ -132,7 +135,7 @@
       const status=el('p',poll.open?(poll.choice==null?'Tap an answer.':pending?(thumbs?'You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'⏳ Sending your answer to your teacher…':(thumbs?'✅ You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'Answer received! You can change it until the poll ends.'):'Voting is closed.'+(lost===poll.id?' Your last answer did NOT reach your teacher in time.':''));status.setAttribute('role','status');dialog.append(status);if(poll.open){const note=deliveryNote();if(note)dialog.append(note)}
     }
     if(poll.show)dialog.append(chart(poll,poll.counts));
-    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},poll.show?20000:8000)}
+    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},poll.show?8000:5000)}
     place(mode);if(focused!=null)dialog.querySelector('[data-choice="'+focused+'"]')?.focus();
     clearInterval(stuTick);stuTick=null;
     if(poll.open&&deadline!=null)stuTick=setInterval(()=>{
@@ -164,9 +167,9 @@
     reset(opts){
       // A reconnect in progress must not wipe an answer that is still being delivered.
       if(opts?.keepVote&&!B.isTeacher&&pending&&poll?.open)return;
-      epoch++;stopTimers();clearPending();lost=null;poll=null;dismissed=null;deadline=null;expanded=false;roster=[];if(dialog.open)close()}
+      seenOpen=null;epoch++;stopTimers();clearPending();lost=null;poll=null;dismissed=null;deadline=null;expanded=false;roster=[];if(dialog.open)close()}
   };
-  dialog.addEventListener('cancel',e=>{if(!B.isTeacher&&poll?.open)e.preventDefault();else if(!B.isTeacher)dismissed=poll?.id});
+  dialog.addEventListener('cancel',e=>{if(!B.isTeacher&&poll?.open)e.preventDefault();else if(!B.isTeacher)dismissed=poll?.id;else if(poll?.open)endPoll()});
   if(B.isTeacher){
     document.addEventListener('class-pointer-teacher-signed-out',()=>{authorized=false;if(poll){poll.open=false;broadcast()}window.ClassPointerPoll.reset()});
     document.addEventListener('class-pointer-teacher-restored',()=>{authorized=true});
