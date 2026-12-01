@@ -899,6 +899,7 @@
     }
     studentId = savedId;
     setTitle();
+    if (isDreidel) document.body.classList.add('dr-compact');
     document.title = game.name + ' · Arcade · SOLS';
     hint.textContent = isDreidel ? 'Spin with a flick or the power meter. Play with your classmates, or play alone against the computer.' : gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
     try {

@@ -49,3 +49,6 @@
 .dr-rules{background:#0a174499;border:2px solid #ffffff44;border-radius:14px;padding:8px 14px;margin:0;max-width:560px;font-size:14px;text-align:left}
 @media(max-width:560px){.dr-stage{height:min(56vh,430px)}.dr-called{width:70px;height:70px;font-size:46px}.dr-banner{font-size:15px}.dr-hint{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.dr-bar>i{transition:none}}
+
+/* The Dreidel table gets the room: a smaller page heading so the stage is on screen without scrolling. */
+body.dr-compact #gameHint{display:none}body.dr-compact h1{font-size:24px;margin:6px 0}body.dr-compact .game-title-art{width:1.2em;height:1.2em}body.dr-compact main{padding-top:6px}

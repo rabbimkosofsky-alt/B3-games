@@ -6,7 +6,8 @@ import { loadCredentials, signInAdult, watchPage, type PageWatch } from './stagi
 // Dreidel arcade on staging: all seven modes with three boys in one class plus one boy playing alone against the computer,
 // the teacher's on/off panel, late joining and the class lock. Fictional staging accounts only; never real students, never live.
 // Set FTT_DREIDEL_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
-// Optional: FTT_DREIDEL_ONLY=dreidel-battle runs just one mode.
+// Optional: FTT_DREIDEL_ONLY=dreidel-battle,dreidel-gelt runs just those modes.
+// The fictional class is shared with other test runs; if one of them pulls the boys onto a teacher lesson mid-game, a test is retried.
 const SITE = String(process.env.FTT_DREIDEL_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_DREIDEL_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_DREIDEL_SHOTS || path.join('staging-results', 'dreidel-shots');
@@ -26,7 +27,7 @@ const MODES = [
   { key: 'dreidel-gelt', title: 'Gelt Grab', aim: true, rounds: 3 },
   { key: 'dreidel-letter', title: 'Letter Hunt', aim: false, rounds: 6 },
 ];
-const ONLY = process.env.FTT_DREIDEL_ONLY || '';
+const ONLY = (process.env.FTT_DREIDEL_ONLY || '').split(',').filter(Boolean);
 let shotNo = 0;
 
 test.use({
@@ -36,7 +37,7 @@ test.use({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   },
 });
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default', retries: 2 });
 test.setTimeout(Number(process.env.FTT_DREIDEL_TIMEOUT_MIN || 25) * 60 * 1000);
 test.skip(!SITE || alef.length < 3 || !beis || !teacherAccount, 'NOT VERIFIED: set FTT_DREIDEL_PREVIEW and the fictional staging credentials to run this');
 
@@ -125,7 +126,7 @@ async function useMeter(page: Page) {
   if (await button.count()) await button.click();
 }
 // One real spin with the keyboard-free inputs a boy has: the swinging meter, a mouse flick, or (Letter Hunt) the STOP button.
-async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick') {
+async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', shotName = '') {
   const box = (await page.locator('.dr-stage').boundingBox())!;
   const cx = box.x + box.width / 2;
   if (mode.key === 'dreidel-letter') {
@@ -135,7 +136,11 @@ async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | '
   }
   if (how === 'meter') {
     await useMeter(page);
-    for (let i = 0; i < (mode.aim ? 2 : 1); i += 1) { await page.waitForTimeout(450 + Math.floor(Math.random() * 600)); await page.mouse.click(cx, box.y + box.height * 0.45); }
+    for (let i = 0; i < (mode.aim ? 2 : 1); i += 1) {
+      await page.waitForTimeout(450 + Math.floor(Math.random() * 600));
+      if (shotName && i === (mode.aim ? 1 : 0)) await shot(page, shotName);
+      await page.mouse.click(cx, box.y + box.height * 0.45);
+    }
   } else {
     const y = box.y + box.height * 0.85;
     await page.mouse.move(cx, y); await page.mouse.down();
@@ -150,15 +155,22 @@ async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | '
     }
   }
 }
-async function playToEnd(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', minutes = 12) {
+async function playToEnd(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', minutes = 12, shotName = '') {
   const stop = Date.now() + minutes * 60_000;
-  let spins = 0;
+  let spins = 0, readyShot = false, replayShot = false;
   await expect(page.locator('.dr-stage')).toBeVisible({ timeout: 60000 });
   while (Date.now() < stop) {
     const st = await dbg(page);
     if (st?.finalShown) return spins;
-    if (st?.canSpin) { spins += 1; await spinOnce(page, mode, spins % 3 === 0 ? 'flick' : how); await page.waitForTimeout(400); }
-    else await page.waitForTimeout(500);
+    if (st?.canSpin) {
+      spins += 1;
+      if (shotName && !readyShot && spins === 2) { readyShot = true; await shot(page, `${shotName}-4-your-turn-flick-or-meter`); }
+      await spinOnce(page, mode, spins % 3 === 0 ? 'flick' : how, shotName && spins === 1 ? `${shotName}-3-power-meter-and-strength` : '');
+      await page.waitForTimeout(400);
+    } else {
+      if (shotName && !replayShot && st?.animating && spins >= 2) { replayShot = true; await page.waitForTimeout(1600); await shot(page, `${shotName}-5-the-spin-replay`); }
+      await page.waitForTimeout(500);
+    }
   }
   throw new Error(`${mode.key}: the game did not finish in ${minutes} minutes`);
 }
@@ -219,7 +231,7 @@ test('teacher turns games on and off; a game that is off disappears for the boys
 });
 
 // ── 2. Every mode: three boys in one room, and one boy alone against the computer ─────────────────────────────
-for (const mode of MODES.filter(m => !ONLY || m.key === ONLY)) {
+for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
   test(`${mode.key}: three boys play a full game together while a fourth plays alone against the computer`, async () => {
     test.setTimeout(20 * 60 * 1000);
     const soloPlay = (async () => {
@@ -253,7 +265,7 @@ for (const mode of MODES.filter(m => !ONLY || m.key === ONLY)) {
     await shot(s1, `${mode.key}-2-three-boys-ready-desktop`);
     await shot(s3, `${mode.key}-2b-boy3-phone-width`);
 
-    const spins = await Promise.all([playToEnd(s1, mode, 'meter'), playToEnd(s2, mode, 'meter'), playToEnd(s3, mode, 'flick'), soloPlay]);
+    const spins = await Promise.all([playToEnd(s1, mode, 'meter', 12, mode.key), playToEnd(s2, mode, 'meter'), playToEnd(s3, mode, 'flick'), soloPlay]);
     expect(spins[0]).toBeGreaterThanOrEqual(mode.rounds);
     for (const p of [s1, s2, s3]) await expect(p.locator('.dr-results-card')).toBeVisible({ timeout: 30000 });
     // Everyone ends with the same scoreboard and exactly one winner.
@@ -284,7 +296,10 @@ test('late joining: a third boy joins a game under way, waits, and is seated in 
   await expect(invite).toContainText('join the next round', { timeout: 40000 });
   await invite.getByRole('button', { name: 'Join next round' }).click();
   await expect(s3.locator('#roomState')).toContainText("next round", { timeout: 45000 });
-  await expect(s3.locator('.dr-stage')).toHaveCount(0);
+  // While he waits he can watch the game, but he cannot spin.
+  await expect(s3.locator('.dr-stage')).toBeVisible({ timeout: 30000 });
+  await expect(s3.locator('.dr-hint')).toContainText('watching');
+  expect((await dbg(s3)).canSpin).toBe(false);
   await shot(s3, 'late-join-1-waiting-for-next-round');
   await Promise.all([playToEnd(s1, mode, 'meter'), playToEnd(s2, mode, 'meter')]);
   await expect(s1.locator('.dr-results-card')).toBeVisible();
