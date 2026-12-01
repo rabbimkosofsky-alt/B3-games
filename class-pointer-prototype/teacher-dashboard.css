@@ -409,3 +409,12 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-board-share.cp-board-live .cp-board-share-label{color:#14532d}
 .cp-board-share.cp-board-live .cp-board-share-btn{border-color:#b91c1c;background:#dc2626}
 .cp-board-share.cp-board-live .cp-board-share-btn:hover{background:#b91c1c}
+
+/* Mode switch: Whiteboard | PDF | Fill-in worksheet, next to the My Whiteboard tab. */
+.cp-mode-switch{display:inline-flex;align-items:center;margin-left:14px;border:2px solid #1d4ed8;border-radius:12px;overflow:hidden;background:#fff}
+.cp-mode-switch[hidden]{display:none}
+.cp-mode-btn{min-height:40px;padding:0 16px;border:0;border-right:1px solid #bfdbfe;background:#fff;color:#1e3a8a;font:700 15px system-ui,sans-serif;cursor:pointer}
+.cp-mode-btn:last-child{border-right:0}
+.cp-mode-btn:hover:not(:disabled){background:#eff6ff}
+.cp-mode-btn.cp-mode-on{background:#1d4ed8;color:#fff}
+.cp-mode-btn:disabled{opacity:.5;cursor:not-allowed}

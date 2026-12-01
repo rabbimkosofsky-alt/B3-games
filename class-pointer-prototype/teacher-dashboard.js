@@ -377,6 +377,30 @@ function init(){
  const tabs=document.querySelector('.cp-workspace-tabs');
  const tabsRow=el('div','cp-tabs-row');
  if(tabs){tabs.before(tabsRow);tabsRow.append(tabs)}else($('stage')||panel).before(tabsRow)
+ /* ---------- Mode switch next to My Whiteboard: Whiteboard | PDF | Fill-in worksheet ----------
+    Switching never closes or loses the board (it is saved first and comes back as it was) and never starts sharing:
+    whatever opens is private until Show to students. */
+ const modeSwitch=el('div','cp-mode-switch');modeSwitch.id='cpModeSwitch';modeSwitch.setAttribute('role','group');modeSwitch.setAttribute('aria-label','What to teach from');
+ const MODES=[['board','Whiteboard','A whiteboard to write on. If you were on a PDF, your board comes back as you left it.'],['pdf','PDF','Open a PDF from your library or upload one. Your whiteboard is saved and waits for you.'],['worksheet','Fill-in worksheet','Put answer boxes on a PDF and send it to the class. Your whiteboard stays as it is.']];
+ const modeButtons=new Map();
+ for(const [id,label,title] of MODES){const b=el('button','cp-mode-btn',label);b.type='button';b.dataset.mode=id;b.title=title;b.setAttribute('aria-pressed','false');modeButtons.set(id,b);modeSwitch.append(b)}
+ modeButtons.get('board').addEventListener('click',async()=>{
+  const pdf=window.ClassPointerPdf;if(!pdf||pdf.isBoardOpen?.())return;
+  if(pdf.hasParkedBoard?.()&&await pdf.restoreParkedBoard())return;
+  const open=$('openWhiteboard');if(open&&!open.disabled)open.click();
+ });
+ modeButtons.get('pdf').addEventListener('click',()=>{const lib=$('pointerPdfLibrary')||$('openPdf');if(lib&&!lib.disabled)lib.click()});
+ modeButtons.get('worksheet').addEventListener('click',()=>{const w=$('pointerWorksheet');if(w&&!w.disabled)w.click()});
+ if(tabs)tabs.after(modeSwitch);else tabsRow.append(modeSwitch);
+ function syncModeSwitch(){
+  const pdf=window.ClassPointerPdf,onTeach=!document.body.classList.contains('boards-on')&&!document.body.classList.contains('screens-on')&&(!window.ClassPointerBoards?.workspace||['teach',undefined,null].includes(window.ClassPointerBoards.workspace()));
+  modeSwitch.hidden=!onTeach;
+  const editor=document.getElementById('fttWsEditor'),sheet=!!editor&&editor.getBoundingClientRect().width>0;
+  const mode=sheet?'worksheet':pdf?.isBoardOpen?.()?'board':pdf?.isDocOpen?.()?'pdf':'';
+  for(const [id,b] of modeButtons){b.setAttribute('aria-pressed',String(id===mode));b.classList.toggle('cp-mode-on',id===mode)}
+  const started=!!$('openWhiteboard')&&!$('openWhiteboard').disabled;for(const b of modeButtons.values())b.disabled=!started;
+ }
+ setInterval(syncModeSwitch,400);document.addEventListener('class-pointer-workspace',()=>setTimeout(syncModeSwitch,50));document.addEventListener('classpointer:board-share',syncModeSwitch);
  tabsRow.append(el('span','cp-tabs-spacer'));
  const liveWrap=el('div','cp-live-wrap');
  const live=el('span','cp-live-chip','Live');

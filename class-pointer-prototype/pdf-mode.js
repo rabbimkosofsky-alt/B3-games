@@ -446,6 +446,29 @@
   // The same goes for every PDF, webpage and still picture: whatever the teacher opens is private until Show to students.
   // docPrivate: an open document nobody but the teacher can see. docShared: it is being shown to the class.
   let docShared=false,docPrivate=false,shareNextOpen=false;
+  // Switching to a PDF (or webpage) while a whiteboard is open: the board is saved first (My files, and a copy kept here) so
+  // switching back brings it back exactly as it was, private. Nothing is closed or lost, and nothing starts sharing.
+  let parkedBoard=null;
+  async function parkBoard(){
+    if(!isBoardOpen())return true;
+    try{await window.FTTSavedWork?.auto?.flush?.()}catch(_){}
+    let saved=null;try{saved=await exportWhiteboard()}catch(_){}
+    if(!saved)return false;
+    parkedBoard={saved};return true;
+  }
+  async function restoreParkedBoard(){
+    const p=parkedBoard;if(!p||!isTeacher)return false;
+    const ok=await importWhiteboard(p.saved);
+    if(!ok)parkedBoard=p;
+    return ok;
+  }
+  // Before a PDF or webpage replaces a whiteboard: keep the board, or ask first when it could not be kept.
+  async function keepBoardBeforeReplace(){
+    if(!isBoardOpen())return true;
+    const hasWork=(B.highlights?.()||[]).length>0||boardPictures.length>0||pictureEdits.length>0||(wbPages||[]).some(page=>page.strokes?.length||page.pictures?.length);
+    if(await parkBoard()||!hasWork)return true;
+    return confirm('This whiteboard could not be saved. If you open this, what is on the board will be lost. Open it anyway?');
+  }
   const docIsOpen=()=>isTeacher&&!!lay&&!scroller.hidden;
   const boardIsPrivate=()=>docPrivate;
   function stopBoardPresentation(){
@@ -1340,6 +1363,7 @@
       const data=new TextEncoder().encode(JSON.stringify({html:prepared,width:Web.WIDTH,height}));
       if(data.length>Web.MAX_BYTES)throw Error('This webpage is larger than 8 MB.');
       if(token!==opening)return;
+      if(!(await keepBoardBeforeReplace())){showNote('');return}
       closePdf(true);const committed=opening;if(B.sharing())B.stopSharing();
       docLabel='webpage';fitWhole=false;syncFit();await loadWebDoc(data);if(opening!==committed)return;bytes=data;docName=P.cleanName(name);docId=crypto.randomUUID();
       showNote('');docShared=false;docPrivate=true;B.setBoardPrivate?.(true);B.resetMarks();B.setPdf(true,'webpage');lastOpen={kind:'web',source,file};
@@ -1421,6 +1445,8 @@
     const big=file.size>P.SMALL_BYTES;
     B.clearError();showNote(big?'Opening a large PDF… this can take a little while.':'Opening '+file.name+'…');
     try{
+      if(!(await keepBoardBeforeReplace())){showNote('');return false}
+      if(docShared){for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});docShared=false;docPrivate=true;stopBoardPresentation()}
       if(B.sharing())B.stopSharing();
       dropBoardPictures();
       const data=new Uint8Array(await file.arrayBuffer());
@@ -1442,9 +1468,9 @@
     fitWhole=false;syncFit();
     if(!isTeacher){return}
     opening++;
-    const had=!!doc,wasPrivate=docPrivate;
+    const had=!!doc,wasPrivate=docPrivate,wasBoard=isBoardOpen();
     if(had&&!wasPrivate)for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});
-    stopBoardPresentation();dropBoardPictures();docId=null;bytes=null;unload(true);strokes=[];docShared=false;docPrivate=false;
+    stopBoardPresentation();dropBoardPictures();docId=null;bytes=null;unload(true);strokes=[];docShared=false;docPrivate=false;if(!quiet&&wasBoard)parkedBoard=null;
     window.PointerPdfLibrary?.onClosed();
     if(had||!quiet)B.setPdf(false);
     B.setBoardPrivate?.(false);
@@ -2584,6 +2610,7 @@
     return ok;
   }
   window.ClassPointerPdf={
+    parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
     openFile,currentPage,goToPage,

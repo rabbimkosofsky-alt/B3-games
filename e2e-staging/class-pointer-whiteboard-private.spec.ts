@@ -259,3 +259,50 @@ test('switching tabs never starts sharing; Resume presenting brings back exactly
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await shot(student, 'tabs-shared-pdf-back-after-resume');
 });
+
+test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothing starts sharing', async ({ browser }) => {
+  const { teacher, student } = await teacherAndStudent(browser);
+  const modes = teacher.locator('#cpModeSwitch');
+  await expect(modes).toBeVisible();
+  await expect(modes.locator('.cp-mode-btn')).toHaveText(['Whiteboard', 'PDF', 'Fill-in worksheet']);
+  await shot(teacher, 'mode-switch-before-anything-open');
+  await modes.getByRole('button', { name: 'Whiteboard' }).click();
+  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
+  await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true');
+  const box = (await teacher.locator('#stage').boundingBox())!;
+  await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
+  for (let i = 1; i <= 10; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + (i % 3) * 8);
+  await teacher.mouse.up();
+  const marks = await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length);
+  expect(marks).toBeGreaterThan(0);
+  // Show the board to the student, then switch to PDF: the student's view goes away and nothing is shared afterwards.
+  await teacher.locator('#cpBoardShareBtn').click();
+  await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
+
+  // PDF: the library / upload opens; the board is still there until a PDF is chosen.
+  await modes.getByRole('button', { name: 'PDF' }).click();
+  await expect(teacher.locator('#pointerPdfLibraryDialog')).toBeVisible({ timeout: 15000 });
+  await shot(teacher, 'mode-switch-pdf-library-opens');
+  expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
+  await teacher.locator('#pointerLibraryClose').click();
+  await teacher.locator('#pdfFile').setInputFiles({ name: 'private-test.pdf', mimeType: 'application/pdf', buffer: MINI_PDF });
+  await expectPrivate(teacher, student, 'PDF after switching from a shared board', /Close PDF/);
+  await expect(modes.getByRole('button', { name: 'PDF' })).toHaveAttribute('aria-pressed', 'true');
+  await shot(teacher, 'mode-switch-pdf-open-private');
+  await shot(student, 'mode-switch-student-sees-nothing-on-pdf');
+
+  // Back to Whiteboard: the same board returns with all its marks, private.
+  await modes.getByRole('button', { name: 'Whiteboard' }).click();
+  await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true', { timeout: 30000 });
+  await expectPrivate(teacher, student, 'restored board', /Close whiteboard/);
+  expect(await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBeGreaterThanOrEqual(marks);
+  await shot(teacher, 'mode-switch-board-back-with-work-private');
+
+  // Fill-in worksheet: its window opens, the board stays open and private.
+  await modes.getByRole('button', { name: 'Fill-in worksheet' }).click();
+  await expect(teacher.locator('#pointerPdfLibraryDialog')).toBeVisible({ timeout: 15000 });
+  await shot(teacher, 'mode-switch-worksheet-opens');
+  await teacher.locator('#pointerLibraryClose').click();
+  expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
+  await expectPrivate(teacher, student, 'board after worksheet', /Close whiteboard/);
+});
