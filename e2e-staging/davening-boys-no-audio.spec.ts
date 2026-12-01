@@ -92,6 +92,9 @@ test('boys hear nothing while the teacher plays; teacher keeps sound; meter, mic
   await shot(sp, 'davening-2-boy-page-teacher-playing-no-sound');
 
   // ---- boy's meter + microphone + teacher's live view all still work
+  // a shared whiteboard "focus" left on the staging class can cover the page: send it back to the activity first
+  const back = sp.getByRole('button', { name: /Back to Activity/ });
+  if (await back.isVisible().catch(() => false)) await back.click();
   await sp.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
   await expect(sp.getByRole('button', { name: /Turn microphone off|Pause/ }).first()).toBeVisible({ timeout: 30000 });
   await sp.waitForTimeout(6000);
