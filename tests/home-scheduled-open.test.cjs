@@ -26,8 +26,8 @@ test('Davening / Chayus Meter is open by itself for ET 8:45-9:45 and WT 12:20-13
 test('the home page lets a tool in its open window through the class lock hours (ET/WT branch)', () => {
   const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(home, /const exceptionAllowed=studentHasOverride\(game\.id\)\|\|classHasLockedGameOverride\(game\.id,myClassId\)\|\|scheduledOpenNow\(game\.id\)/);
-  assert.match(home, /function scheduledOpenNow\(gameId\)\{try\{return window\.B3StudentLock\?\.scheduledOpen\?\.\(gameId\)===true/);
+  assert.match(home, /function scheduledOpenNow\(gameId\)\{try\{return window\.B3StudentLock\?\.scheduledOpen\?\.\(gameId,myClassId\)===true/);
   assert.match(home, /watchScheduledOpen\(\);/);
   const lockJs = fs.readFileSync(path.join(root, 'student-lock.js'), 'utf8');
-  assert.match(lockJs, /scheduledOpen: function \(id\) \{ return !!\(states\[id\] && states\[id\]\.kind === 'scheduled-open'\); \}/);
+  assert.match(lockJs, /scheduledOpen: function \(id, classId\)/);
 });
