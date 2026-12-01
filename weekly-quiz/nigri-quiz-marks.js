@@ -7,15 +7,9 @@
   'use strict';
   if (typeof db === 'undefined' || typeof liveLaunch === 'undefined') return;
 
-  // Nigri spells names its own way (same table as nigri-sync.js; that file is switched off on staging, so it is not reused).
-  const NIGRI_NAMES = {
-    chaim_chaikin: 'Chaikin Mayer Chaim', yossi_gourarie: 'Gourarie Yossi', sholom_huebner: 'Huebner Sholom DovBer',
-    moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel', berel_raichik: 'Raichik Berel',
-    moshe_raichman: 'Raichman Moshe Tuvia', avrohom_rosenfeld: 'Rosenfeld Avrohom', levi_rozmarin: 'Rozmarin Levi',
-    arik_traxler: 'Traxler Arik', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
-    levi_schtroks: 'Schtroks Levi', yisroel_aryeh_simmonds: 'Simmonds Yisroel Aryeh', leibel_vogel: 'Vogel Leibel',
-    leib_wolf: 'Wolf Yisroel Arye Leib'
-  };
+  // Nigri spells names its own way. The table lives in nigri-sync.js (switched off on staging, where only fictional names exist);
+  // any boy it does not list is sent under the name on his roster.
+  const nigriNameFor = (id, fallback) => (window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback;
   const sectionFor = classId => classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : classLabel(classId);
   function topicFor(skill) {
     if (skill === 'general') return '';
@@ -43,7 +37,7 @@
     rows.forEach(st => {
       if (sentRecord(st.id)) { already.push(st); return; }
       const m = quizMark(st.id);
-      if (m === null) notDone.push(st); else toSend.push({ id: st.id, name: st.name, nigriName: NIGRI_NAMES[st.id] || st.name, mark: m });
+      if (m === null) notDone.push(st); else toSend.push({ id: st.id, name: st.name, nigriName: nigriNameFor(st.id, st.name), mark: m });
     });
     return { toSend, already, notDone };
   }
