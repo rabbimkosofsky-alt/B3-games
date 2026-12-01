@@ -1,60 +1,127 @@
-/* Text lessons (text-lesson.js): the Open a text dialog, the teacher's Text panel, a student's note, the typing box. */
-.cp-text-dialog{border:0;border-radius:16px;padding:20px 22px;max-width:520px;width:calc(100% - 32px);box-shadow:0 18px 50px #0f172a40;font:15px/1.45 system-ui,"Segoe UI",sans-serif;color:#172033}
-.cp-text-dialog::backdrop{background:#0f172a66}
+/* Text lessons (text-lesson.js): the Open a text dialog, the teacher's Text panel, a student's note, the typing box.
+   Colors come from the Class Pointer theme (cp-theme.css); each has a fallback so this file also works alone. */
+.cp-text-dialog{border:0;border-radius:18px;padding:22px 24px;max-width:520px;width:calc(100% - 32px);box-shadow:0 18px 50px #10281840;font:15px/1.45 var(--cp-font,system-ui,"Segoe UI",sans-serif);color:var(--cp-ink,#1d2a23)}
+.cp-text-dialog::backdrop{background:#10281866}
 .cp-text-dialog h2{margin:0 0 12px;font-size:1.25rem}
 .cp-text-form{display:flex;flex-direction:column;gap:10px}
 .cp-text-form label{display:flex;flex-direction:column;gap:4px;font-weight:600}
-.cp-text-form select,.cp-text-form input:not([type=radio]){font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;min-height:40px}
+.cp-text-form select,.cp-text-form input:not([type=radio]){font:inherit;padding:8px 10px;border:1px solid var(--cp-line,#dfe6e1);border-radius:10px;min-height:40px}
 .cp-text-row{display:flex;gap:10px;flex-wrap:wrap}.cp-text-row label{flex:1;min-width:90px}
-.cp-text-form fieldset{border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.cp-text-form fieldset{border:1px solid var(--cp-line,#dfe6e1);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .cp-text-form .cp-text-pill{flex-direction:row;align-items:center;font-weight:500;gap:8px}
 .cp-text-form .controls{display:flex;gap:8px;justify-content:flex-end}
-.cp-text-form button{font:inherit;font-weight:600;padding:8px 16px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;min-height:40px}
-.cp-text-form button.primary{background:#B45309;border-color:#B45309;color:#fff}
+.cp-text-form button{font:inherit;font-weight:600;padding:8px 16px;border-radius:10px;border:1px solid var(--cp-line,#dfe6e1);background:#fff;cursor:pointer;min-height:40px}
+.cp-text-form button.primary{background:var(--cp-green,#2f7d4f);border-color:var(--cp-green,#2f7d4f);color:#fff}
 .cp-text-error{color:#b42318;margin:0}
 
-.cp-text-panel{position:fixed;right:14px;top:120px;z-index:60;width:290px;max-height:calc(100vh - 140px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 30px #0f172a26;font:14px/1.4 system-ui,"Segoe UI",sans-serif;color:#172033}
-.cp-text-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid #eef2f7;cursor:move;touch-action:none;user-select:none}
-.cp-text-head button{border:0;background:none;font-size:16px;cursor:pointer;color:#64748b;min-width:28px;min-height:28px}
-.cp-text-panel.collapsed .cp-text-body{display:none}.cp-text-panel.collapsed .cp-text-head{border-bottom:0}
-.cp-text-body{display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px}
+/* ---------- The teacher's Text panel ---------- */
+.cp-text-panel{--g:var(--cp-green,#2f7d4f);--soft:var(--cp-green-soft,#eaf4ee);--ink:var(--cp-ink,#1d2a23);--sub:var(--cp-sub,#66756d);--line:var(--cp-line,#e4e9e5);
+  position:fixed;right:16px;top:var(--cp-panel-top,84px);z-index:60;width:320px;box-sizing:border-box;max-height:calc(100vh - var(--cp-panel-top,84px) - 16px);overflow:auto;
+  background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 1px 2px #1028180d,0 12px 32px #10281814;font:14px/1.4 var(--cp-font,system-ui,"Segoe UI",sans-serif);color:var(--ink)}
+.cp-text-panel svg{flex:none}
+.cp-text-head{display:flex;align-items:center;gap:12px;padding:16px 14px 14px 16px;cursor:move;touch-action:none;user-select:none}
+.cp-text-badge{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--soft);color:var(--g)}
+.cp-text-badge svg{width:24px;height:24px}
+.cp-text-titles{flex:1;min-width:0;display:flex;flex-direction:column}
+.cp-text-titles strong{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-text-titles small{font-size:13px;color:var(--sub)}
+.cp-text-head .cp-text-fold{display:grid;place-items:center;border:0;background:none;cursor:pointer;color:var(--sub);width:34px;height:34px;border-radius:10px;padding:0}
+.cp-text-head .cp-text-fold:hover{background:#f2f5f3;color:var(--ink)}
+.cp-text-panel.collapsed .cp-text-fold svg{transform:rotate(-90deg)}
+.cp-text-panel.collapsed .cp-text-body{display:none}
+.cp-text-body{display:flex;flex-direction:column;gap:12px;padding:2px 16px 16px}
 .cp-text-body label{display:flex;flex-direction:column;gap:4px;font-weight:600}
-.cp-text-body select{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px}
-.cp-text-body fieldset{border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
+.cp-text-body select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.cp-text-body fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;gap:4px}
 .cp-text-body fieldset label{flex-direction:row;align-items:center;gap:6px;font-weight:500}
-.cp-text-body button{font:inherit;font-weight:600;padding:6px 10px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;min-height:34px}
-.cp-text-body button.on{background:#B45309;border-color:#B45309;color:#fff}
-.cp-text-body .helper{margin:0;color:#64748b;font-size:13px}
-.cp-text-turn{margin:0;background:#fef3c7;border-radius:9px;padding:6px 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.cp-text-roster{width:100%;border-collapse:collapse}.cp-text-roster td{padding:4px 2px;border-top:1px solid #f1f5f9;vertical-align:middle}
-.cp-text-roster td:last-child{text-align:right;white-space:nowrap}.cp-text-roster button{padding:3px 8px;min-height:28px;margin-left:3px}
+.cp-text-body button{font:inherit;font-weight:600;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;min-height:36px}
+.cp-text-body button:hover{background:#f5f8f6}
+.cp-text-body button.on{background:var(--g);border-color:var(--g);color:#fff}
+.cp-text-body button:focus-visible,.cp-seg input:focus-visible+span,.cp-switch-row input:focus-visible{outline:3px solid #2f7d4f66;outline-offset:2px}
+.cp-text-body .helper{margin:0;color:var(--sub);font-size:13px}
+/* Change text / Close text */
+.cp-text-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cp-text-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-weight:600}
+.cp-text-actions svg{width:18px;height:18px}
+.cp-text-actions .cp-text-close{color:#d64545}
+.cp-text-actions .cp-text-close:hover{background:#fdf1f1;border-color:#f3c9c9}
+/* Show translation: a switch */
+.cp-text-body .cp-switch-row{flex-direction:row;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;cursor:pointer;margin-top:4px}
+.cp-switch-row input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:48px;height:28px;border-radius:999px;background:#cfd8d2;position:relative;cursor:pointer;transition:background .15s}
+.cp-switch-row input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.cp-switch-row input:checked{background:var(--g)}
+.cp-switch-row input:checked::after{transform:translateX(20px)}
+/* Segmented choices (Full text / Fill-in lines; Nobody / Some / Everyone) */
+.cp-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:4px;border-radius:14px;background:#f1f4f2;border:1px solid var(--line)}
+.cp-text-body .cp-seg label{display:block;font-weight:500;cursor:pointer;margin:0}
+.cp-seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.cp-seg span{display:block;text-align:center;padding:8px 6px;border-radius:10px;color:#4a5a51;font-size:14px}
+.cp-seg label:hover span{color:var(--ink)}
+.cp-seg input:checked+span{background:#fff;color:var(--g);font-weight:700;box-shadow:0 1px 2px #10281824,0 0 0 1px #1028180a}
+.cp-text-label{margin:6px 0 -4px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}
+.cp-text-info{display:flex;align-items:center;gap:6px;margin:-2px 0 0;color:var(--sub);font-size:13px}
+.cp-text-info svg{width:16px;height:16px}
+.cp-text-turn{margin:0;background:#fef3c7;border-radius:10px;padding:6px 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cp-text-roster{width:100%;border-collapse:collapse}.cp-text-roster td{padding:5px 2px;border-top:1px solid #f1f4f2;vertical-align:middle}
+.cp-text-roster td:last-child{text-align:right;white-space:nowrap}.cp-text-roster button{padding:3px 9px;min-height:28px;margin-left:3px;border-radius:9px}
 .cp-text-roster label{flex-direction:row;font-weight:500;font-size:13px;gap:4px;align-items:center}
 .cp-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+/* Rows that open their own page: Change the lines, Drills, Look & feel */
+.cp-text-gos{display:flex;flex-direction:column;border-top:1px solid var(--line);margin:4px -2px 0}
+.cp-text-body .cp-text-go{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:14px 4px;min-height:0}
+.cp-text-body .cp-text-go:last-of-type{border-bottom:0}
+.cp-text-body .cp-text-go:hover{background:#f7faf8}
+.cp-text-go-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#f3f6f4;color:var(--g)}
+.cp-text-go-t{flex:1;display:flex;flex-direction:column;min-width:0}
+.cp-text-go-t strong{font-size:15px;font-weight:600}
+.cp-text-go-t small{font-size:13px;font-weight:400;color:var(--sub)}
+.cp-text-go>svg{color:#9aa8a0}
+.cp-text-gos .cp-text-row2{padding-top:10px}
+/* A drill-down page: back arrow and title */
+.cp-text-sub{display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.cp-text-sub strong{font-size:16px}
+.cp-text-body .cp-text-back{display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border-radius:10px}
+.cp-text-body .cp-text-done{background:var(--g);border-color:var(--g);color:#fff;align-self:flex-start;padding:6px 18px}
+.cp-text-body[data-view] .cp-drills>summary,.cp-text-body[data-view] .cp-text-look>summary{display:none}
+.cp-text-body[data-view] .cp-drills,.cp-text-body[data-view] .cp-text-look{border:0;padding:0}
 
 .cp-text-note{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:70;background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:12px;padding:8px 14px;font:600 14px system-ui,"Segoe UI",sans-serif;box-shadow:0 6px 18px #0f172a22;max-width:calc(100% - 32px)}
 .cp-text-fill{position:fixed;z-index:80;box-sizing:border-box;border:2px solid #2563eb;border-radius:6px;background:#fff;color:#1d4ed8;padding:2px 8px;font-family:system-ui,"Segoe UI",sans-serif;outline:none;box-shadow:0 4px 14px #1d4ed833}
 
 @media (max-width:700px){.cp-text-panel{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:50vh}}
-.cp-text-look{border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px}
+/* Look & feel */
+.cp-text-look{border:1px solid var(--cp-line,#e4e9e5);border-radius:12px;padding:6px 10px}
 .cp-text-look summary{cursor:pointer;font-weight:600;padding:2px 0}
-.cp-text-look[open]{display:flex;flex-direction:column;gap:8px}
-.cp-text-look[open] summary{margin-bottom:2px}
-.cp-text-look input[type=range]{width:100%}
-.cp-text-look .cp-text-val{font-weight:500;color:#64748b;font-size:12px}
+.cp-text-look[open]{display:flex;flex-direction:column;gap:10px}
+.cp-text-look input[type=range]{width:100%;accent-color:var(--cp-green,#2f7d4f)}
+.cp-text-look .cp-text-val{font-weight:500;color:var(--cp-sub,#66756d);font-size:12px}
 .cp-text-look .cp-text-check{flex-direction:row;align-items:center;gap:6px;font-weight:500}
 .cp-text-look fieldset label{flex-wrap:wrap}
 .cp-text-look input[type=color]{width:34px;height:24px;padding:0;border:1px solid #cbd5e1;border-radius:6px;background:none}
+.cp-text-panel input[type=radio],.cp-text-panel input[type=checkbox]:not([role=switch]){accent-color:var(--cp-green,#2f7d4f)}
 .cp-text-ico{display:inline-flex;vertical-align:-5px;margin-right:6px}.cp-text-ico svg{width:20px;height:20px}
 /* Chumash drills (chumash-drills.js) */
-.cp-drills{border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px}
+.cp-drills{border:1px solid var(--cp-line,#e4e9e5);border-radius:12px;padding:6px 10px}
 .cp-drills>summary{cursor:pointer;font-weight:600;padding:2px 0}
-.cp-drills[open]{display:flex;flex-direction:column;gap:6px}
-.cp-drill-kind{border-top:1px solid #f1f5f9;padding-top:4px}
-.cp-drill-kind>summary{cursor:pointer;font-weight:600;font-size:13px}
-.cp-drill-kind ol{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:220px;overflow:auto}
+.cp-drills[open]{display:flex;flex-direction:column;gap:8px}
+.cp-drill-kind{border-top:1px solid #f1f4f2;padding-top:6px}
+.cp-drill-kind>summary{cursor:pointer;font-weight:600;font-size:14px}
+.cp-drill-kind ol{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:260px;overflow:auto}
 .cp-drill-kind li{display:flex;align-items:center;gap:6px;font-size:13px}
-.cp-drill-p{flex:none;min-width:26px;text-align:center;font-weight:700;color:#7c6a46;background:#fef3c7;border-radius:6px;padding:0 4px;direction:rtl}
+.cp-drill-p{flex:none;min-width:26px;text-align:center;font-weight:700;color:#2f6b47;background:#eaf4ee;border-radius:6px;padding:0 4px;direction:rtl}
 .cp-drill-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-drill-t [dir=rtl]{font-family:"Frank Ruhl Libre","SBL Hebrew","Times New Roman",serif;font-size:15px}
-.cp-text-body .cp-drill-kind li button{flex:none;padding:2px 8px;min-height:26px;font-size:12px}
+.cp-text-body .cp-drill-kind li button{flex:none;padding:2px 9px;min-height:26px;font-size:12px;border-radius:8px}
 .cp-text-row2{display:flex;gap:6px}.cp-text-row2 button:first-child{flex:1}
+
+/* The teacher's lesson makes room for the open panel (text-lesson.js dockStage). */
+body.teacher-view.cp-text-docked:not(.lesson-expanded) #stage:not(.lesson-fullscreen){width:calc(100% - 340px)!important;max-width:calc(100% - 340px)!important;margin-right:340px!important;align-self:flex-start}
+/* Inside the panel's pages: tick boxes beside their words; a slider's value at the end of its name. */
+.cp-text-body .cp-text-check{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.cp-text-look label:has(input[type=range]){display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px}
+.cp-text-look label:has(input[type=range]) input{grid-column:1/-1}
+.cp-text-body[data-view] .cp-text-look .cp-text-ico{display:none}
+.cp-drill-kind>summary .cp-text-val,.cp-drills>summary .cp-text-val{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#f1f4f2;color:var(--cp-sub,#66756d);font-size:12px;text-align:center}
+/* Full screen: the panel stays in front of the lesson, and the lesson makes room for it there too. */
+body.teacher-view.lesson-expanded .cp-text-panel{z-index:10001;top:12px;max-height:calc(100vh - 110px)}
+body.teacher-view.cp-text-docked.lesson-expanded #stage.lesson-fullscreen{right:340px!important;width:auto!important}
