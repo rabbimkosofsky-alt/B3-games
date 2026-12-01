@@ -110,7 +110,7 @@
     document.addEventListener('classpointer:roster',()=>{if(lesson)renderPanel()});
     setInterval(()=>{if(lesson&&view.on&&!frame())stop()},1500);
   }
-  function stop(){lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;panelView='main';chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();document.body.classList.remove('cp-text-on');dockStage();setHover(null);publish(true)}
+  function stop(){lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;panelView='main';chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();$('cpWordsPerm')?.remove();document.body.classList.remove('cp-text-on');window.ClassPointerDock?.sync?.();setHover(null);publish(true)}
   async function fetchVersion(ref,lang,titles){
     let last=null;
     for(const title of titles){
@@ -233,8 +233,8 @@
     let p=$('cpTextPanel');
     const collapsed=p?.classList.contains('collapsed');
     const viewBox=p?.querySelector('.cp-text-look');if(viewBox)lookOpen=viewBox.open;
-    if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');document.body.appendChild(p);placePanel(p)}
-    const list=students();
+    // The panel lives in the side dock (cp-dock.js) beside the lesson; without the dock it floats at the right.
+    if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');($('cpDock')||document.body).appendChild(p)}
     const shown=lesson.translation!=='hidden',sets=drillSets();
     if((panelView==='lines'&&!shown)||(panelView==='drills'&&!sets))panelView='main';
     const head='<div class="cp-text-head"><span class="cp-text-badge">'+(window.ClassPointerIcons?.aText||ICON.book)+'</span>'
@@ -258,16 +258,9 @@
         +'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(shown?' checked':'')+'></label>'
         +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['fill','Fill-in lines']]):'')
         +(lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
-        +'<h3 class="cp-text-label">Who can select words</h3>'
-        +seg('cpWordsPolicy','',perm.policy,'Who can select words',[['nobody','Nobody'],['selected','Some'],['everyone','Everyone']])
-        +(perm.turn?'<p class="cp-text-turn">🔤 '+escapeHtml(list.find(m=>keyOf(m)===perm.turn)?.name||'A student')+' is choosing words. <button type="button" data-a="done">Done</button></p>':'')
-        +(list.length?'<table class="cp-text-roster"><tbody>'+list.map(m=>{const key=keyOf(m),n=chosen.get(key)?.length||0;
-          return '<tr><td><span class="cp-dot" style="background:'+escapeHtml(m.color||'#facc15')+'"></span>'+escapeHtml(m.name)+(n?' <small>('+n+')</small>':'')+'</td>'
-            +'<td>'+(perm.policy==='selected'?'<label title="May choose words"><input type="checkbox" data-sel="'+escapeHtml(key)+'"'+(perm.selected.includes(key)?' checked':'')+'> may</label>':'')+'</td>'
-            +'<td><button type="button" data-turn="'+escapeHtml(key)+'"'+(perm.turn===key?' class="on"':'')+'>Choose</button>'+(n?'<button type="button" data-clear="'+escapeHtml(key)+'" aria-label="Clear '+escapeHtml(m.name)+'\'s words">✕</button>':'')+'</td></tr>'}).join('')+'</tbody></table>'
-          :'<p class="cp-text-info">'+ICON.info+'No students have joined yet</p>')
-        +(chosen.size?'<button type="button" data-a="clear-all">Clear everyone\'s words</button>':'')
         +'<div class="cp-text-gos">'
+        // Who may select words is a student permission: it is set in the Permissions panel, beside the other levels.
+        +go('words',ICON.users,'Who can select words',escapeHtml(T.POLICIES[perm.policy]==='Selected students'?'Some students':T.POLICIES[perm.policy]||'Nobody')+(perm.turn?' · someone is choosing':'')+' · in Permissions')
         +(shown?go('lines',ICON.scissors,'Change the lines','Split or join lines'):'')
         +(sets?go('drills',ICON.star,'Drills for this perek','Practice games · '+D.count(sets)):'')
         +go('look',ICON.sliders,'Look &amp; feel','Font, size, background')
@@ -276,7 +269,39 @@
     }
     p.innerHTML=head+'<div class="cp-text-body" data-view="'+panelView+'">'+body+'</div>';
     p.classList.toggle('collapsed',!!collapsed);
-    dockStage();
+    renderWords();
+    window.ClassPointerDock?.sync?.();
+  }
+  // ---- Select words: a section of the Permissions panel while a text is open ----
+  function renderWords(){
+    const side=$('cpStudentsDrawer');let sec=$('cpWordsPerm');
+    if(!lesson||!side){sec?.remove();return}
+    if(!sec){
+      sec=el('section','cp-words-perm');sec.id='cpWordsPerm';sec.setAttribute('aria-label','Select words in the text');
+      // Its own listeners: in full screen the Permissions panel keeps clicks from reaching the page.
+      sec.addEventListener('click',event=>{if(lesson)onClick(event)});
+      sec.addEventListener('change',event=>{if(lesson)onChange(event)});
+    }
+    const after=side.querySelector('.cp-everyone');
+    if(after?after.nextSibling!==sec:sec.parentNode!==side)after?after.after(sec):side.append(sec);
+    const list=students();
+    sec.innerHTML='<h3>Select words in the text</h3>'
+      +'<div class="cp-seg" role="radiogroup" aria-label="Who can select words">'+[['nobody','Nobody'],['selected','Some'],['everyone','Everyone']].map(([k,v])=>'<label><input type="radio" name="cpWordsPolicy" value="'+k+'"'+(perm.policy===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'
+      +(perm.policy==='selected'?'<p class="cp-words-help">Tick “may” for the students who may choose.</p>':'')
+      +(perm.turn?'<p class="cp-text-turn">🔤 '+escapeHtml(list.find(m=>keyOf(m)===perm.turn)?.name||'A student')+' is choosing words. <button type="button" data-a="done">Done</button></p>':'')
+      +(list.length?'<table class="cp-text-roster"><tbody>'+list.map(m=>{const key=keyOf(m),n=chosen.get(key)?.length||0;
+        return '<tr><td><span class="cp-dot" style="background:'+escapeHtml(m.color||'#facc15')+'"></span>'+escapeHtml(m.name)+(n?' <small>('+n+')</small>':'')+'</td>'
+          +'<td>'+(perm.policy==='selected'?'<label title="May choose words"><input type="checkbox" data-sel="'+escapeHtml(key)+'"'+(perm.selected.includes(key)?' checked':'')+'> may</label>':'')+'</td>'
+          +'<td><button type="button" data-turn="'+escapeHtml(key)+'"'+(perm.turn===key?' class="on"':'')+' title="Let only this student choose now">Choose</button>'+(n?'<button type="button" data-clear="'+escapeHtml(key)+'" aria-label="Clear '+escapeHtml(m.name)+'\'s words">✕</button>':'')+'</td></tr>'}).join('')+'</tbody></table>'
+        :'<p class="cp-text-info">'+ICON.info+'No students have joined yet</p>')
+      +(chosen.size?'<button type="button" data-a="clear-all">Clear everyone\'s words</button>':'');
+  }
+  // "Who can select words" in the Text panel opens Permissions at that section.
+  function openWords(){
+    const panel=window.ClassPointerStudentsPanel;
+    if(panel&&!panel.isOpen())panel.toggle();
+    renderWords();
+    const sec=$('cpWordsPerm');sec?.scrollIntoView?.({block:'nearest'});sec?.querySelector('input:checked')?.focus?.();
   }
   // "Shemos 4:1" over "Chumash · 5 lines".
   function subtitle(){
@@ -285,16 +310,6 @@
     const kind={chumash:'Chumash',mishna:'Mishna',gemara:'Gemara'}[lesson.kind]||'Text';
     return kind+' · '+(lesson.translation==='hidden'?lines+(lines===1?' pasuk':' pesukim'):lines+(lines===1?' line':' lines'));
   }
-  // The open panel gets its own room beside the lesson, so it does not cover the text. Only for the teacher's
-  // screen: students see the lesson at their own width anyway. A panel dragged somewhere else gives the room back.
-  function dockStage(){
-    const p=$('cpTextPanel');
-    const on=!!p&&!p.classList.contains('collapsed')&&!p.style.left&&innerWidth>=1000;
-    if(document.body.classList.contains('cp-text-docked')===on)return;
-    document.body.classList.toggle('cp-text-docked',on);
-    setTimeout(()=>window.dispatchEvent(new Event('resize')),60);
-  }
-  window.addEventListener('resize',()=>{if(lesson)dockStage()});
   let panelView='main',lastShown='shown';
   // Line icons for the panel (decorative: every button has words).
   const svg=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+d+'</svg>';
@@ -302,6 +317,7 @@
     book:svg('<path d="M6 4h10a2 2 0 012 2v14l-4-2.5L10 20H6a2 2 0 01-2-2V6a2 2 0 012-2z"/>'),
     chevron:svg('<path d="M6 9l6 6 6-6"/>'),back:svg('<path d="M15 6l-6 6 6 6"/>'),next:svg('<path d="M9 6l6 6-6 6"/>'),
     page:svg('<path d="M6 3h9l3 3v15H6z"/>'),square:svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+    users:svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18.5 14a6.5 6.5 0 013 6"/>'),
     info:svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
     scissors:svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>'),
     star:svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
@@ -337,6 +353,8 @@
       +'<label>English font <select data-look="enFont">'+opts(T.EN_FONTS,L.enFont)+'</select></label>'
       +range('enSize','English size',T.LOOK_LIMITS.enSize,1,'')
       +'<fieldset><legend>Background</legend>'+Object.entries(T.BACKGROUNDS).map(([k,v])=>'<label><input type="radio" name="cpTextBg" data-look="background" value="'+k+'"'+(L.background===k?' checked':'')+'> '+v+(k==='color'?' <input type="color" data-look="color" value="'+L.color+'" aria-label="Background color">':'')+'</label>').join('')+'</fieldset>'
+      +'<div class="cp-text-place"><span>Where the text sits</span><div class="cp-seg" role="radiogroup" aria-label="Where the text sits">'+Object.entries(T.ALIGNS).map(([k,v])=>'<label><input type="radio" name="cpTextAlign" data-look="align" value="'+k+'"'+(L.align===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'
+      +'<p class="helper">Make the text narrower and put it on the left: the rest of the board is free to write on.</p></div>'
       +range('width',(window.ClassPointerIcons?.wider?'<span class="cp-text-ico">'+window.ClassPointerIcons.wider+'</span>':'')+'Width of the text',T.LOOK_LIMITS.width,20,' px')
       +'<p class="helper">Students see the same. Changing the view makes the page again, so drawings on it start fresh.</p></details>';
   }
@@ -385,45 +403,27 @@
     if(d.classList.contains('cp-drills'))drillState.open=d.open;
     else if(d.classList.contains('cp-drill-kind')&&d.open)drillState.kind=d.dataset.drillKind;
   },true);
-  // Drag the panel by its title to see the text under it; the place is remembered in this browser.
-  function placePanel(p){
-    try{const at=JSON.parse(localStorage.getItem('cpTextPanelAt')||'null');if(at&&Number.isFinite(at.x)&&Number.isFinite(at.y))moveTo(p,at.x,at.y)}catch{}
-  }
-  function moveTo(p,x,y){
-    const w=p.offsetWidth||290;x=Math.min(Math.max(4,x),innerWidth-Math.min(w,innerWidth)-4);y=Math.min(Math.max(4,y),innerHeight-60);
-    Object.assign(p.style,{left:x+'px',top:y+'px',right:'auto'});return {x,y};
-  }
-  let drag=null;
-  document.addEventListener('pointerdown',event=>{
-    const head=event.target.closest?.('#cpTextPanel .cp-text-head');if(!head||event.target.closest('button'))return;
-    const p=$('cpTextPanel'),r=p.getBoundingClientRect();drag={dx:event.clientX-r.left,dy:event.clientY-r.top,id:event.pointerId};
-    head.setPointerCapture?.(event.pointerId);event.preventDefault();
-  });
-  document.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)drag.at=moveTo($('cpTextPanel'),event.clientX-drag.dx,event.clientY-drag.dy)});
-  document.addEventListener('pointerup',event=>{if(!drag||event.pointerId!==drag.id)return;if(drag.at)try{localStorage.setItem('cpTextPanelAt',JSON.stringify(drag.at))}catch{};drag=null;dockStage()});
-  // Double-click the title: the panel goes back beside the lesson.
-  document.addEventListener('dblclick',event=>{
-    if(!event.target.closest?.('#cpTextPanel .cp-text-head')||event.target.closest('button'))return;
-    const p=$('cpTextPanel');Object.assign(p.style,{left:'',top:'',right:''});try{localStorage.removeItem('cpTextPanelAt')}catch{}dockStage();
-  });
   const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  document.addEventListener('click',event=>{
-    const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
+  // Clicks and changes in the Text panel (and in the Select words section of the Permissions panel).
+  document.addEventListener('click',event=>{const p=$('cpTextPanel');if(p&&p.contains(event.target)&&lesson)onClick(event)});
+  document.addEventListener('change',event=>{const p=$('cpTextPanel');if(p&&p.contains(event.target)&&lesson)onChange(event)});
+  function onClick(event){
+    const p=$('cpTextPanel');
     const t=event.target.closest('button');if(!t)return;
     const a=t.dataset.a;
-    if(a==='fold'){p.classList.toggle('collapsed');renderPanel();return}
+    if(a==='fold'){p?.classList.toggle('collapsed');renderPanel();return}
+    if(t.dataset.go==='words'){openWords();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
-    if(a==='close'){window.ClassPointerPdf?.close?.();return}
+    if(a==='close'){window.ClassPointerPdf?.close?.();stop();return}
     if(t.dataset.drill){runDrill(t.dataset.drill);return}
     if(a==='split'){splitting=!splitting;renderPanel();paint();if(splitting)B.status('Change the lines: click a word to start a new line there.');return}
     if(a==='done'){perm.turn=null;publish();renderPanel();return}
     if(a==='clear-all'){chosen.clear();publish();renderPanel();return}
     if(t.dataset.turn){perm.turn=perm.turn===t.dataset.turn?null:t.dataset.turn;publish();renderPanel();return}
     if(t.dataset.clear){chosen.delete(t.dataset.clear);publish();renderPanel()}
-  });
-  document.addEventListener('change',event=>{
-    const p=$('cpTextPanel');if(!p||!p.contains(event.target)||!lesson)return;
+  }
+  function onChange(event){
     const t=event.target;
     if(t.dataset.a==='tr'){lesson.translation=t.value;splitting=false;void show();return}
     // Show translation on / off; when on, the whole translation or blank lines to fill in.
@@ -436,7 +436,7 @@
     if('drillAll' in t.dataset){drillState.whole=t.checked;renderPanel();return}
     if(t.name==='cpWordsPolicy'){perm.policy=t.value;publish();renderPanel();return}
     if(t.dataset.sel){const s=new Set(perm.selected);t.checked?s.add(t.dataset.sel):s.delete(t.dataset.sel);perm.selected=[...s];publish();renderPanel()}
-  });
+  }
 
   window.ClassPointerText={fromTeacher,fromStudent,studentJoined,active:()=>!!(lesson&&view.on)||view.on};
 })();

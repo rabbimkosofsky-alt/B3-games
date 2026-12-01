@@ -115,14 +115,21 @@
 .cp-text-body .cp-drill-kind li button{flex:none;padding:2px 9px;min-height:26px;font-size:12px;border-radius:8px}
 .cp-text-row2{display:flex;gap:6px}.cp-text-row2 button:first-child{flex:1}
 
-/* The teacher's lesson makes room for the open panel (text-lesson.js dockStage). */
-body.teacher-view.cp-text-docked:not(.lesson-expanded) #stage:not(.lesson-fullscreen){width:calc(100% - 340px)!important;max-width:calc(100% - 340px)!important;margin-right:340px!important;align-self:flex-start}
 /* Inside the panel's pages: tick boxes beside their words; a slider's value at the end of its name. */
 .cp-text-body .cp-text-check{flex-direction:row;align-items:center;gap:8px;font-weight:500}
 .cp-text-look label:has(input[type=range]){display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px}
 .cp-text-look label:has(input[type=range]) input{grid-column:1/-1}
 .cp-text-body[data-view] .cp-text-look .cp-text-ico{display:none}
 .cp-drill-kind>summary .cp-text-val,.cp-drills>summary .cp-text-val{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#f1f4f2;color:var(--cp-sub,#66756d);font-size:12px;text-align:center}
-/* Full screen: the panel stays in front of the lesson, and the lesson makes room for it there too. */
-body.teacher-view.lesson-expanded .cp-text-panel{z-index:10001;top:12px;max-height:calc(100vh - 110px)}
-body.teacher-view.cp-text-docked.lesson-expanded #stage.lesson-fullscreen{right:340px!important;width:auto!important}
+/* Where the text sits (Look & feel) */
+.cp-text-place{display:flex;flex-direction:column;gap:6px;font-weight:600}
+/* Select words: a section of the Permissions panel while a text is open (text-lesson.js renderWords) */
+.cp-words-perm{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:12px;border-radius:14px;background:#f3f6f4;font:14px/1.4 system-ui,"Segoe UI",sans-serif}
+.cp-words-perm h3{margin:0;font-size:13px;font-weight:700}
+.cp-words-perm .cp-seg{background:#fff}
+.cp-words-perm .cp-seg label{display:block;cursor:pointer;margin:0}
+.cp-words-perm button{font:inherit;font-weight:600;padding:3px 9px;min-height:28px;border-radius:9px;border:1px solid #dfe6e1;background:#fff;cursor:pointer}
+.cp-words-perm button.on{background:var(--cp-green,#2f7d4f);border-color:var(--cp-green,#2f7d4f);color:#fff}
+.cp-words-help{margin:0;color:var(--cp-sub,#66756d);font-size:13px}
+.cp-words-perm .cp-text-info svg{width:16px;height:16px}
+.cp-words-perm input[type=checkbox]{accent-color:var(--cp-green,#2f7d4f)}

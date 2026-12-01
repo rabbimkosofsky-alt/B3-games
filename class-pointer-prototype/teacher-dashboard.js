@@ -206,9 +206,9 @@ function init(){
  compactStyle.textContent="/* Compact Students popover: smaller, floats over the lesson, colored levels. */\n@media (min-width:1000px){\n body.teacher-view.cp-compact-workspace main{padding-right:16px}\n body.teacher-view.cp-compact-workspace:not(.cp-drawer-closed) .app-header.cp-header{margin-right:0}\n body.teacher-view .cp-permissions-sidebar{bottom:auto;width:300px;max-height:calc(100dvh - var(--cp-drawer-top,12px) - 12px);z-index:50;box-shadow:0 12px 32px rgba(15,23,42,.18)}\n}\n.cp-permissions-sidebar{padding:10px 12px;border-radius:12px}\n.cp-drawer-head{margin-bottom:6px}\n.cp-drawer-head h2{font-size:16px}\n.cp-drawer-close{width:30px;height:30px;border-radius:8px}\n.cp-everyone{flex-direction:row;align-items:center;gap:8px;padding:8px 10px;margin-bottom:8px;border-radius:10px}\n.cp-everyone strong{font-size:13px;flex:1}\n.cp-everyone-row{flex-wrap:nowrap}\n.cp-everyone-row>span,.cp-everyone-help{display:none}\n.cp-everyone-row select{min-height:30px;font-size:13px;padding:2px 6px;width:150px}\n.cp-student-head,.cp-student-body{grid-template-columns:minmax(0,1fr) 112px;gap:4px 6px;font-size:13px}\n.cp-student-head{padding-bottom:4px;margin-bottom:4px}\n.cp-level{min-height:30px;font-size:13px;padding:2px 4px}\n.cp-more{margin-top:8px;padding-top:6px}\n.cp-more>summary{font-size:13px;min-height:26px}\n.cp-level[data-level=\"point\"],#cpEveryoneLevel[data-level=\"point\"]{background:#dbeafe;border-color:#3b82f6;color:#1e3a8a;font-weight:600}\n.cp-level[data-level=\"highlight\"],#cpEveryoneLevel[data-level=\"highlight\"]{background:#fef3c7;border-color:#f59e0b;color:#78350f;font-weight:600}\n.cp-level[data-level=\"pen\"],#cpEveryoneLevel[data-level=\"pen\"]{background:#dcfce7;border-color:#16a34a;color:#14532d;font-weight:600}\n.cp-level[data-level=\"select\"],#cpEveryoneLevel[data-level=\"select\"]{background:#ede9fe;border-color:#7c3aed;color:#4c1d95;font-weight:600}\n#stage .cp-permissions-sidebar.cp-drawer-overlay{width:300px;height:auto;resize:none!important;min-height:0!important}\n#stage .cp-permissions-sidebar.cp-drawer-overlay select,#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-level{min-height:30px;font-size:13px}\n#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-drawer-close{min-height:30px}\n";
  document.head.append(compactStyle);
  const sidebar=el('aside','cp-permissions-sidebar');sidebar.id='cpStudentsDrawer';
- sidebar.setAttribute('aria-label','Students');
+ sidebar.setAttribute('aria-label','Student permissions');
  const drawerHead=el('div','cp-drawer-head');
- drawerHead.append(el('h2',null,'Students'));
+ drawerHead.append(el('h2',null,'Permissions'));
  const closeDrawer=el('button','cp-drawer-close');closeDrawer.type='button';closeDrawer.setAttribute('aria-label','Close students panel');
  closeDrawer.append(icon('close'));
  drawerHead.append(closeDrawer);
@@ -614,7 +614,8 @@ function init(){
  document.addEventListener('pointerdown',e=>{
   const path=e.composedPath();
   if(path.includes(sidebar)||path.includes(studentsBtn)||path.some(node=>node?.dataset?.action==='students'))return;
-  if(!document.body.classList.contains('cp-drawer-closed'))setDrawer(false);
+  // Docked beside the lesson (cp-dock.js) it stays open while the teacher draws; the Permissions button or ✕ closes it.
+  if(!document.body.classList.contains('cp-drawer-closed')&&!sidebar.closest('#cpDock'))setDrawer(false);
   if(sidebar.classList.contains('cp-overlay-open'))setOverlay(false);
  },true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.body.classList.contains('cp-drawer-closed'))setDrawer(false)});

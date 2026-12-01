@@ -125,8 +125,10 @@
     georgia:{label:'Georgia',css:"Georgia,Gelasio",google:'Gelasio:wght@400;700'},
     system:{label:'Plain (system)',css:'system-ui,"Segoe UI",sans-serif'}
   };
+  // Where a narrower text sits on the page: on the left leaves room to write beside it.
+  const ALIGNS={left:'Left',center:'Middle',right:'Right'};
   const BACKGROUNDS={cream:'Cream',white:'Plain white',parchment:'Parchment',color:'A color'};
-  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false};
+  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false,align:'center'};
   const LOOK_LIMITS={heSize:[20,64],enSize:[12,40],width:[520,1000]};
   const clampNum=(v,[lo,hi],d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d};
   function cleanLook(look={}){
@@ -134,7 +136,7 @@
     return {heFont:HE_FONTS[look.heFont]?look.heFont:d.heFont,enFont:EN_FONTS[look.enFont]?look.enFont:d.enFont,
       heSize:clampNum(look.heSize,LOOK_LIMITS.heSize,d.heSize),enSize:clampNum(look.enSize,LOOK_LIMITS.enSize,d.enSize),
       background:BACKGROUNDS[look.background]?look.background:d.background,color:/^#[0-9a-f]{6}$/i.test(look.color||'')?look.color.toLowerCase():d.color,
-      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true};
+      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true,align:ALIGNS[look.align]?look.align:d.align};
   }
   // Without nekudos and trope (for STaM, or for reading practice). The maqaf and sof pasuk stay.
   const plainText=he=>String(he).replace(/[֑-ֽֿ-ׂׄ-ׇ]/g,'');
@@ -149,7 +151,7 @@
     return imports+face
       +'html{background:#f4f6f4}html,body{margin:0;color:#1d2a23}body{width:1000px;min-height:100vh;padding:26px 0 30px;box-sizing:border-box;font-family:'+he.css+',"Times New Roman",serif;'
       +'background:radial-gradient(circle,#d3dbd6 1.1px,transparent 1.4px) 0 0/22px 22px,#f4f6f4}'
-      +'.page{max-width:'+(L.width-88)+'px;margin:0 auto;box-sizing:border-box;padding:34px 44px 24px;border-radius:24px;background:'+bg+';box-shadow:0 1px 2px #1028180f,0 14px 36px #10281812}'
+      +'.page{max-width:'+(L.width-88)+'px;margin:'+(L.align==='left'?'0 auto 0 44px':L.align==='right'?'0 44px 0 auto':'0 auto')+';box-sizing:border-box;padding:34px 44px 24px;border-radius:24px;background:'+bg+';box-shadow:0 1px 2px #1028180f,0 14px 36px #10281812}'
       +'h1{font-size:'+Math.round(L.heSize*1.1)+'px;margin:0;text-align:center;color:#1f2b25}'
       +'.sub{font:600 15px system-ui,"Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5f6f66;text-align:center;margin:4px 0 26px;direction:ltr}'
       +'.sub::after{content:"";display:block;width:118px;height:3px;margin:14px auto 0;border-radius:2px;background:linear-gradient(90deg,#dde3df 0 44px,transparent 44px 50px,#2f7d4f 50px 68px,transparent 68px 74px,#dde3df 74px)}'
@@ -205,7 +207,7 @@
     return out;
   }
 
-  const api={BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

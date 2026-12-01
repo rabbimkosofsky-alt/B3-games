@@ -50,18 +50,49 @@ test('the lesson is a card on a dotted canvas; Cream is the new default backgrou
   assert.match(html, /\.sub::after\{content:"";display:block;width:118px/, 'the small divider under the title');
 });
 
-test('the Text panel: Change / Close text, a translation switch, Nobody / Some / Everyone, and rows that open their own page', () => {
+test('the Text panel: Change / Close text, a translation switch, and rows that open their own page', () => {
   const js = read('class-pointer-prototype/text-lesson.js');
   for (const piece of [`data-a="change"`, `data-a="close"`, `role="switch" data-a="tr-on"`, `[['shown','Full text'],['fill','Fill-in lines']]`,
-    `[['nobody','Nobody'],['selected','Some'],['everyone','Everyone']]`, `go('lines',ICON.scissors,'Change the lines','Split or join lines')`,
+    `go('words',ICON.users,'Who can select words'`, `go('lines',ICON.scissors,'Change the lines','Split or join lines')`,
     `go('drills',ICON.star,'Drills for this perek'`, `go('look',ICON.sliders,'Look &amp; feel','Font, size, background')`])
     assert.ok(js.includes(piece), piece);
-  assert.match(js, /if\(a==='close'\)\{window\.ClassPointerPdf\?\.close\?\.\(\);return\}/);
+  assert.match(js, /if\(a==='close'\)\{window\.ClassPointerPdf\?\.close\?\.\(\);stop\(\);return\}/);
   // Change the lines turns line-splitting on while its page is open, and off on the way back.
   assert.match(js, /if\(view==='lines'&&!splitting\)\{splitting=true;paint\(\)/);
   assert.match(js, /else if\(from==='lines'&&view!=='lines'&&splitting\)\{splitting=false;paint\(\)\}/);
-  // The open panel gets room beside the lesson (the teacher's screen only); folded or dragged away, the room comes back.
-  assert.match(js, /const on=!!p&&!p\.classList\.contains\('collapsed'\)&&!p\.style\.left&&innerWidth>=1000;/);
-  const css = read('class-pointer-prototype/text-lesson.css');
-  assert.match(css, /body\.teacher-view\.cp-text-docked:not\(\.lesson-expanded\) #stage:not\(\.lesson-fullscreen\)\{width:calc\(100% - 340px\)!important/);
+});
+
+test('Select words is a student permission: set in the Permissions panel, not twice', () => {
+  const js = read('class-pointer-prototype/text-lesson.js');
+  // The Nobody / Some / Everyone choice and the student list are made once, in the Permissions panel's section.
+  assert.equal(js.split(`name="cpWordsPolicy"`).length - 1, 1, 'one place for the choice');
+  assert.equal(js.split(`class="cp-text-roster"`).length - 1, 1, 'one student list');
+  assert.match(js, /const side=\$\('cpStudentsDrawer'\);let sec=\$\('cpWordsPerm'\);/);
+  assert.match(js, /const after=side\.querySelector\('\.cp-everyone'\);/, 'right under the Everyone levels');
+  assert.match(js, /if\(t\.dataset\.go==='words'\)\{openWords\(\);return\}/, 'the Text panel row opens it');
+  assert.match(js, /sec\.addEventListener\('click',event=>\{if\(lesson\)onClick\(event\)\}\)/, 'its own listeners (full screen stops clicks at the panel)');
+});
+
+test('the side dock: Permissions and the Text panel beside the lesson, with an edge that changes the split', () => {
+  const dock = read('class-pointer-prototype/cp-dock.js');
+  assert.match(dock, /if\(side&&!side\.classList\.contains\('cp-drawer-overlay'\)&&side\.parentNode!==dock\)dock\.prepend\(side\);/, 'Permissions on top (full screen keeps its own)');
+  assert.match(dock, /if\(text&&text\.parentNode!==dock\)dock\.append\(text\);/);
+  assert.match(dock, /const open=\(permsOpen\|\|textOpen\)&&innerWidth>=1000;/, 'a folded Text panel alone takes no room');
+  assert.match(dock, /const KEY='cpDockWidth',MIN=280,MAX=560,STEP=20;/);
+  assert.match(dock, /grip\.setAttribute\('role','separator'\)/, 'the edge is a separator with arrow keys');
+  assert.match(dock, /window\.addEventListener\('resize',sync\);/, 'no resize loop: sync only acts when something changed');
+  const css = read('class-pointer-prototype/cp-theme.css');
+  assert.match(css, /body\.teacher-view\.cp-dock-open:not\(\.lesson-expanded\) #stage:not\(\.lesson-fullscreen\)\{width:calc\(100% - var\(--cp-dock-w,340px\) - 20px\)!important/);
+  // Docked, Permissions stays open while the teacher draws (a click outside used to close it).
+  assert.match(read('class-pointer-prototype/teacher-dashboard.js'), /if\(!document\.body\.classList\.contains\('cp-drawer-closed'\)&&!sidebar\.closest\('#cpDock'\)\)setDrawer\(false\);/);
+  assert.match(read('class-pointer-prototype/classroom.html'), /teacher-dashboard\.js\?v=[\w-]+"><\/script><script defer src="cp-dock\.js\?v=/, 'after the Permissions panel exists');
+});
+
+test('Where the text sits: Left / Middle / Right, so a narrower text leaves room to write beside it', () => {
+  assert.equal(T.LOOK_DEFAULT.align, 'center');
+  assert.equal(T.cleanLook({align: 'left'}).align, 'left');
+  assert.equal(T.cleanLook({align: 'top'}).align, 'center');
+  assert.match(T.lookCss({align: 'left', width: 620}), /\.page\{max-width:532px;margin:0 auto 0 44px;/);
+  assert.match(T.lookCss({align: 'right', width: 620}), /\.page\{max-width:532px;margin:0 44px 0 auto;/);
+  assert.match(read('class-pointer-prototype/text-lesson.js'), /name="cpTextAlign" data-look="align"/);
 });

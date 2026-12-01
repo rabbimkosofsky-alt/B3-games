@@ -84,7 +84,7 @@ body.teacher-view.cp-text-on .cp-topbar .cp-stop-btn{display:none}
 @media (max-width:1500px){body.teacher-view.cp-is-live:not(.cp-text-on) .cp-topbar .cp-stop-btn{width:42px;padding:0;justify-content:center}body.teacher-view.cp-is-live:not(.cp-text-on) .cp-topbar .cp-stop-btn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 /* Students drawer (Permissions): the chosen level in green */
 body.teacher-view .cp-everyone{background:#f3f6f4}
-body.teacher-view .cp-everyone-opt[aria-pressed="true"]{background:var(--cp-green)!important;border-color:var(--cp-green)!important;color:#fff!important}
+body.teacher-view .cp-everyone-opt[aria-pressed="true"],body.teacher-view #cpEveryoneLevel .cp-everyone-opt[aria-pressed="true"]{background:var(--cp-green)!important;border-color:var(--cp-green)!important;color:#fff!important}
 body.teacher-view .cp-permissions-sidebar{border-radius:20px}
 /* The Menu drop-down */
 body.teacher-view .cp-topmenu{border-radius:18px;border:1px solid var(--cp-line);box-shadow:var(--cp-card-shadow)}
@@ -179,3 +179,18 @@ body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group+.fa-group{b
 body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){position:static;border:0;padding:0 4px}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary{background:var(--cp-green-soft);color:var(--cp-green-dark);box-shadow:inset 0 0 0 1px #cfe5d7}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary:hover{background:#dff0e5}
+/* ---------- The side dock (cp-dock.js): Permissions and the Text panel in one column beside the lesson ---------- */
+body.teacher-view .cp-dock{position:fixed;z-index:60;right:16px;top:calc(var(--cp-drawer-top,70px) + 8px);bottom:16px;width:var(--cp-dock-w,340px);display:flex;flex-direction:column;gap:12px;overflow:auto;pointer-events:none;overscroll-behavior:contain;scrollbar-width:thin}
+body.teacher-view .cp-dock>*{pointer-events:auto;flex:none}
+body.teacher-view .cp-dock>.cp-text-panel,body.teacher-view .cp-dock>.cp-permissions-sidebar{position:static!important;inset:auto!important;width:auto!important;max-height:none!important;margin:0!important;transform:none!important;z-index:auto!important}
+body.teacher-view .cp-dock>.cp-permissions-sidebar{background:#fff;border:1px solid var(--cp-line);border-radius:22px;box-shadow:var(--cp-card-shadow);padding:14px 16px}
+body.teacher-view .cp-dock>.cp-permissions-sidebar .cp-drawer-head h2{font-size:17px;color:var(--cp-ink)}
+body.teacher-view.cp-dock-open:not(.lesson-expanded) #stage:not(.lesson-fullscreen){width:calc(100% - var(--cp-dock-w,340px) - 20px)!important;max-width:calc(100% - var(--cp-dock-w,340px) - 20px)!important;margin-right:calc(var(--cp-dock-w,340px) + 20px)!important;align-self:flex-start}
+/* The edge between the lesson and the dock: drag it (or arrow keys) to give the lesson more or less room */
+body.teacher-view .cp-dock-grip{position:fixed;z-index:61;top:calc(var(--cp-drawer-top,70px) + 8px);bottom:16px;right:calc(18px + var(--cp-dock-w,340px));width:16px;cursor:col-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
+body.teacher-view .cp-dock-grip::before{content:"";width:5px;height:56px;border-radius:3px;background:#cfd8d2;transition:background .15s,height .15s}
+body.teacher-view .cp-dock-grip:hover::before,body.teacher-view .cp-dock-grip.cp-dragging::before,body.teacher-view .cp-dock-grip:focus-visible::before{background:var(--cp-green);height:84px}
+body.teacher-view .cp-dock-grip:focus-visible{outline:2px solid var(--cp-green);outline-offset:-2px;border-radius:8px}
+body.teacher-view.lesson-expanded .cp-dock{z-index:10001;top:12px}
+body.teacher-view.lesson-expanded .cp-dock-grip{z-index:10002;top:12px}
+body.teacher-view.cp-dock-open.lesson-expanded #stage.lesson-fullscreen{right:calc(var(--cp-dock-w,340px) + 28px)!important;width:auto!important}
