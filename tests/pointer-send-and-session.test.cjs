@@ -90,7 +90,9 @@ test('black screen: the lesson shows by itself; with no picture the window never
 test('connection: the student pings every 4 seconds and shows Reconnecting… or Weak connection', () => {
   assert.match(share, /conn\.send\(\{type:'ping',t:Date\.now\(\),rtt,weak:connState!=='ok'\}\)/);
   assert.match(share, /if\(!conn\.open\|\|age>12000\)showConn\('reconnecting'\);\s*else if\(rtt>2000\|\|age>7000\)showConn\('weak'\)/);
-  assert.match(share, /connPill\.textContent=state==='reconnecting'\?'Reconnecting…':'Weak connection'/);
+  assert.match(share, /connPill\.textContent='Weak connection'/);
+  assert.match(share, /'Not connected to your teacher\. '\+connAdvice\(\)/, 'a stuck sign gives a reason and what to do');
+  assert.match(share, /document\.visibilityState==='visible'&&latestSession&&!presenceConn/, 'a tab that wakes up retries at once');
   assert.match(share, /if\(message\.type==='pong'\)\{if\(Number\.isFinite\(message\.t\)\)\{rtt=Math\.max\(0,Date\.now\(\)-message\.t\);lastPong=Date\.now\(\)\}return\}/);
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);
   assert.match(share, /window\.addEventListener\('online',\(\)=>\{if\(latestSession&&!presenceConn&&!presenceTimer\)\{presenceDelay=0;schedulePresence\(300\)\}\}\)/);
