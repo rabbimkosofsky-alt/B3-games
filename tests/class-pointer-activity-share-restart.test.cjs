@@ -248,7 +248,7 @@ test('a refreshed sharing tab shows a big Resume sharing button right away, and 
   allowed=true;
   await second.shareButton.listeners.click();await tick(50);
   assert.equal(second.peerCalls.length,1,'one click and he is sharing again');
-  assert.equal(second.shareButton.textContent,'🔴 Sharing · Stop');
+  assert.equal(second.shareButton.textContent,'⏹ Stop Sharing');
   assert.equal(storage.has('fttShareTabWasSharing'),false,'Resume is no longer pending');
 });
 test('Resume is never offered after he stopped on purpose, or when the class is over',async()=>{
