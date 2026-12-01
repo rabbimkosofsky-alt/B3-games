@@ -7,6 +7,9 @@
   const trigger=document.createElement('button');trigger.id='pointerPdfLibrary';trigger.type='button';trigger.textContent='📚 PDF Library';trigger.title='Open your private saved lesson PDFs';
   // The redesigned teacher workspace hides old .session-controls buttons. Put
   // this action in the visible teaching dock, beside Present, including fullscreen.
+  const worksheetTrigger=document.createElement('button');worksheetTrigger.id='pointerWorksheet';worksheetTrigger.type='button';worksheetTrigger.textContent='📝 Fill-in worksheet';
+  worksheetTrigger.title='Put answer boxes on a PDF (typed answer, checkbox, drawing area) and send it to the class';
+  worksheetTrigger.addEventListener('click',()=>window.PointerPdfLibrary?.openWorksheets());
   const dock=document.getElementById('teacherDock');
   const presentMenu=dock?.querySelector('#tbShareMenu');
   const presentWrap=presentMenu?.closest('.tb-menu-wrap');
@@ -21,19 +24,15 @@
     });
     const showPdf=Array.from(presentMenu.querySelectorAll('button')).find(btn=>btn.textContent?.trim()==='Show a PDF');
     if(showPdf)showPdf.after(menuItem);else presentMenu.append(menuItem);
-    // Fill-in worksheets: put answer boxes on a PDF and send it to the class (worksheet-editor.js).
-    const sheetItem=document.createElement('button');sheetItem.type='button';sheetItem.textContent='📝 Fill-in worksheet';
-    sheetItem.title='Put answer boxes on a PDF (typed answer, checkbox, drawing area) and send it to the class';
-    sheetItem.addEventListener('click',()=>{
-      presentMenu.hidden=true;
-      presentWrap.querySelector('[data-menu="tbShareMenu"]')?.setAttribute('aria-expanded','false');
-      window.PointerPdfLibrary?.openWorksheets();
-    });
-    menuItem.after(sheetItem);
+    // Fill-in worksheets: put answer boxes on a PDF and send it to the class (worksheet-editor.js). The picker tile, the
+    // "Teach from" menu and this button all open the same window.
+    worksheetTrigger.className='tb-btn pointer-pdf-library-trigger';
+    trigger.after(worksheetTrigger);
   }else{
     // Fallback stays visible even if the toolbar fails to initialize.
     const oldControls=panel.querySelector('.session-controls');
     if(oldControls)oldControls.after(trigger);else panel.prepend(trigger);
+    trigger.after(worksheetTrigger);
   }
   const MAX_PDF_BYTES=500*1024*1024;
   const dialog=document.createElement('dialog');dialog.id='pointerPdfLibraryDialog';dialog.className='pointer-library-dialog';
