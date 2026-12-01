@@ -373,7 +373,11 @@
     state.playersOrder.forEach(id => { state.scores[id] = state.gelt[id] || 0; });
     state.tie[playerId] = r3((state.tie[playerId] || 0) + input.power);
     state.spinNo += 1; state.lastSeq += 1; state.moves += 1;
-    state.last = { kind: 'spin', by: playerId, power: input.power, steady: input.steady, k, cands: cands.join(','), letter, delta, pot: state.pot, round: state.round };
+    state.last = { kind: 'spin', seq: state.lastSeq, by: playerId, power: input.power, steady: input.steady, k, cands: cands.join(','), letter, delta, pot: state.pot, round: state.round };
+    // A spin by a boy and the computer's answer can arrive together, so keep the last few spins for every screen to replay in order.
+    state.recent = state.recent || {};
+    state.recent['s' + state.lastSeq] = state.last;
+    delete state.recent['s' + (state.lastSeq - 4)];
     advanceClassic(state, ids, now);
     state.turnEnds = now + info.animMs + info.turnMs;
   }
@@ -466,9 +470,9 @@
   }
   function publicView(state) {
     return {
-      mode: state.mode, seed: state.seed, round: state.round, rounds: state.rounds, turnEnds: state.turnEnds || 0, roundEnds: state.roundEnds || 0,
+      mode: state.mode, seed: state.seed, turn: state.turn || '', round: state.round, rounds: state.rounds, turnEnds: state.turnEnds || 0, roundEnds: state.roundEnds || 0,
       submitted: Object.keys(state.inputs || {}), pot: state.pot || 0, gelt: Object.assign({}, state.gelt || {}), last: state.last || null,
-      lastSeq: state.lastSeq || 0, scores: Object.assign({}, state.scores || {}), order: asList(state.playersOrder).slice(),
+      lastSeq: state.lastSeq || 0, recent: state.recent || null, scores: Object.assign({}, state.scores || {}), order: asList(state.playersOrder).slice(),
     };
   }
 
