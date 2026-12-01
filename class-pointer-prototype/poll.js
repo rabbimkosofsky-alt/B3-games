@@ -135,7 +135,7 @@
       const status=el('p',poll.open?(poll.choice==null?'Tap an answer.':pending?(thumbs?'You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'⏳ Sending your answer to your teacher…':(thumbs?'✅ You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'Answer received! You can change it until the poll ends.'):'Voting is closed.'+(lost===poll.id?' Your last answer did NOT reach your teacher in time.':''));status.setAttribute('role','status');dialog.append(status);if(poll.open){const note=deliveryNote();if(note)dialog.append(note)}
     }
     if(poll.show)dialog.append(chart(poll,poll.counts));
-    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},poll.show?8000:5000)}
+    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},3000)}
     place(mode);if(focused!=null)dialog.querySelector('[data-choice="'+focused+'"]')?.focus();
     clearInterval(stuTick);stuTick=null;
     if(poll.open&&deadline!=null)stuTick=setInterval(()=>{
