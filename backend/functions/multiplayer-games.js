@@ -468,14 +468,18 @@ async function setLobbyLink(db, actor, requested) {
       throw new HttpsError('failed-precondition', 'One of those classes is already linked with another class. Unlink it first.');
     }
   }
-  // Classes dropped from the current link go back to their own lobby.
-  if (currentId) {
+  // Classes dropped from the current link go back to their own lobby. (Not when the whole link is removed below: the
+  // database refuses one update that writes both a node and a child of it.)
+  if (currentId && wanted.length >= 2) {
     for (const id of Object.keys(links[currentId]?.classes || {})) {
       if (!wanted.includes(id)) { updates[`${base}/lobbyLinks/${currentId}/classes/${id}`] = null; updates[`${base}/lobbyOf/${id}`] = null; }
     }
   }
   if (wanted.length < 2) {
-    if (currentId) { updates[`${base}/lobbyLinks/${currentId}`] = null; wanted.forEach(id => { updates[`${base}/lobbyOf/${id}`] = null; }); }
+    if (currentId) {
+      updates[`${base}/lobbyLinks/${currentId}`] = null;
+      new Set([...wanted, ...Object.keys(links[currentId]?.classes || {})]).forEach(id => { updates[`${base}/lobbyOf/${id}`] = null; });
+    }
     if (Object.keys(updates).length) await db.ref().update(updates);
     return { isLinked: false, linked: [{ id: actor.classId }] };
   }
