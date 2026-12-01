@@ -1,0 +1,67 @@
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInStudent } from './staging-common';
+
+// Prize Store: a fictional boy buys a prize and cancels it. The Cancel must work (the request disappears from
+// "pending", the points come back, a "Request canceled" message shows) or, if it cannot, show a clear reason.
+// Live bug it guards against: every Cancel answered "That request no longer exists." because the server's
+// database transaction started from an empty value.
+// Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
+// Set FTT_CANCEL_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
+const SITE = String(process.env.FTT_CANCEL_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CANCEL_PREVIEW must be a fun-torah-tools-staging address.');
+const SHOTS = process.env.FTT_CANCEL_SHOTS || path.join('staging-results', 'prize-store-cancel-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A1');
+let n = 0;
+const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+
+test.skip(!SITE || !student, 'NOT VERIFIED: set FTT_CANCEL_PREVIEW and the fictional staging credentials');
+
+const balanceOf = async (page: Page) => {
+  const text = await page.locator('#studentMain').innerText();
+  const m = text.match(/(\d+)\s*★/);
+  return m ? Number(m[1]) : NaN;
+};
+
+test('a boy buys a prize and Cancel returns the points and removes the pending request', async ({ browser }) => {
+  test.setTimeout(240000);
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  const page = await ctx.newPage();
+  const dialogs: string[] = [];
+  page.on('dialog', d => { dialogs.push(d.message()); d.accept().catch(() => undefined); });
+  const cancelCalls: { status: number; body: string }[] = [];
+  page.on('response', async r => {
+    if (r.url().includes('/studentRewardsCancel') && r.request().method() === 'POST') cancelCalls.push({ status: r.status(), body: await r.text().catch(() => '') });
+  });
+
+  await signInStudent(page, student!, SITE);
+  await page.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
+  await page.locator('#studentNav').getByText('Rewards').first().click({ timeout: 60000 });
+  const buy = page.locator('[data-redeem="pz-pencil"]');
+  await expect(buy).toBeVisible({ timeout: 60000 });
+  const before = await balanceOf(page);
+  expect(before, 'the fictional boy needs at least 10 points on staging').toBeGreaterThanOrEqual(10);
+  await shot(page, 'before-buying-the-prize');
+
+  const pendingBefore = await page.locator('.cancel-request[data-cancel-request]').count();
+  await buy.click();
+  await expect(page.locator('.cancel-request[data-cancel-request]')).toHaveCount(pendingBefore + 1, { timeout: 60000 });
+  await shot(page, 'prize-bought-pending-with-cancel-button');
+  const afterBuy = await balanceOf(page);
+  expect(afterBuy).toBe(before - 10);
+
+  await page.locator('.cancel-request[data-cancel-request]').first().click();
+  await expect(page.getByText(/Request canceled/i).first()).toBeVisible({ timeout: 30000 });
+  await shot(page, 'cancel-clicked-request-canceled-message');
+  await expect(page.locator('.cancel-request[data-cancel-request]')).toHaveCount(pendingBefore, { timeout: 30000 });
+  await expect.poll(() => balanceOf(page), { timeout: 30000 }).toBe(before);
+  await shot(page, 'points-returned-pending-request-gone');
+
+  expect(cancelCalls.length).toBeGreaterThanOrEqual(1);
+  expect(cancelCalls.at(-1)?.status, 'server answer: ' + cancelCalls.at(-1)?.body).toBe(200);
+  expect(dialogs.join(' ')).toContain('Cancel your request');
+  await ctx.close();
+});
