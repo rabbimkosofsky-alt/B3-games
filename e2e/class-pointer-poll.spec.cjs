@@ -89,3 +89,34 @@ test('auto-close timer: default 1 minute, countdown, shrinks after answering, cl
   await context.clock.fastForward(600000);await expect(b.getByRole('button',{name:'👍 Yes',exact:true})).toBeEnabled();
   await context.close();
 });
+
+test('an answer that cannot reach the teacher is never shown as received: it is re-sent, the boy is told, and it is confirmed once it lands',async({browser})=>{
+  const context=await browser.newContext();await context.clock.install({time:new Date('2026-11-22T10:00:00Z')});
+  const teacher=await context.newPage(),a=await context.newPage();
+  let linkUp=false,sends=0;
+  await teacher.exposeFunction('deliver',async(id,message)=>a.evaluate(m=>window.ClassPointerPoll.fromTeacher(m),message));
+  await teacher.goto(base);
+  await teacher.evaluate(()=>{
+    window.testMembers=new Map([['a',{id:'a',studentId:'a',name:'Test Student A',admitted:true,connection:'a'}]]);
+    window.ClassPointerBridge={isTeacher:true,started:()=>true,members:()=>testMembers,presence:()=>new Map(),send:(id,m)=>window.deliver(id,m)};
+    window.ClassPointerDashboard={students:async()=>[{id:'a',name:'Test Student A'}]};
+  });
+  await a.exposeFunction('vote',m=>{sends++;if(!linkUp)return false;teacher.evaluate(({m})=>ClassPointerPoll.fromStudent(testMembers.get('a'),m),{m});return true});
+  await a.goto(base);await a.evaluate(()=>{window.ClassPointerBridge={isTeacher:false,embedded:true,sendTeacher:m=>window.vote(m)}});
+  await a.addScriptTag({url:base+'/poll-core.js'});await a.addScriptTag({url:base+'/poll.js'});
+  await teacher.addScriptTag({url:base+'/poll-core.js'});await teacher.addScriptTag({url:base+'/poll.js'});
+  await teacher.evaluate(()=>ClassPointerPoll.open());await teacher.getByLabel('Auto-close timer').selectOption('120');await teacher.getByRole('button',{name:'Send',exact:true}).click();
+  await a.getByRole('button',{name:'👍 Yes',exact:true}).click();
+  // The link is down: no "received" message, a "sending" one, then a clear warning after 5 seconds.
+  await expect(a.getByText('✅',{exact:false})).toHaveCount(0);
+  await expect(a.getByText('Sending your answer',{exact:false}).first()).toBeVisible();
+  await a.evaluate(()=>{});await context.clock.runFor(6000);
+  await expect(a.getByRole('alert')).toContainText('has not reached your teacher');
+  expect(sends).toBeGreaterThan(2);
+  await expect(teacher.locator('.cp-poll-roster li',{hasText:'STUDENT A'})).toContainText('waiting');
+  // The link comes back: the next automatic re-send lands and is confirmed.
+  linkUp=true;await context.clock.runFor(2000);
+  await expect(a.getByText('✅ You picked: ',{exact:false})).toBeVisible();await expect(a.getByRole('alert')).toHaveCount(0);
+  await expect(teacher.locator('.cp-poll-roster li',{hasText:'STUDENT A'})).toContainText('Yes');
+  await context.close();
+});
