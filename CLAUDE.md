@@ -18,6 +18,7 @@ Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every cod
 - Never run `npm install` or `npm ci` in a worktree that does not need it (for example when only editing HTML, docs or notes).
 - Never delete a worktree you did not create, and never delete one with uncommitted work, without asking him first.
 - Standing rule, no need to ask him: once a PR is merged and confirmed live, always delete its staging preview channel (`firebase hosting:channel:delete <channel> --project fun-torah-tools-staging`, your own session's channel only), its worktree and its local branch, then tell him it is done.
+- Exception to the `git branch -D` ban: if every commit on the branch is already in `origin/main` (`git cherry origin/main <branch>` shows nothing unmerged), `git branch -D` is fine without asking him. Otherwise keep asking first.
 - Worktrees he still needs (never remove): multiplayer-center, ftt-staging-site-368, firebase-cost-audit.
 
 ## Test it yourself in real browsers before saying it is ready
