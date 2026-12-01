@@ -134,8 +134,15 @@ test('a closed poll disappears at once on every page; results show only if share
     await signIn(s3, b3); await goTo(s3, '/weekly-quiz/practice.html');
     const gone = (s: Page) => expect(pollDialog(s)).not.toBeVisible({ timeout: 4000 });
     const send = async (seconds: string) => {
-      await teacher.getByRole('button', { name: /Poll/ }).click();
-      await teacher.getByLabel('Auto-close timer').selectOption(seconds);
+      const timer = teacher.getByLabel('Auto-close timer');
+      // From the toolbar's Poll button, or (when the last poll's results are still open) from its New poll button.
+      if (!(await timer.isVisible())) {
+        const newPoll = teacher.getByRole('button', { name: 'New poll', exact: true });
+        if (!(await newPoll.isVisible())) await teacher.getByRole('button', { name: /Poll/ }).click();
+        // The Poll button reopens the last poll's results once there has been one; New poll starts the next.
+        if (await newPoll.isVisible()) await newPoll.click();
+      }
+      await timer.selectOption(seconds);
       await teacher.getByRole('button', { name: 'Send', exact: true }).click();
       for (const s of [s1, s2, s3]) await expect(s.getByRole('button', { name: '👍 Yes', exact: true })).toBeVisible({ timeout: 30000 });
     };
@@ -155,8 +162,6 @@ test('a closed poll disappears at once on every page; results show only if share
     await shot(s3, 'after-switching-page-boy-3-nothing-on-screen');
 
     // 2) Teacher presses Close on an open poll: it ends and disappears at once.
-    await teacher.getByRole('button', { name: 'New poll', exact: true }).click().catch(() => undefined);
-    await teacher.keyboard.press('Escape').catch(() => undefined);
     await send('0');
     await teacher.locator('dialog.cp-poll').getByRole('button', { name: 'Close', exact: true }).click();
     for (const s of [s1, s2, s3]) await gone(s);
@@ -174,7 +179,6 @@ test('a closed poll disappears at once on every page; results show only if share
     await shot(s2, 'results-gone-after-a-few-seconds-boy-2');
 
     // 4) Timer runs out, results NOT shared: nothing lingers.
-    await teacher.locator('dialog.cp-poll').getByRole('button', { name: /Close|New poll/ }).first().click().catch(() => undefined);
     await send('30');
     for (const s of [s1, s2, s3]) await expect(pollDialog(s)).not.toBeVisible({ timeout: 50000 });
     await shot(s3, 'timer-ended-no-results-boy-3-nothing-on-screen');
