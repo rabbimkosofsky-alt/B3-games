@@ -70,6 +70,7 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - Cover the student and teacher sides as the feature needs, and send me screenshots of the key steps.
 - If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
+- Run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
 ## Workspace and disk space
