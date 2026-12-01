@@ -7030,6 +7030,9 @@ async function deleteAttempt(attempt, btnEl){
    all of this; the page only shows it. */
 const COMBINED_MAX_MS = 5 * 60 * 1000;
 const COMBINED_SUBMIT_COST = 5;
+// Sending a recording to the teacher. Same function as STUDENT_REWARDS_AUTO_AWARD_URL on the live site; written out in full
+// (not switched off on staging) so the staging build points it at the staging Functions host and a staging test really sends.
+const POSUK_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
 let combinedBlob = null, combinedExt = 'webm', combinedMime = '', combinedDurationMs = 0;
 let combinedRecorder = null, combinedStream = null, combinedChunks = [], combinedStartedAt = 0, combinedMaxTimer = null;
 let combinedBusy = false, combinedLoadToken = 0, combinedUploaded = null, combinedLocked = false;
@@ -7315,7 +7318,7 @@ async function submitCombinedRecording(){
   if(!hasCombinedRecording() || combinedBusy || combinedLocked || !currentPosukKey || !combinedSendOpen) return;
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
-  if(!STUDENT_REWARDS_AUTO_AWARD_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
+  if(!POSUK_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
   if(splitOn) return submitSplitParts();
   if(!confirm('Send this recording to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true;
@@ -7339,7 +7342,7 @@ async function submitCombinedRecording(){
     const user = window.firebase && firebase.auth && firebase.auth().currentUser;
     if(!user) throw new Error('Please sign in again.');
     const idToken = await user.getIdToken();
-    const response = await fetch(STUDENT_REWARDS_AUTO_AWARD_URL, {
+    const response = await fetch(POSUK_SEND_URL, {
       method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
       body: JSON.stringify({ action:'posuk-submit', selectionKey:key, attemptId:combinedUploaded.id, hebrewText:currentPosukText, sefer:currentSefer })
     });
@@ -7600,7 +7603,7 @@ async function submitSplitParts(){
     const user = window.firebase && firebase.auth && firebase.auth().currentUser;
     if(!user) throw new Error('Please sign in again.');
     const idToken = await user.getIdToken();
-    const response = await fetch(STUDENT_REWARDS_AUTO_AWARD_URL, {
+    const response = await fetch(POSUK_SEND_URL, {
       method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
       body: JSON.stringify({ action:'posuk-submit', selectionKey:key, attemptId:draft.id, hebrewText:currentPosukText, sefer:currentSefer })
     });
