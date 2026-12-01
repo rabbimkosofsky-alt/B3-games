@@ -658,9 +658,7 @@
     const ok=await Pdf.importWhiteboard({version:2,kind:'lesson-whiteboard',current:0,pages:out});
     if(!ok)throw Core.plain('The whiteboard could not open this worksheet. Close what is on screen and try again.');
     // Red pen, so the marks stand out from the student's blue writing.
-    const tool=document.getElementById('teacherTool'),color=document.getElementById('teacherColor');
-    if(tool&&tool.value!=='pen'){tool.value='pen';tool.dispatchEvent(new Event('change',{bubbles:true}))}
-    if(color){color.value='#c62828';color.dispatchEvent(new Event('change',{bubbles:true}))}
+    try{window.FTTAnnotate?.select?.('pen',{color:'#c62828'})}catch(_){/* the teacher can pick the pen and a color by hand */}
     toast('Marking the worksheet of '+studentName+'. Write ticks and comments with the pen. It saves itself in your files.',9000);
   }
   async function showStudentFiles(panel,ui){

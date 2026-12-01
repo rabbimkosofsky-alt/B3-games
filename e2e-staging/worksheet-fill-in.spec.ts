@@ -301,7 +301,6 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
     await expect(teacher.locator('dialog.ftt-saved-dialog img[alt^="Page 2 of the worksheet of"]').first()).toBeVisible({ timeout: 60000 });
     await shot(teacher, shotName);
     await teacher.locator('dialog.ftt-saved-dialog').last().locator('button[aria-label=Close]').click().catch(() => undefined);
-    await teacher.keyboard.press('Escape');
     await expect(dialog.locator('#fttStudentPick')).toBeVisible();
   }
 
