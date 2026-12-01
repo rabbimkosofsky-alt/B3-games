@@ -85,7 +85,7 @@ function liveTimerLeftMs() {
 }
 const autoLocked = {};
 function tickLiveTimer() {
-  const el = byId('liveTimer'), left = liveTimerLeftMs();
+  const el = byId('liveCountdown'), left = liveTimerLeftMs();
   if (el) {
     if (left === null) { el.classList.add('hidden'); }
     else { el.classList.remove('hidden'); const sec = Math.max(0, Math.ceil(left / 1000)); el.textContent = left <= 0 ? '⏱ Time is up — locked' : '⏱ ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
