@@ -56,7 +56,8 @@
   }
   function listen(code) {
     roomCode = code;
-    const roomPath = `multiplayerCenter/workspaces/${classInfo.workspaceId}/classes/${classInfo.classId}/strategyRooms/${roomCode}`;
+    const scopePath = classInfo.scopePath || `classes/${classInfo.classId}`;
+    const roomPath = `multiplayerCenter/workspaces/${classInfo.workspaceId}/${scopePath}/strategyRooms/${roomCode}`;
     ref = db.ref(roomPath);
     listener = ref.on('value', snapshot => {
       room = snapshot.val();
@@ -77,7 +78,7 @@
       else el('coinResult').hidden = true;
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
     if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey)) {
-      privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/classes/${classInfo.classId}/rooms/${roomCode}/hands/${studentId}`);
+      privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/${scopePath}/rooms/${roomCode}/hands/${studentId}`);
       privateListener = privateRef.on('value', snapshot => {
         const privateData = snapshot.val() || {};
         privateHand = privateData.hand || [];
@@ -313,8 +314,9 @@
     box.hidden = false;
     const earned = Math.max(0, Number(points.earned) || 0);
     box.textContent = earned
-      ? `⭐ +${earned} Student Rewards point${earned === 1 ? '' : 's'}${points.computerGame ? ' (computer game)' : ''}!`
-      : (points.cap > 0 ? '⭐ No points this time — you have reached today’s game points limit.' : '⭐ No Student Rewards points this round.');
+      ? `⭐ +${earned} Game Center point${earned === 1 ? '' : 's'}${points.computerGame ? ' (computer game)' : ''}!`
+      : (points.cap > 0 ? '⭐ No points this time — you have reached today’s game points limit.' : '⭐ No Game Center points this round.');
+    if (Number.isFinite(points.balance)) box.textContent += ` Game Center balance: ${points.balance}`;
   }
   function isActiveStudentPlayer() {
     return classInfo?.role !== 'teacher' && (room?.players || []).some(player => player.studentId === studentId && player.role === 'student');

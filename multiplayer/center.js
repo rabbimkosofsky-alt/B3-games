@@ -102,7 +102,7 @@
       .then(function (result) { return result.data || {}; });
   }
 
-  // ── Teacher: game points (Student Rewards) ─────────────────────────────────
+  // ── Teacher: game points (Game Center) ─────────────────────────────────
   function setupPointsEditor() {
     var section = document.getElementById("gamePointsSettings"), form = document.getElementById("gamePointsForm");
     var status = document.getElementById("gamePointsStatus"), fields = ["win", "finish", "sportsmanship", "computerMultiplier", "dailyCap"];
@@ -126,11 +126,51 @@
     });
   }
 
+  // ── Teacher: link classes so their boys share one game lobby ───────────────
+  function setupLinkEditor() {
+    var section = document.getElementById("linkedClassesSettings"), form = document.getElementById("linkedClassesForm");
+    var list = document.getElementById("linkedClassesList"), status = document.getElementById("linkedClassesStatus");
+    if (!section || !form) return;
+    section.hidden = false;
+    function draw(data) {
+      Array.prototype.slice.call(list.querySelectorAll("label")).forEach(function (n) { n.remove(); });
+      var linked = {}; (data.linked || []).forEach(function (row) { linked[row.id] = true; });
+      (data.classes || []).forEach(function (row) {
+        var label = document.createElement("label"), box = document.createElement("input");
+        box.type = "checkbox"; box.value = row.id; box.checked = !!linked[row.id] || row.id === classInfo.classId;
+        if (row.id === classInfo.classId) box.disabled = true;
+        label.style.cssText = "display:block;margin:6px 0";
+        label.append(box, document.createTextNode(" " + row.name + (row.id === classInfo.classId ? " (this class)" : "")));
+        list.appendChild(label);
+      });
+      status.textContent = data.isLinked
+        ? "These classes share one game lobby: " + (data.linked || []).map(function (r) { return r.name || r.id; }).join(", ") + "."
+        : (data.classes || []).length > 1 ? "This class has its own lobby. Tick another class to share one lobby." : "You have no other class to link with.";
+    }
+    arcadeCall({ action: "get-lobby-link" }).then(draw)
+      .catch(function () { status.textContent = "Could not load linked classes. Check your teacher access and try again."; });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var ids = Array.prototype.slice.call(list.querySelectorAll("input:checked")).map(function (b) { return b.value; });
+      var submit = form.querySelector("button[type=submit]");
+      submit.disabled = true; status.textContent = "Saving linked classes…";
+      arcadeCall({ action: "set-lobby-link", classIds: ids })
+        .then(function () { return arcadeCall({ action: "get-lobby-link" }); })
+        .then(function (data) { draw(data); status.textContent += " Saved. New games are shared right away; a game already under way stays where it started."; })
+        .catch(function (error) { status.textContent = "Could not save. " + (error && error.message || ""); })
+        .finally(function () { submit.disabled = false; });
+    });
+  }
+
   // ── Student: who is online, and invite a classmate to a game ──────────────
   var onlineTimer = null;
   function setupOnline() {
     var section = document.getElementById("onlineSection"), list = document.getElementById("onlineRows");
     var status = document.getElementById("onlineStatus"), select = document.getElementById("onlineGame");
+    arcadeCall({ action: "game-center-balance" }).then(function (data) {
+      var box = document.getElementById("gameCenterBalance"), value = document.getElementById("gameCenterBalanceValue");
+      if (box && value && data && Number.isFinite(Number(data.balance))) { value.textContent = String(Number(data.balance)); box.hidden = false; }
+    }).catch(function () {});
     var inviteGames = GAMES.filter(function (game) { return game.url.indexOf("game.html") === 0; });
     section.hidden = false;
     inviteGames.forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; select.appendChild(option); });
@@ -389,7 +429,7 @@
           roomsCallable = firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction");
         }
         statusBox.className = "notice good";
-        statusBox.textContent = (classInfo.role === "teacher" ? "Playing as teacher " : "Signed in as ") + sessionName + " · " + classInfo.className + ". Showing games for this class.";
+        statusBox.textContent = (classInfo.role === "teacher" ? "Playing as teacher " : "Signed in as ") + sessionName + " · " + classInfo.className + (classInfo.lobbyId ? ". Showing games shared with your linked classes." : ". Showing games for this class.");
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
@@ -403,7 +443,7 @@
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") setupPointsEditor(); else setupOnline();
+          if (classInfo.role === "teacher") { setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);
