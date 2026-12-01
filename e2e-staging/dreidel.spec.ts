@@ -157,7 +157,7 @@ async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | '
 }
 async function playToEnd(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', minutes = 12, shotName = '') {
   const stop = Date.now() + minutes * 60_000;
-  let spins = 0, readyShot = false, replayShot = false;
+  let spins = 0, readyShot = false, replayShot = false, lastLog = 0;
   await expect(page.locator('.dr-stage')).toBeVisible({ timeout: 60000 });
   while (Date.now() < stop) {
     const st = await dbg(page);
@@ -168,6 +168,11 @@ async function playToEnd(page: Page, mode: typeof MODES[number], how: 'meter' | 
       await spinOnce(page, mode, spins % 3 === 0 ? 'flick' : how, shotName && spins === 1 ? `${shotName}-3-power-meter-and-strength` : '');
       await page.waitForTimeout(400);
     } else {
+      if (process.env.FTT_DREIDEL_LOG && Date.now() - lastLog > 10_000) {
+        lastLog = Date.now();
+        const extra = await page.evaluate(() => ({ gate: !!document.querySelector('#b3-gate-overlay'), watchOnly: /Watch only/.test(document.body.innerText), url: location.pathname.slice(-18) })).catch(() => null);
+        console.log(`[${mode.key}] ${page.viewportSize()?.width} ${new Date().toISOString().slice(11, 19)} spins=${spins} state=${JSON.stringify(st && { round: st.round, scene: st.sceneRound, anim: st.animating, queued: st.queued, can: st.canSpin, sub: st.submitted })} ${JSON.stringify(extra)}`);
+      }
       if (shotName && !replayShot && st?.animating && spins >= 2) { replayShot = true; await page.waitForTimeout(1600); await shot(page, `${shotName}-5-the-spin-replay`); }
       await page.waitForTimeout(500);
     }

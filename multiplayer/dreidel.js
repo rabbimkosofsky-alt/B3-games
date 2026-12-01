@@ -167,7 +167,7 @@
     var renderer, scene, camera, ctl = null, dre = {}, world, clock = 0, raf = 0, lastTs = 0, glOk = true;
     try {
       renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       scene = new T.Scene(); camera = new T.PerspectiveCamera(46, 1, 0.1, 100); world = new T.Group(); scene.add(world);
     } catch (e) { glOk = false; }
     if (!glOk) {
@@ -181,8 +181,9 @@
     function w(x, y) { return { x: x * S, z: -y * S }; }
     function disposeGroup(g) {
       g.traverse(function (o) {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.dispose(); });
+        if (o.userData && o.userData.keep) return;
+        if (o.geometry && !(pinParts && Object.keys(pinParts).some(function (k) { return pinParts[k] === o.geometry; }))) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { if (!(pinParts && Object.keys(pinParts).some(function (k) { return pinParts[k] === m; }))) m.dispose(); });
       });
       while (g.children.length) g.remove(g.children[0]);
     }
@@ -306,18 +307,35 @@
       for (var i = 0; i < Math.min(n, 40); i += 1) { var c = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.06, 18), gold); c.position.set((i % 4 - 1.5) * 0.02 + ((i / 12 | 0) * 0.5 - 0.25), 0.04 + (i % 12) * 0.065, 0); centerCoins.add(c); }
       var tag = textSprite('Pot: ' + n, '#ffe066', 1.6); tag.position.set(0, 1.0 + Math.min(n, 12) * 0.065, 0); centerCoins.add(tag);
     }
+    var lanesKey = '', pinParts = null;
     function buildLanes(ids, setup) {
+      var key = ids.join('|');
+      if (key === lanesKey && Object.keys(dre).length === ids.length) {
+        // Same boys as last round: only stand the pins and the dreidels up again (building the lanes is the heavy part).
+        ids.forEach(function (id) {
+          var d = dre[id]; resetDreidel(d); d.baseScale = 0.62; d.root.scale.setScalar(0.62);
+          d.root.position.set(d.laneX, 0, 1.2); d.ang = Math.random() * TAU; poseDreidel(d);
+          pinMeshes[id].forEach(function (pg) { pg.rotation.set(0, 0, 0); pg.position.copy(pg.userData.base); });
+        });
+        return;
+      }
+      lanesKey = key;
       Object.keys(dre).forEach(function (id) { world.remove(dre[id].root); }); dre = {}; pinMeshes = {};
       world.children.slice().forEach(function (c) { if (c.userData.lane) { world.remove(c); disposeGroup(c); } });
+      if (!pinParts) {
+        var white = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+        pinParts = { white: white, red: new T.MeshStandardMaterial({ color: 0xef4444 }), body: new T.CylinderGeometry(0.09, 0.13, 0.5, 8), head: new T.SphereGeometry(0.1, 8, 6), stripe: new T.CylinderGeometry(0.1, 0.1, 0.06, 8),
+          lane: new T.BoxGeometry(1.9, 0.12, 8.6), gutter: new T.BoxGeometry(2.1, 0.1, 8.6), wood: new T.MeshStandardMaterial({ color: 0x9c6a38, roughness: 0.7 }), blue: new T.MeshStandardMaterial({ color: 0x1b2f78 }) };
+      }
       var n = ids.length, spacing = 2.3; laneInfo = { spacing: spacing, n: n };
       ids.forEach(function (id, i) {
         var lx = (i - (n - 1) / 2) * spacing, g = new T.Group(); g.userData.lane = true;
-        var lane = new T.Mesh(new T.BoxGeometry(1.9, 0.12, 8.6), new T.MeshStandardMaterial({ color: 0x9c6a38, roughness: 0.7 })); lane.position.set(lx, -0.06, -2.6); g.add(lane);
-        var gut = new T.Mesh(new T.BoxGeometry(2.1, 0.1, 8.6), new T.MeshStandardMaterial({ color: 0x1b2f78 })); gut.position.set(lx, -0.12, -2.6); g.add(gut);
-        var d = makeDreidel(COLORS[i % COLORS.length], 0.62); d.baseScale = 0.62; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); d.label.position.y = 2.6; g.add(d.root);
-        var pins = []; setup.pins.forEach(function (p, k) {
-          var pg = new T.Group(), body = new T.Mesh(new T.CylinderGeometry(0.09, 0.13, 0.5, 12), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); body.position.y = 0.25;
-          var head = new T.Mesh(new T.SphereGeometry(0.1, 12, 8), body.material); head.position.y = 0.58; var stripe = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.06, 12), new T.MeshStandardMaterial({ color: 0xef4444 })); stripe.position.y = 0.45;
+        var lane = new T.Mesh(pinParts.lane, pinParts.wood); lane.position.set(lx, -0.06, -2.6); g.add(lane);
+        var gut = new T.Mesh(pinParts.gutter, pinParts.blue); gut.position.set(lx, -0.12, -2.6); g.add(gut);
+        var d = makeDreidel(COLORS[i % COLORS.length], 0.62); d.baseScale = 0.62; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); d.label.position.y = 2.6; g.add(d.root);
+        var pins = []; setup.pins.forEach(function (p) {
+          var pg = new T.Group(), body = new T.Mesh(pinParts.body, pinParts.white); body.position.y = 0.25;
+          var head = new T.Mesh(pinParts.head, pinParts.white); head.position.y = 0.58; var stripe = new T.Mesh(pinParts.stripe, pinParts.red); stripe.position.y = 0.45;
           pg.add(body, head, stripe); pg.position.set(lx + p.x * 1.5, 0, -p.y * 1.5); pg.userData.base = pg.position.clone(); g.add(pg); pins.push(pg);
         });
         pinMeshes[id] = pins; world.add(g);
@@ -350,10 +368,12 @@
       if (mode === 'dreidel-classic') return (room.turn || dd.turn) === me;
       return mySubmittedRound !== dd.round && (dd.submitted || []).indexOf(me) < 0 && sceneRound === dd.round;
     }
-    var submitting = false;
+    var submitting = false, sendCounter = 0;
     function submit(move, onFail) {
       submitting = true;
-      var roundAtSend = dd ? dd.round : 0;
+      var roundAtSend = dd ? dd.round : 0, sendId = ++sendCounter;
+      // A spin that gets no answer for a long time must not freeze the boy: he may try again (the server refuses a double spin).
+      setTimeout(function () { if (submitting && sendId === sendCounter) { submitting = false; refreshHud(); } }, 20000);
       var p = Promise.resolve().then(function () { return opts.send(Object.assign({ type: 'spin' }, move)); });
       return p.then(function () { mySubmittedRound = roundAtSend; submitting = false; refreshHud(); }, function (error) {
         submitting = false; if (onFail) onFail();
