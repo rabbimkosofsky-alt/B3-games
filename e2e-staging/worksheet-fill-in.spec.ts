@@ -355,7 +355,7 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await live.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
   await expect(live.locator('article.mf-worksheet', { hasText: SHEET }).locator('.mf-marked')).toHaveCount(0);
 
-  // Student B is not in the class right now: nothing is sent, and the teacher is told so.
+  // Student B is signed out (not in the class): the server saves the marked copy straight into his My files.
   await teacher.locator('[data-action=quick-files]').click();
   const files = teacher.locator('dialog.ftt-saved-dialog');
   await expect(files).toBeVisible({ timeout: 30000 });
@@ -364,8 +364,31 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await files.locator('.ftt-saved-row', { hasText: 'Worksheet, 2 pages' }).first().getByRole('button', { name: '✏️ Mark' }).click();
   await expect(bar).toContainText("Test Student A2's worksheet", { timeout: 90000 });
   await bar.getByRole('button', { name: /Send back to student/ }).click();
-  await expect(note).toContainText('is not in the class right now', { timeout: 60000 });
-  await shot(teacher, 'teacher-told-student-b-is-not-in-class');
+  await expect(note).toContainText("✓ Saved in Test Student A2's My files", { timeout: 90000 });
+  await shot(teacher, 'teacher-marked-copy-saved-for-signed-out-student-b');
+  // Pressing it again does not make a second copy.
+  await bar.getByRole('button', { name: /Send back to student/ }).click();
+  await expect(note).toContainText('✓ Saved in', { timeout: 90000 });
+
+  // Later, student B signs in on his own computer: the notice, the Marked badge, and the marked pages.
+  const later = await newPage(browser, 1250, 900);
+  await signInStudent(later, studentB!);
+  await myFiles(later);
+  await expect(later.locator('#mfNotice')).toContainText('Your teacher marked your work', { timeout: 60000 });
+  await shot(later, 'student-b-signs-in-later-notice-and-marked-badge');
+  const markedB = later.locator('article.mf-item', { hasText: 'Marked: ' });
+  await expect(markedB.first()).toBeVisible({ timeout: 60000 });
+  await expect(markedB.first().locator('.mf-marked')).toHaveText('✔ Marked');
+  await expect(markedB.first().locator('.mf-thumb img')).toBeVisible({ timeout: 30000 });
+  await markedB.first().getByRole('button', { name: 'Open' }).click();
+  const pictureB = later.locator('dialog.ftt-saved-dialog img.ftt-picture').first();
+  await expect(pictureB).toBeVisible({ timeout: 60000 });
+  await expect.poll(() => pictureB.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 30000 }).toBeGreaterThan(50);
+  await shot(later, 'student-b-opens-his-marked-copy');
+  await later.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
+  // Pressing twice made one copy only, and his own worksheet file has no badge.
+  await expect(markedB).toHaveCount(1);
+  await expect(later.locator('article.mf-worksheet', { hasText: SHEET }).locator('.mf-marked')).toHaveCount(0);
 });
 
 // ---------- Tidy up the test data ----------
