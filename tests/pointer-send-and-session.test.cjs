@@ -91,7 +91,12 @@ test('connection: the student pings every 4 seconds and shows Reconnecting… or
   assert.match(share, /conn\.send\(\{type:'ping',t:Date\.now\(\),rtt,weak:connState!=='ok'\}\)/);
   assert.match(share, /if\(!conn\.open\|\|age>12000\)showConn\('reconnecting'\);\s*else if\(rtt>2000\|\|age>7000\)showConn\('weak'\)/);
   assert.match(share, /connPill\.textContent='Weak connection'/);
-  assert.match(share, /'Not connected to your teacher\. '\+connAdvice\(\)/, 'a stuck sign gives a reason and what to do');
+  assert.match(share, /stuck\?connAdvice\(\)/, 'a stuck sign gives a reason and what to do');
+  // Boys never read technical words: the full text stays in the console for support only.
+  const advice = share.slice(share.indexOf('function connAdvice'), share.indexOf('function showConn'));
+  const friendly = share.slice(share.indexOf('function friendlyLink'), share.indexOf('function classLink'));
+  assert.doesNotMatch(advice + friendly, /peerjs|port 443|school network may block/i);
+  assert.match(share, /linkPill\.textContent=kind==='bad'\?friendlyLink\(text\)/);
   assert.match(share, /document\.visibilityState==='visible'&&latestSession&&!presenceConn/, 'a tab that wakes up retries at once');
   assert.match(share, /if\(message\.type==='pong'\)\{if\(Number\.isFinite\(message\.t\)\)\{rtt=Math\.max\(0,Date\.now\(\)-message\.t\);lastPong=Date\.now\(\)\}return\}/);
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);

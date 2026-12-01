@@ -25,6 +25,14 @@
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
   let linkPill=null,linkTimer=null,linkKey='';
+  // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
+  function friendlyLink(text){
+    const t=String(text||'');
+    if(/removed you|already connected|class is full|sign-in was not accepted|no internet/i.test(t))return t.replace(/ \(.*?\)/g,'').replace(/ – no internet or the school server can’t be reached\./,' – no internet. Check your Wi‑Fi.');
+    if(/not in a class/i.test(t))return 'Can’t connect – you are not in a class that is meeting now. Tell your teacher.';
+    if(/PERMISSION_DENIED|passcode|401/.test(t))return 'Can’t reach your teacher’s class. Sign out and sign in again. If it keeps happening, tell your teacher.';
+    return 'Can’t reach your teacher’s class right now. Trying again…';
+  }
   function classLink(kind,text){
     try{
       const key=kind+'|'+text;
@@ -39,7 +47,7 @@
         document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=text;
+      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
       if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
@@ -937,9 +945,9 @@
     function connAdvice(){
       if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'No internet. Check your Wi‑Fi. It reconnects by itself.';
       const l=window.ClassPointerLinkStatus;
-      if(l&&l.kind==='bad'&&Date.now()-l.at<180000){const why=String(l.text).replace(/^Can’t connect – /,'');return why.charAt(0).toUpperCase()+why.slice(1)}
-      if(presenceFailures>=3)return 'Still can’t reach your teacher’s lesson. Refresh the page. If it keeps happening, tell your teacher.';
-      return 'Your teacher’s lesson is not reachable yet. Trying again…';
+      if(l&&l.kind==='bad'&&Date.now()-l.at<180000)return friendlyLink(l.text);
+      if(presenceFailures>=3)return 'Can’t reach your teacher’s class right now. Try refreshing the page. If it keeps happening, tell your teacher.';
+      return 'Can’t reach your teacher’s class right now. Trying again…';
     }
     // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
@@ -954,7 +962,7 @@
       if(state==='reconnecting'){
         const stuck=Date.now()-connSince>20000||(typeof navigator!=='undefined'&&navigator.onLine===false);
         connPill.style.background=stuck?'#b91c1c':'#b45309';
-        connPill.textContent=stuck?'Not connected to your teacher. '+connAdvice():(everConnected?'Reconnecting…':'Connecting to your teacher…');
+        connPill.textContent=stuck?connAdvice():(everConnected?'Reconnecting…':'Connecting to your teacher…');
       }else{
         connPill.style.background='#b45309';connPill.textContent='Weak connection';
       }

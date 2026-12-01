@@ -96,10 +96,12 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   await expect(sign(boy)).toContainText('Connecting to your teacher');
   await shot(boy, 'boy-blocked-amber-connecting');
   // Never a bare "Reconnecting…": after about 20 seconds it says what is wrong.
-  await expect(sign(boy)).toContainText('Not connected to your teacher.', { timeout: 90000 });
+  await expect(sign(boy)).toContainText('Can’t reach your teacher’s class', { timeout: 90000 });
   const text = (await sign(boy).innerText()).trim();
   expect(text).not.toBe('Reconnecting…');
-  expect(text.length).toBeGreaterThan(40);
+  // Plain words only: no technical terms anywhere on the boy's screen.
+  expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
+  expect((await boy.locator('#fttClassLinkStatus').innerText().catch(() => '')).trim()).not.toMatch(/peerjs|port|443|server|service|network|error/i);
   await shot(boy, 'boy-blocked-red-with-reason');
   console.log('RED SIGN TEXT:', text);
 });
