@@ -69,6 +69,7 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   never live), before telling me it is ready.
 - Cover the student and teacher sides as the feature needs, and send me screenshots of the key steps.
 - If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
+- Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
@@ -78,8 +79,12 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - Only one Playwright run at a time across all sessions: take a lock file in
   `D:GitHub_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
 - Run tests with at most 2 workers (`--workers=2` or lower).
-- After every test run, make sure no `chrome-headless-shell` processes are left running
-  (check with `Get-Process chrome-headless-shell`, stop any leftovers from your run).
+- After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
+  Record the process IDs (PIDs) of the browsers/processes your run launches and stop only
+  those PIDs (`Stop-Process -Id <pid>`). Other sessions run Playwright on this machine at the
+  same time: never stop, kill or sweep their browsers, and never use `Stop-Process`, `taskkill`
+  or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
+  `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.
 
 ## Workspace and disk space
 

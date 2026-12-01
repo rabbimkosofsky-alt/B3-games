@@ -142,7 +142,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-pill1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-myfiles2',root).href).catch(()=>{});
@@ -365,6 +365,7 @@
         if(persistentShareWindow){
           if(m.type==='ping')report();
           else if(m.type==='stop')studentStop();
+          else if(m.type==='quality')applyQuality(m.level);
           else if(m.type==='presenting'&&typeof m.on==='boolean'&&m.on!==sharePaused){sharePaused=m.on;applyPause();setHolderDisplay(stream||active||resumeNeeded?'flex':'none');report()}
           return;
         }
@@ -834,7 +835,7 @@
     redrawToolbar();
     function followingPresentation(){return presentationView && !!window.FTTFollowStudent?.activityPolicy('class-pointer');}
     function refreshPresentationLock(){
-      back.hidden=followingPresentation();
+      back.hidden=followingPresentation();syncIdleButtons();
       back.textContent=presentationView?'Back to Fun Torah Tools':'Back to Activity';
       if(followingPresentation() && lessonActive && !(idleOffer&&(smallMode||idleDismissed))){lessonOverlay.style.display='flex';reopen.style.display='none'}
     }
@@ -858,7 +859,10 @@
     const shrinkBtn=document.createElement('button');shrinkBtn.type='button';shrinkBtn.id='fttShrinkTeacherShare';shrinkBtn.hidden=true;shrinkBtn.style.cssText=idleBtnCss+';background:#fef08a;color:#102748';
     const closeShareBtn=document.createElement('button');closeShareBtn.type='button';closeShareBtn.id='fttCloseTeacherShare';closeShareBtn.hidden=true;closeShareBtn.textContent='Close';closeShareBtn.style.cssText=idleBtnCss+';background:white;color:#102748';
     lessonToolbar.append(shrinkBtn,closeShareBtn);
-    function syncIdleButtons(){shrinkBtn.hidden=!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
+    // "Make it small" is always there (not only when the share may be idle), so a student can never be stuck behind the
+    // lesson picture: the small corner window leaves the whole page (Cancel, poll buttons, games) clickable. Only the
+    // teacher-led presentation view that follows the teacher stays locked. Close stays idle-only.
+    function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
     function applySmall(on){
       smallMode=on;const s=lessonOverlay.style;
       if(on){
@@ -877,7 +881,8 @@
       if(!on){idleDismissed=false;if(smallMode)applySmall(false)}
       syncIdleButtons();
     }
-    shrinkBtn.addEventListener('click',()=>{idleDismissed=true;applySmall(!smallMode)});
+    shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;applySmall(!smallMode)});
+    syncIdleButtons();
     closeShareBtn.addEventListener('click',()=>{
       idleDismissed=true;userClosed=true;applySmall(false);
       lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
@@ -1087,6 +1092,8 @@
           if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
           if(message.type==='lesson-presentation'){if(!persistentShareWindow)announceLesson(message);return}
           // The teacher pressed Stop viewing on this student's screen: end the share in his sharing tab.
+          // The teacher's Student Screens grid asks this student's picture to be light, full or paused.
+          if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
@@ -1218,7 +1225,7 @@
     }
     function stop(){
       cancelLater(recallTimer);recallTimer=null;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;everLinked=false;
-      const prior=stream;stream=null;try{call?.close()}catch{}call=null;
+      const prior=stream;stream=null;wantedQuality='full';try{call?.close()}catch{}call=null;
       // My screen is no longer shared: take the teacher's marks off it.
       if(prior){window.ClassPointerBoards?.clearScreenMarks?.();window.FTTAnnotate?.setReason('sharing',false)}
       try{peer?.destroy()}catch{}peer=null;
@@ -1366,6 +1373,27 @@
       }
       return ticket;
     }
+    // The teacher's Student Screens grid asks for less: 'light' (about 480p, 3 pictures a second), 'full' (the sharp
+    // picture, used when the teacher opens this screen large) or 'paused' (nobody is looking, so nothing is sent).
+    // This is applied to what this computer sends, so the teacher's computer has less to decode, not just less to draw.
+    let wantedQuality='full';
+    function applyQuality(level){
+      if(['light','full','paused'].includes(level))wantedQuality=level;
+      try{
+        const sender=call?.peerConnection?.getSenders?.().find(item=>item.track?.kind==='video');
+        if(!sender?.getParameters||!sender?.setParameters)return;
+        const parameters=sender.getParameters();
+        if(!parameters.encodings||!parameters.encodings.length)parameters.encodings=[{}];
+        const encoding=parameters.encodings[0],height=Number(sender.track?.getSettings?.().height)||1080;
+        if(wantedQuality==='paused')encoding.active=false;
+        else{
+          encoding.active=true;
+          if(wantedQuality==='light'){encoding.maxFramerate=3;encoding.maxBitrate=300000;encoding.scaleResolutionDownBy=Math.max(1,height/480)}
+          else{encoding.maxFramerate=8;encoding.maxBitrate=2500000;encoding.scaleResolutionDownBy=1}
+        }
+        sender.setParameters(parameters).catch(()=>{});
+      }catch{}
+    }
     // resume: calling again for a share that is already running (the teacher's page keeps the same tile).
     async function connectShare(lesson,captured,resume){
       const usable=()=>active?.roomId===lesson.roomId&&captured.active&&(!resume||stream===captured);
@@ -1395,6 +1423,7 @@
         if(call!==media)return;
         if(state==='connected'||state==='completed'){
           linked=true;everLinked=true;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;cancelLater(dropTimer);dropTimer=null;
+          if(wantedQuality!=='full')applyQuality();
           if(stream===captured)status(sharingText());
         }else if(state==='disconnected'&&!dropTimer){
           // The browser gives up by itself only after a long while. If the picture is still cut off after a
