@@ -28,12 +28,12 @@
   // ---------- Toolbar tools <-> the lesson's own tool menu ----------
   // [toolbar kind, icon, name, value in the lesson's tool menu (when it differs)]
   const POINTERS=[['target','◎','Target'],['arrow','➤','Arrow'],['star','★','Star'],['heart','♥','Heart'],['paw','🐾','Paw print'],['sparkle','✦','Sparkle']];
-  const HIGHLIGHTS=[['highlight','🖍','Highlighter'],['box','▧','Highlight box']];
+  const HIGHLIGHTS=[['highlight','🖍','Highlighter'],['box','▨','Box highlighter']];
   // Each closed shape comes twice: an outline and a filled one (the filled one is the same tool, drawn filled with its color).
   // [toolbar kind, icon, name, value in the lesson's tool menu, filled?]
   const SHAPES=[['rect','▭','Rectangle','rectangle'],['rectf','▬','Filled rectangle','rectangle',true],['ellipse','◯','Circle','ellipse'],['ellipsef','⬤','Filled circle','ellipse',true],['triangle','△','Triangle','triangle'],['trianglef','▲','Filled triangle','triangle',true],['line','━','Line','line'],['arrow','➜','Arrow','pen-arrow']];
-  const HIGHLIGHT_SHAPES=[['highlight-rectangle','▧','Highlight rectangle'],['highlight-ellipse','◉','Highlight ellipse']];
-  const highlightShapes=()=>['pdf','whiteboard'].includes(B.lessonKind?.())?HIGHLIGHT_SHAPES:[];
+  const HIGHLIGHT_SHAPES=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
+  const highlightShapes=()=>['pdf','whiteboard','webpage'].includes(B.lessonKind?.())?HIGHLIGHT_SHAPES:[];
   const lessonShapes=()=>[...SHAPES.slice(0,2),...highlightShapes().slice(0,1),...SHAPES.slice(2,4),...highlightShapes().slice(1),...SHAPES.slice(4)];
   let shapeVariant='rect';
   const shapeNamed=(value,filled)=>SHAPES.find(kind=>valueOf(kind)===value&&(kind[4]===true)===filled);
