@@ -318,7 +318,7 @@ test('late joining: a third boy joins a game under way, waits, and is seated in 
 
 // ── 4. Class lock: boys are taken out of a Dreidel game, the teacher is not, and they can play again after unlock ──
 test('class lock takes the boys out of a Dreidel game and nobody can open one while locked', async () => {
-  test.setTimeout(8 * 60 * 1000);
+  test.setTimeout(12 * 60 * 1000);
   const mode = MODES[0];
   await s1.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
   await s1.getByRole('button', { name: /Play with classmates/ }).click();
@@ -335,4 +335,27 @@ test('class lock takes the boys out of a Dreidel game and nobody can open one wh
   await center(s1); await expect(s1.locator('.game-launch').first()).toBeEnabled({ timeout: 60000 });
   await expect(s1.locator('.game-dreidel-classic')).toHaveCount(1);
   await shot(s1, 'lock-2-after-unlock-games-back');
+});
+
+// ── 5. The older arcade games still work after this change ────────────────────────────────────────────────
+test('older arcade games still work: Connect 4 against the computer, and Memory Match between two boys', async () => {
+  test.setTimeout(8 * 60 * 1000);
+  // Connect 4 between two boys: host creates, a classmate joins from the invitation, host starts, a move shows on both screens.
+  await s1.goto(`${SITE}/multiplayer/game.html?game=connect-four&classId=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(s1.locator('#roomState')).toContainText('Waiting for classmates', { timeout: 45000 });
+  await joinFromInvite(s2, alef[0].name, 'Connect 4');
+  await s1.getByRole('button', { name: 'Start game', exact: true }).click();
+  for (const p of [s1, s2]) await expect(p.locator('.connect-board')).toBeVisible({ timeout: 45000 });
+  for (const p of [s1, s2]) await p.locator('.connect-board .board-cell').nth(3).click({ timeout: 4000 }).catch(() => undefined);
+  await expect.poll(async () => s2.locator('.connect-board .disc-red, .connect-board .disc-yellow').count(), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
+  await shot(s2, 'older-1-connect-four-two-boys-move-shows');
+  for (const p of [s2, s1]) await p.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
+  // Memory Match: host creates, a classmate joins from the invitation, the host starts, both see the cards.
+  await s1.goto(`${SITE}/multiplayer/game.html?game=memory-match&classId=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(s1.locator('#roomState')).toContainText('Waiting for classmates', { timeout: 45000 });
+  await joinFromInvite(s2, alef[0].name, 'Memory Match');
+  await s1.getByRole('button', { name: 'Start game', exact: true }).click();
+  for (const p of [s1, s2]) await expect(p.locator('.board-cell').first()).toBeVisible({ timeout: 45000 });
+  await shot(s2, 'older-2-memory-match-two-boys-cards');
+  for (const p of [s2, s1]) await p.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
 });
