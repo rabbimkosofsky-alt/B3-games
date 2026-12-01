@@ -308,9 +308,7 @@ test('late joining: a third boy joins a game under way, waits, and is seated in 
   await expect(s3.locator('#message')).toContainText('next round has started', { timeout: 30000 });
   await shot(s3, 'late-join-2-seated-in-next-round');
   await expect.poll(async () => (await chips(s3)).length, { timeout: 30000 }).toBeGreaterThanOrEqual(2);
-  await s3.getByRole('button', { name: 'Leave game' }).click().catch(() => undefined);
-  await s1.getByRole('button', { name: /Leave game|Browse other games/ }).first().click().catch(() => undefined);
-  await s2.getByRole('button', { name: /Leave game|Browse other games/ }).first().click().catch(() => undefined);
+  for (const p of [s3, s1, s2]) await p.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
 });
 
 // ── 4. Class lock: boys are taken out of a Dreidel game, the teacher is not, and they can play again after unlock ──
