@@ -11,7 +11,7 @@
   const Core=window.FTTSavedWorkCore,Saved=window.FTTSavedWork,M=window.FTTMyFilesCore;
   if(!Core||!Saved||!M)return;
   const {store,ui}=Saved,$=id=>document.getElementById(id);
-  const FA=window.FTTAnnotate;
+  const FA=window.FTTAnnotate,Fields=window.FTTWorksheetFields,Fill=window.FTTWorksheetFill;
   // A worksheet being filled in: this student's own PDF copy and their marks per page ({1:[mark,...],2:[...]}).
   let fill=null,allFiles=[],allSheets=[];
   const page={say(text){$('filesStatus').textContent=text||''},fail(error){$('filesStatus').textContent=Core.errorText(error)}};
@@ -358,7 +358,7 @@
         if(!Number.isInteger(number)||number<1||number>60||!Array.isArray(list))continue;
         marks[number]=list.slice(0,300).map(raw=>FA?.cleanItem(raw,{idPrefix:'s',maxPoints:400})).filter(Boolean);
       }
-      await openPdf(copy,{marks,filled:{id:file.id,name:file.name},sheetName:Core.cleanName(data.sheetName)||copy.name});
+      await openPdf(copy,{marks,answers:data.answers,filled:{id:file.id,name:file.name},sheetName:Core.cleanName(data.sheetName)||copy.name});
     }catch(error){page.fail(error)}
   }
   // The marks go on a layer over the page that is on the screen: the same drawing toolbar as a whiteboard.
@@ -369,17 +369,48 @@
     toolLabels:{select:['🖱️','Select','Click any of your marks to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them.',-1]},
     rect:()=>{const canvas=fill&&$('viewerPage').querySelector('canvas');if(!canvas)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
     getItems:()=>fill?.marks[pageNumber]||[],
-    setItems(list){if(!fill)return;fill.marks[pageNumber]=list;fill.dirty=true;$('viewerSave').textContent='💾 Save my worksheet'}};
+    setItems(list){if(!fill)return;fill.marks[pageNumber]=list;changed(pageNumber)}};
+  // The boxes the teacher put on the worksheet (typed answer, checkbox, drawing area) sit in a layer over the page.
+  // Answers are saved by themselves a moment after the student stops: there is nothing to remember to press.
   function startFiller(copy,options){
-    fill={copy,marks:options.marks||{},filled:options.filled||null,sheetName:options.sheetName||copy.name,dirty:false};
+    const fields=Fields?Fields.cleanFields(options.fields):[];
+    fill={copy,marks:options.marks||{},filled:options.filled||null,sheetName:options.sheetName||copy.name,dirty:false,rev:0,fields,
+      answers:Fields?Fields.cleanAnswers(options.answers,fields):{text:{},check:{},draw:{}},changedPages:new Set(),saving:false,again:false,failed:false,layer:null,
+      surface:fields.length?{...sheetSurface,defaultTool:'select'}:sheetSurface};
     if(!FA||!sheetSurface){page.say('The drawing tools could not load. Refresh the page and try again.');return}
-    $('viewerSave').hidden=false;$('viewerSave').disabled=false;$('viewerSave').textContent='💾 Save my worksheet';
-    FA.setRole('student');FA.push(sheetSurface);FA.setReason('whiteboard',true);
+    $('viewerSave').hidden=false;$('viewerSave').disabled=false;$('viewerSave').textContent=fill.filled?'✓ Saved':'💾 Save my worksheet';
+    if(fields.length&&Fill){
+      const holder=$('viewerPage');
+      fill.layer=Fill.createLayer({
+        rect:()=>{const canvas=holder.querySelector('canvas');if(!canvas)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
+        clip:()=>holder.getBoundingClientRect(),
+        onChange:field=>changed(field.page)
+      });
+    }
+    showProgress();
+    FA.setRole('student');FA.push(fill.surface);FA.setReason('whiteboard',true);
   }
   function stopFiller(){
     if(!fill)return;
-    fill=null;$('viewerSave').hidden=true;
-    if(FA&&sheetSurface){FA.release(sheetSurface);FA.setReason('whiteboard',false)}
+    const done=fill;fill=null;clearTimeout(autoTimer);
+    done.layer?.destroy();$('viewerSave').hidden=true;$('viewerProgress').hidden=true;
+    if(FA&&done.surface){FA.release(done.surface);FA.setReason('whiteboard',false)}
+  }
+  // "2 of 5 answered": only for a worksheet that has boxes.
+  function showProgress(){
+    const node=$('viewerProgress');
+    if(!fill||!fill.fields.length){node.hidden=true;return}
+    const p=Fields.progress(fill.fields,fill.answers);
+    node.hidden=false;node.textContent=p.done+' of '+p.total+' answered';
+    node.classList.toggle('mf-all-done',p.done===p.total);
+  }
+  // Something on this page changed (a mark or an answer): save by itself soon.
+  let autoTimer=0;
+  function changed(pageNo){
+    if(!fill)return;
+    fill.dirty=true;fill.rev+=1;fill.changedPages.add(pageNo);fill.failed=false;
+    $('viewerSave').textContent='● Saving soon…';showProgress();
+    clearTimeout(autoTimer);autoTimer=setTimeout(()=>{void saveFilled(true)},2500);
   }
   // A picture of one page with the student's marks on it (this is what the teacher sees).
   async function pagePicture(number){
@@ -388,26 +419,48 @@
     const ctx=canvas.getContext('2d',{alpha:false});
     await sheet.render({canvasContext:ctx,viewport}).promise;
     const W=canvas.width,H=canvas.height;
+    if(Fields&&fill.fields.length)Fields.drawAnswers(ctx,W,H,fill.fields,fill.answers,number);
     for(const item of fill.marks[number]||[])FA.drawItem(ctx,item,p=>[p.x*W,p.y*H],W);
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Core.plain('Could not make a picture of a page.')),'image/png'));
   }
-  // One click: the first save makes a new file named from the worksheet and the Hebrew date; later saves replace it.
-  async function saveFilled(){
+  // The first save makes a new file named from the worksheet and the Hebrew date; later saves replace it. A later save only
+  // makes new pictures for the pages that changed. quiet = the automatic save: no message over the page, just the button.
+  async function saveFilled(quiet){
     if(!fill||!pdf)return;
-    const button=$('viewerSave');button.disabled=true;page.say('Saving…');
+    if(fill.saving){fill.again=true;return}
+    const sheet=fill,button=$('viewerSave');
+    if(quiet===true&&!sheet.dirty)return;
+    sheet.saving=true;sheet.again=false;button.disabled=true;button.textContent='Saving…';
+    if(quiet!==true)page.say('Saving…');
+    const pagesNow=new Set(sheet.changedPages),rev=sheet.rev;
     try{
-      const pictures=[];
-      for(let number=1;number<=pdf.numPages;number+=1)pictures.push(await pagePicture(number));
-      const name=fill.filled?.name||Core.autoName({date:new Date(),lesson:fill.sheetName,existing:(await store.list()).map(file=>file.name)});
+      const first=!sheet.filled,pictures=[];
+      for(let number=1;number<=pdf.numPages;number+=1)pictures.push(first||pagesNow.has(number)?await pagePicture(number):null);
+      const name=sheet.filled?.name||Core.autoName({date:new Date(),lesson:sheet.sheetName,existing:(await store.list()).map(file=>file.name)});
       const marks={};
-      for(const [number,list] of Object.entries(fill.marks))if(list.length)marks[number]=list;
-      const data={version:1,kind:'worksheet',pdfId:fill.copy.id,sheetId:fill.copy.sheetId||'',sheetName:fill.sheetName,marks};
-      const id=await store.saveWorksheet({id:fill.filled?.id,name,folderId:validTarget(),data,pictures,sheetId:fill.copy.sheetId,subject:fill.copy.subject||''});
-      fill.filled={id,name};fill.dirty=false;
-      page.say('Saved as "'+name+'" in My files.');button.textContent='✓ Saved';
-    }catch(error){page.fail(error)}finally{button.disabled=false}
+      for(const [number,list] of Object.entries(sheet.marks))if(list.length)marks[number]=list;
+      const data={version:1,kind:'worksheet',pdfId:sheet.copy.id,sheetId:sheet.copy.sheetId||'',sheetName:sheet.sheetName,marks,...(sheet.fields.length?{answers:sheet.answers}:{})};
+      const id=await store.saveWorksheet({id:sheet.filled?.id,name,folderId:validTarget(),data,pictures,sheetId:sheet.copy.sheetId,subject:sheet.copy.subject||''});
+      sheet.filled={id,name};
+      // Anything changed while this was saving stays marked, so the next save picks it up.
+      if(sheet.rev===rev){sheet.changedPages.clear();sheet.dirty=false}else sheet.dirty=true;
+      if(fill===sheet){
+        button.textContent=sheet.dirty?'● Saving soon…':'✓ Saved';
+        if(quiet!==true)page.say('Saved as "'+name+'" in My files.');
+      }
+    }catch(error){
+      sheet.failed=true;
+      if(fill===sheet){button.textContent='⚠ Not saved: try again';page.fail(error)}
+    }finally{
+      sheet.saving=false;
+      if(fill===sheet){
+        button.disabled=false;
+        // More changes came in while this one was being saved: save those too.
+        if(sheet.dirty&&!sheet.failed){clearTimeout(autoTimer);autoTimer=setTimeout(()=>{void saveFilled(true)},800)}
+      }
+    }
   }
-  $('viewerSave').addEventListener('click',saveFilled);
+  $('viewerSave').addEventListener('click',()=>{if(!fill)return;fill.dirty=true;void saveFilled()});
   // A drawing tool covers the page, so the mouse wheel over it scrolls the page (when it is zoomed in).
   document.addEventListener('wheel',event=>{
     if(!fill||!event.target.closest)return;
@@ -427,7 +480,7 @@
       const data=new Uint8Array(await (await store.readPdf(file)).arrayBuffer());
       const loaded=await reader.getDocument({data,isEvalSupported:false,enableXfa:false}).promise.catch(()=>{throw Core.plain('This PDF could not be opened.')});
       closePdf();pdf=loaded;current=file;
-      if(fillOptions)startFiller(file,fillOptions);
+      if(fillOptions)startFiller(file,{...fillOptions,fields:Fields?Fields.readFields(data):[]});
       // Use whichever is newer: the place kept in this browser, or the place saved with the file.
       let local=null;try{local=Core.readPosition(localStorage,placeKey(file))}catch(_){}
       const resume=local&&local.at>=file.placeAt?local:{page:file.lastPage,zoom:file.zoom};
@@ -455,6 +508,7 @@
     if(token!==drawToken)return;
     holder.replaceChildren(canvas);
     FA?.refresh();
+    if(fill?.layer){fill.layer.show(fill.fields,fill.answers,pageNumber);showProgress()}
     $('viewerCount').textContent='Page '+pageNumber+' of '+pdf.numPages;$('viewerZoom').textContent=Math.round(zoom*100)+'%';
     $('viewerPrevious').disabled=pageNumber<=1;$('viewerNext').disabled=pageNumber>=pdf.numPages;
   }
@@ -480,8 +534,12 @@
     stopFiller();
     pdf=null;current=null;$('viewer').hidden=true;$('viewerPage').replaceChildren();
   }
-  $('viewerBack').addEventListener('click',()=>{
-    if(fill?.dirty&&!confirm('You have not saved your worksheet yet. Leave without saving?'))return;
+  $('viewerBack').addEventListener('click',async()=>{
+    // Save what is waiting first. Only if that fails is the student asked.
+    if(fill?.dirty){
+      clearTimeout(autoTimer);await saveFilled();
+      if(fill?.dirty&&!confirm('Your worksheet could not be saved yet. Leave without saving?'))return;
+    }
     closePdf();refresh();
   });
   $('viewerPrevious').addEventListener('click',()=>move(pageNumber-1,zoom));
@@ -489,13 +547,15 @@
   $('viewerZoomOut').addEventListener('click',()=>move(pageNumber,zoom/1.25));
   $('viewerZoomIn').addEventListener('click',()=>move(pageNumber,zoom*1.25));
   document.addEventListener('keydown',event=>{
-    if(!pdf||event.target.closest('input,select,dialog[open]'))return;
+    if(!pdf||event.target.closest('input,textarea,select,dialog[open]'))return;
     if(event.key==='ArrowRight'||event.key==='PageDown'){event.preventDefault();move(pageNumber+1,zoom)}
     else if(event.key==='ArrowLeft'||event.key==='PageUp'){event.preventDefault();move(pageNumber-1,zoom)}
   });
   let resizeTimer=0;
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(draw,150)});
   window.addEventListener('pagehide',savePlace);
+  window.addEventListener('beforeunload',event=>{if(fill?.dirty){event.preventDefault();event.returnValue=''}});
+  $('viewerPage').addEventListener('scroll',()=>fill?.layer?.reposition(),{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlace()});
 
   refresh();

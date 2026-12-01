@@ -196,11 +196,16 @@
       const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),problem=Core.sizeProblem('whiteboard',blob.size,false);
       if(problem)throw Core.plain(problem);
       if(!pictures?.length||pictures.length>60)throw Core.plain('The worksheet pictures could not be made, so it was not saved. Try again.');
+      // A null picture means "this page did not change since the last save": its old picture stays (only when saving over a file).
+      if(!id&&pictures.some(picture=>!picture))throw Core.plain('The worksheet pictures could not be made, so it was not saved. Try again.');
       const fitted=[];
-      for(const picture of pictures){const small=await fitPicture(picture);if(!small)throw Core.plain('A page picture could not be made small enough, so the worksheet was not saved.');fitted.push(small)}
+      for(const picture of pictures){
+        if(!picture){fitted.push(null);continue}
+        const small=await fitPicture(picture);if(!small)throw Core.plain('A page picture could not be made small enough, so the worksheet was not saved.');fitted.push(small);
+      }
       if(!id){await checkRoom(me);id=Core.newId()}
       const folder=firebase.storage().ref(me.prefix);
-      for(let index=0;index<fitted.length;index+=1)await folder.child(index?id+'-p'+(index+1)+'.png':Core.objectName(id,'png')).put(fitted[index],{contentType:'image/png'});
+      for(let index=0;index<fitted.length;index+=1)if(fitted[index])await folder.child(index?id+'-p'+(index+1)+'.png':Core.objectName(id,'png')).put(fitted[index],{contentType:'image/png'});
       await folder.child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'whiteboard',folderId,worksheet:true,pages:fitted.length,sheetId,subject,fromTeacher:true,savedAt:Date.now()})});
       return id;
     }
@@ -615,7 +620,48 @@
         }
       }catch(error){view.fail(error)}
     },'main'));
+    // A filled-in worksheet can be marked: its pages open on the teacher's whiteboard, where the usual pen, shapes and text
+    // write ticks and comments. The whiteboard saves itself in the teacher's own files, so the marked copy is kept there.
+    if(file.worksheet&&window.ClassPointerPdf?.importWhiteboard){
+      const mark=button('✏️ Mark',async()=>{
+        mark.disabled=true;mark.textContent='Opening…';
+        try{await markWorksheet(file,studentId,studentName)}
+        catch(error){mark.textContent='✏️ Mark';mark.disabled=false;alert(Core.errorText(error))}
+      });
+      mark.title='Open this worksheet on your whiteboard to write ticks and comments on it';
+      row.append(mark);
+    }
     return row;
+  }
+  // The student's page pictures become the pages of a lesson whiteboard (one picture per page, nothing drawn yet) and open
+  // for the teacher to write on. Nothing is sent to the student and nothing in the student's file changes.
+  async function markWorksheet(file,studentId,studentName){
+    const Pdf=window.ClassPointerPdf,pages=Math.max(1,Math.min(20,file.pages||1)),ratio=Pdf.boardRatio?.()||9/16,out=[];
+    for(let number=1;number<=pages;number+=1){
+      const url=(await studentFilesCall({action:'picture',studentId,fileId:number>1?file.id+'-p'+number:file.id})).url;
+      let blob;
+      try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw 0;blob=await response.blob()}catch(_){throw Core.plain(OFFLINE)}
+      const bitmap=await createImageBitmap(blob);
+      let width=Math.min(1100,bitmap.width),data='';
+      for(let attempt=0;attempt<5;attempt+=1,width=Math.round(width*.8)){
+        const canvas=document.createElement('canvas');canvas.width=width;canvas.height=Math.max(1,Math.round(width*bitmap.height/bitmap.width));
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        data=canvas.toDataURL('image/jpeg',.86);
+        if(data.length<=600000)break;
+      }
+      // The whole page fits the board: full height, centred, in the page's own shape.
+      const aspect=bitmap.height/bitmap.width,w=Math.min(1,ratio/aspect);
+      out.push({pictures:[{data,x:(1-w)/2,y:0,w,h:1}],strokes:[]});
+      try{bitmap.close()}catch(_){}
+    }
+    for(const open of document.querySelectorAll('dialog[open]'))try{open.close()}catch(_){}
+    const ok=await Pdf.importWhiteboard({version:2,kind:'lesson-whiteboard',current:0,pages:out});
+    if(!ok)throw Core.plain('The whiteboard could not open this worksheet. Close what is on screen and try again.');
+    // Red pen, so the marks stand out from the student's blue writing.
+    const tool=document.getElementById('teacherTool'),color=document.getElementById('teacherColor');
+    if(tool&&tool.value!=='pen'){tool.value='pen';tool.dispatchEvent(new Event('change',{bubbles:true}))}
+    if(color){color.value='#c62828';color.dispatchEvent(new Event('change',{bubbles:true}))}
+    toast('Marking the worksheet of '+studentName+'. Write ticks and comments with the pen. It saves itself in your files.',9000);
   }
   async function showStudentFiles(panel,ui){
     panel.replaceChildren(h('p','ftt-saved-note','Loading students…'));
