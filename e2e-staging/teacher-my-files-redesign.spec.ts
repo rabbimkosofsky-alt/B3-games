@@ -23,7 +23,8 @@ let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const answers = new WeakMap<Page, string>();
 const contexts: BrowserContext[] = [];
-test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
+// Close each test's windows at once: two windows on one teacher account take the lesson over from each other.
+test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
 
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -177,10 +178,12 @@ test('Send to students starts the usual preview; Rename and Delete work from the
   await card.getByRole('button', { name: '📤 Send to students' }).click();
   await expect(teacher.getByText(/Send to every|Every student|every whiteboard/i).first()).toBeVisible({ timeout: 45000 });
   await shot(teacher, 'send-to-students-preview');
-  await teacher.keyboard.press('Escape');
-  await teacher.getByRole('button', { name: /^Cancel|Close|✕/ }).first().click().catch(() => undefined);
+  await teacher.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(teacher.getByText('Send to every whiteboard?')).toBeHidden({ timeout: 15000 });
+  await teacher.waitForTimeout(500);
 
-  await openMyFiles(teacher, 'My whiteboards');
+  const dialog2 = (await dialogOf(teacher).isVisible().catch(() => false)) ? dialogOf(teacher) : await openMyFiles(teacher, 'My whiteboards');
+  await expect(dialog2).toBeVisible();
   const target = cardOf(teacher, words);
   await target.getByRole('button', { name: 'More actions' }).click();
   answers.set(teacher, words + ' renamed');
