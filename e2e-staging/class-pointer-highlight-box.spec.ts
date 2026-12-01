@@ -143,6 +143,7 @@ test('student: Highlight box on the shared board, yellow by default, seen by the
   await teacher.evaluate(() => (window as any).ClassPointerRoster.setAll('highlight'));
   const overlay = student.locator('#fttTeacherLessonOverlay');
   await expect(overlay).toBeVisible({ timeout: 90000 });
+  await expect.poll(async () => (await overlay.evaluate(el => !!(el.querySelector('video') as HTMLVideoElement | null)?.srcObject)), { timeout: 90000 }).toBe(true);
   const button = overlay.locator('button[title="Highlight box"]');
   await expect(button).toBeVisible({ timeout: 60000 });
   await shot(student, 'student-has-highlight-box-tool');

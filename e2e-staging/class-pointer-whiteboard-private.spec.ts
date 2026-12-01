@@ -92,7 +92,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   await shot(teacher, 'teacher-whiteboard-private-label-and-show-button');
 
   // Write on it while it is private.
-  await teacher.keyboard.press('p').catch(() => undefined);
+  await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
   const stage = teacher.locator('#stage');
   const box = (await stage.boundingBox())!;
   const draw = async (dy: number) => {
@@ -213,6 +213,7 @@ test('saved board and pasted image open private', async ({ browser }) => {
   const { teacher, student } = await teacherAndStudent(browser);
   await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
+  await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
   const box = (await teacher.locator('#stage').boundingBox())!;
   await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
   for (let i = 1; i <= 10; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + (i % 3) * 8);
@@ -230,6 +231,7 @@ test('saved board and pasted image open private', async ({ browser }) => {
   await expect(teacher.locator('#cpSourcePicker')).toBeVisible({ timeout: 30000 });
   await teacher.evaluate(async (data) => { await (window as any).ClassPointerPdf.importWhiteboard(data); }, saved);
   await expectPrivate(teacher, student, 'saved board', /Close whiteboard/);
+  expect(marks).toBeGreaterThan(0);
   expect(await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBeGreaterThanOrEqual(marks);
   await shot(teacher, 'saved-board-reopened-private');
 });
@@ -269,6 +271,7 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   await modes.getByRole('button', { name: 'Whiteboard' }).click();
   await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
   await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true');
+  await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
   const box = (await teacher.locator('#stage').boundingBox())!;
   await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
   for (let i = 1; i <= 10; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + (i % 3) * 8);
@@ -295,6 +298,7 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   await modes.getByRole('button', { name: 'Whiteboard' }).click();
   await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true', { timeout: 30000 });
   await expectPrivate(teacher, student, 'restored board', /Close whiteboard/);
+  expect(marks).toBeGreaterThan(0);
   expect(await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBeGreaterThanOrEqual(marks);
   await shot(teacher, 'mode-switch-board-back-with-work-private');
 
