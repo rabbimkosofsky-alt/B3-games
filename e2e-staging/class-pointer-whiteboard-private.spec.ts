@@ -61,7 +61,7 @@ async function signInStudent(page: Page, account: { name: string; passcode: stri
   await page.locator('#studentNameInput').fill(account.name);
   await page.locator('#classPinInput').fill(account.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: /Temp Test/ });
+  const pick = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
