@@ -46,15 +46,22 @@ const PAGES = [
   '/class-gallery/index.html',
 ];
 
-// No pencil button, no drawing layer, and the toolbar script was never even loaded.
-async function expectNoPencil(page: Page, label: string) {
-  const state = await page.evaluate(() => ({
-    pencil: Array.from(document.querySelectorAll('.fa-pencil')).filter(el => (el as HTMLElement).offsetParent !== null || getComputedStyle(el).position === 'fixed').length,
-    root: !!document.getElementById('fttAnnotate'),
-    loaded: !!(window as any).FTTAnnotate,
-    scripts: Array.from(document.scripts).filter(s => /annotation-toolbar\.js/.test(s.src)).length,
-  }));
-  expect(state, label + ' still has the drawing toolbar or pencil').toEqual({ pencil: 0, root: false, loaded: false, scripts: 0 });
+// Nothing a person could see or click: no pencil button, no drawing toolbar. (A student's page may keep Class Pointer's
+// toolbar script loaded but completely hidden, ready for a whiteboard; a teacher's ordinary page must not even load it.)
+async function expectNoPencil(page: Page, label: string, opts: { notLoaded?: boolean } = {}) {
+  const state = await page.evaluate(() => {
+    const shown = (el: Element | null) => { if (!el) return false; const r = (el as HTMLElement).getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const root = document.getElementById('fttAnnotate');
+    return {
+      pencilVisible: Array.from(document.querySelectorAll('.fa-pencil')).filter(shown).length,
+      toolbarVisible: Array.from(document.querySelectorAll('#fttAnnotate .fa-tool, #fttAnnotate .fa-bar')).filter(shown).length,
+      rootHidden: !root || (root as HTMLElement).hidden || !shown(root) || getComputedStyle(root).display === 'none',
+      loaded: !!(window as any).FTTAnnotate,
+    };
+  });
+  expect(state.pencilVisible, label + ': a pencil button is visible').toBe(0);
+  expect(state.toolbarVisible, label + ': drawing tools are visible').toBe(0);
+  if (opts.notLoaded) expect(state.loaded, label + ': the drawing toolbar script was loaded').toBe(false);
 }
 
 async function signInTeacher(page: Page) {
@@ -77,17 +84,26 @@ async function signInStudent(page: Page) {
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 
-const canvasSignature = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll('canvas')).map(c => { try { return c.toDataURL().length + ':' + c.toDataURL().slice(-60); } catch (_) { return 'x'; } }).join('|'));
+// The biggest visible board canvas on the page (the whiteboard), as a box to draw on.
+const biggestCanvas = (page: Page, selector = 'canvas') => page.evaluate((sel) => {
+  const list = Array.from(document.querySelectorAll(sel)).map(c => c.getBoundingClientRect()).filter(r => r.width > 300 && r.height > 200);
+  list.sort((a, b) => b.width * b.height - a.width * a.height);
+  const r = list[0];
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
+}, selector);
+
+// A picture of the board area, to see that drawing really changed what is on screen.
+const boardPicture = (page: Page, box: { x: number; y: number; width: number; height: number }) => page.screenshot({ clip: box }).then(b => b.toString('base64'));
 
 test('teacher: no floating pencil on any ordinary page (the teacher quick bar is still there)', async ({ browser }) => {
   const teacher = await newPage(browser);
   await signInTeacher(teacher);
   for (const p of PAGES) {
-    await teacher.goto(SITE + p, { waitUntil: 'domcontentloaded' });
+    await teacher.goto(SITE + p + (p === '/' || /teacher-home/.test(p) ? '' : '?class=' + CLASS), { waitUntil: 'domcontentloaded' });
     // The quick bar of round teacher buttons is how we know the teacher tools finished loading (this is where the pencil used to come from).
     if (p !== '/') await expect(teacher.locator('#fttTeacherClassBtn, .ftt-teacher-bar, #fttTeacherBar').first()).toBeAttached({ timeout: 45000 }).catch(() => undefined);
     await teacher.waitForTimeout(5000);
-    await expectNoPencil(teacher, 'teacher ' + p);
+    await expectNoPencil(teacher, 'teacher ' + p, { notLoaded: true });
     if (p === '/' || p === '/weekly-quiz/index.html') await shot(teacher, 'teacher-no-pencil' + p.replace(/\W+/g, '-'));
   }
 });
@@ -118,15 +134,13 @@ test('Class Pointer: the teacher whiteboard drawing tools still work, and the st
   const pen = teacher.locator('#fttAnnotate .fa-tool[data-tool="pen"]');
   await expect(pen).toBeVisible({ timeout: 30000 });
   await pen.click();
-  const stage = teacher.locator('#stage canvas:visible').first();
-  await expect(stage).toBeVisible({ timeout: 30000 });
-  const before = await canvasSignature(teacher);
-  const box = (await stage.boundingBox())!;
+  const box = await biggestCanvas(teacher);
+  const before = await boardPicture(teacher, box);
   await teacher.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
   await teacher.mouse.down();
   await teacher.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 12 });
   await teacher.mouse.up();
-  await expect.poll(() => canvasSignature(teacher), { timeout: 15000 }).not.toBe(before);
+  await expect.poll(() => boardPicture(teacher, box), { timeout: 15000 }).not.toBe(before);
   await shot(teacher, 'class-pointer-teacher-whiteboard-pen-drawing');
 
   // Student: signs in, the teacher opens Student Whiteboards, and the student's own toolbar draws on the student's board.
@@ -136,14 +150,13 @@ test('Class Pointer: the teacher whiteboard drawing tools still work, and the st
   const studentPen = student.locator('#fttAnnotate .fa-tool[data-tool="pen"]');
   await expect(studentPen).toBeVisible({ timeout: 30000 });
   await studentPen.click();
-  const board = student.locator('#myBoard canvas').first();
-  const studentBefore = await canvasSignature(student);
-  const sbox = (await board.boundingBox())!;
+  const sbox = await biggestCanvas(student, '#myBoard canvas');
+  const studentBefore = await boardPicture(student, sbox);
   await student.mouse.move(sbox.x + sbox.width * 0.2, sbox.y + sbox.height * 0.3);
   await student.mouse.down();
   await student.mouse.move(sbox.x + sbox.width * 0.5, sbox.y + sbox.height * 0.6, { steps: 12 });
   await student.mouse.up();
-  await expect.poll(() => canvasSignature(student), { timeout: 15000 }).not.toBe(studentBefore);
+  await expect.poll(() => boardPicture(student, sbox), { timeout: 15000 }).not.toBe(studentBefore);
   await shot(student, 'class-pointer-student-whiteboard-pen-drawing');
   await shot(teacher, 'class-pointer-teacher-sees-student-boards');
 });
