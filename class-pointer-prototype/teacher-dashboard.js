@@ -124,7 +124,7 @@ function init(){
  const intro=el('p','cp-guide-intro','Students who are signed in to Fun Torah Tools connect by themselves. They do not need a link and do not need to leave the activity they are on.');
  const steps=el('ol','cp-guide-steps');
  for(const [head,text] of [
-  ['Show your lesson','In My screen, pick what to teach from: Share my screen, a PDF, a webpage or a whiteboard. Every student in this class sees it right away. Your pointer and drawing tools are in the white toolbar on the left. ➖ Hide shrinks it to a pencil button.'],
+  ['Show your lesson','In My screen, pick what to teach from: Share my screen, a PDF, a webpage or a whiteboard. It opens private, only you see it, until you press Show to students. A shared screen starts when you press Share my screen. Your pointer and drawing tools are in the white toolbar on the left. ➖ Hide shrinks it to a pencil button.'],
   ['Let students point or draw on it','Click the big yellow Students button (top bar, or on the white toolbar in full screen). For Everyone, or for one student, choose Nothing, Pointer, + Highlight or + Pen. Each student’s pointer shows their name.'],
   ['See your students’ screens','Click Student screens. Each student gets a blue Share My Screen button. They click it and choose Entire Screen. Their screen appears here as a tile, and the list on top shows who has not shared yet.'],
   ['Point or draw on a student’s screen','Click a student’s screen to open it large. Choose 👆 Point or ✏️ Pen. They see your marks on their own screen. 🧽 Clear takes them off.'],
@@ -417,7 +417,7 @@ function init(){
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
  function boardOpen(){return docOpen()&&!!window.ClassPointerPdf?.isBoardOpen?.()}
- function boardShared(){return boardOpen()&&!!window.ClassPointerPdf?.isBoardShared?.()}
+ function boardShared(){return docOpen()&&!!window.ClassPointerPdf?.isBoardShared?.()}
  let closingBoard=false;
  /* Close whiteboard: save it to My files first (the automatic save), then close it. If it could not be saved, ask before losing it. */
  async function closeBoard(){
@@ -539,14 +539,14 @@ function init(){
  const shareLabel=el('span','cp-board-share-label'),shareBtn=el('button','cp-board-share-btn');shareBtn.type='button';shareBtn.id='cpBoardShareBtn';
  shareBar.append(shareLabel,shareBtn);stage?.append(shareBar);
  for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel'])shareBar.addEventListener(type,e=>e.stopPropagation());
- shareBtn.addEventListener('click',()=>{const pdf=window.ClassPointerPdf;if(!pdf?.isBoardOpen?.())return;pdf.shareBoard(!pdf.isBoardShared());syncShareBar()});
+ shareBtn.addEventListener('click',()=>{const pdf=window.ClassPointerPdf;if(!pdf?.isDocOpen?.())return;pdf.shareBoard(!pdf.isBoardShared());syncShareBar()});
  function syncShareBar(){
-  const open=boardOpen(),shared=boardShared();
+  const open=docOpen(),shared=boardShared();
   shareBar.hidden=!open;if(!open)return;
   shareBar.classList.toggle('cp-board-private',!shared);shareBar.classList.toggle('cp-board-live',shared);
-  shareLabel.textContent=shared?'Students can see this board':'🔒 Private — only you can see this';
+  shareLabel.textContent=shared?'Students can see this':'🔒 Private — only you can see this';
   shareBtn.textContent=shared?'Stop sharing':'Show to students';
-  shareBtn.title=shared?'Stop showing it to students. The board stays open for you with all your work.':'Start showing this whiteboard to the whole class';
+  shareBtn.title=shared?'Stop showing it to students. It stays open for you with all your work.':'Start showing this to the whole class';
  }
  document.addEventListener('classpointer:board-share',()=>{syncShareBar();syncLive()});
  let wasLive=false;
@@ -561,10 +561,10 @@ function init(){
   document.body.classList.toggle('cp-is-live',isLive);
   pickerCard.hidden=isLive||boards||panel.hidden;
   liveWrap.hidden=!isLive;
-  const isBoard=boardOpen();
-  live.textContent=isBoard&&!boardShared()?'Private whiteboard':'Live: '+(docOpen()?(isBoard?'Whiteboard':lastDoc):'Shared screen');
-  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isBoard?'Close whiteboard':'Stop '+(docOpen()?(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'sharing my screen')));
-  stopBtn.title=isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':'Stop what students are watching (PDF, webpage or shared screen)';
+  const isBoard=boardOpen(),isDoc=docOpen();
+  live.textContent=isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
+  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isBoard?'Close whiteboard':isDoc?'Close '+(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'Stop sharing my screen'));
+  stopBtn.title=isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':isDoc?'Close this and stop showing it to students':'Stop sharing your screen with the students';
   syncShareBar();
   syncHint();
   syncReminder(isLive&&((boardShared())||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());
