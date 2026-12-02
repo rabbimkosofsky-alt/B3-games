@@ -1,0 +1,491 @@
+// Work types in the browser: the teacher's item editors (builder) and the student's / reviewer's item views (work page).
+import {esc, $, $$, attempt, toast} from "../ui.mjs";
+import {builderSections} from "../views/builder.mjs";
+import {workSections} from "../views/work.mjs";
+import {wordList, words, splitDibur} from "../texts.mjs";
+import {wordsMarkup} from "../text-view.mjs";
+import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
+  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList} from "./core.mjs";
+
+// ---------- tagging session: one item at a time paints spans on a word container ----------
+// style: box | highlight | circle. cats: [{id, label, color, badge?}]. get() -> {spans, stops?}; set(next) saves.
+let session = null;
+export function endSession() { session?.destroy(); session = null; for (const b of $$("[data-cat].on")) b.classList.remove("on"); }
+export function startSession(opts) {
+  endSession();
+  session = new Session(opts);
+  return session;
+}
+export function paint(container, {style, cats, spans = [], stops = [], key = null, keyStops = null}) {
+  for (const el of container.querySelectorAll(".w,.sp")) {
+    el.className = el.classList.contains("w") ? "w" : "sp";
+    el.removeAttribute("data-badge"); el.style.removeProperty("--c");
+  }
+  const byId = id => container.querySelector(`.w[data-w="${CSS.escape(id)}"]`);
+  const color = Object.fromEntries(cats.map(c => [c.id, c]));
+  for (const s of spans) {
+    const els = s.words.map(byId).filter(Boolean);
+    els.forEach((el, i) => {
+      el.classList.add("tg", `tg-${style}`); el.style.setProperty("--c", color[s.cat]?.color ?? "#64748b");
+      if (i === 0) { el.classList.add("tg-s"); if (color[s.cat]?.badge) el.dataset.badge = color[s.cat].badge; if (s.speaker && SPEAKER_ICONS[s.speaker]) el.dataset.badge = SPEAKER_ICONS[s.speaker]; }
+      if (i === els.length - 1) el.classList.add("tg-e");
+      const sp = el.nextElementSibling;
+      if (i < els.length - 1 && sp?.classList.contains("sp")) { sp.classList.add("tg", `tg-${style}`); sp.style.setProperty("--c", color[s.cat]?.color ?? "#64748b"); }
+    });
+  }
+  for (const id of stops) byId(id)?.classList.add("stop");
+  if (key) {
+    const k = catByWord(key), mine = catByWord(spans);
+    for (const id of new Set([...k.keys(), ...mine.keys()])) byId(id)?.classList.add(k.get(id) === mine.get(id) ? "ok" : "bad");
+  }
+  if (keyStops) {
+    const ks = new Set(keyStops);
+    for (const id of stops) byId(id)?.classList.add(ks.has(id) ? "ok-stop" : "bad-stop");
+    for (const id of ks) if (!stops.includes(id)) byId(id)?.classList.add("missing-stop");
+  }
+}
+class Session {
+  constructor({container, style, cats, get, set, editable = true, key = null, keyStops = null, label = ""}) {
+    Object.assign(this, {container, style, cats, get, set, editable, key, keyStops, label, cat: cats[0]?.id ?? null, anchor: null, down: null, dragged: false});
+    this.order = [...container.querySelectorAll(".w")].map(el => el.dataset.w);
+    this.onDown = e => { const w = e.target.closest?.(".w"); if (!w || !this.editable || !container.contains(w)) return; this.down = w.dataset.w; };
+    this.onUp = e => {
+      const w = e.target.closest?.(".w"); if (!w || !this.down || !container.contains(w)) return;
+      if (w.dataset.w !== this.down && !["erase", "stop", "pick"].includes(this.cat)) { this.complete(this.down, w.dataset.w); this.dragged = true; }
+      this.down = null;
+    };
+    this.onClick = e => {
+      const w = e.target.closest?.(".w"); if (!w || !this.editable || !container.contains(w)) return;
+      e.preventDefault();
+      if (this.dragged) { this.dragged = false; return; }
+      const id = w.dataset.w, cur = this.get();
+      if (this.cat === "erase") { this.set({...cur, spans: removeWord(cur.spans, id), stops: (cur.stops ?? []).filter(x => x !== id)}); this.render(); return; }
+      if (this.cat === "stop") { const st = new Set(cur.stops ?? []); st.has(id) ? st.delete(id) : st.add(id); this.set({...cur, stops: this.order.filter(x => st.has(x))}); this.render(); return; }
+      if (this.cat === "pick") { this.onPick?.(id, w.textContent); return; }
+      if (!this.anchor) { this.anchor = id; this.render(); return; }
+      this.complete(this.anchor, id);
+    };
+    container.addEventListener("pointerdown", this.onDown);
+    container.addEventListener("pointerup", this.onUp);
+    container.addEventListener("click", this.onClick);
+    container.classList.add("tagging");
+    window.FTTAnnotate?.select?.("pointer");
+    this.render();
+  }
+  complete(a, b) {
+    const ws = range(this.order, a, b);
+    this.anchor = null;
+    if (!ws.length) return this.render();
+    const cur = this.get();
+    this.set({...cur, spans: addSpan(cur.spans, {cat: this.cat, words: ws})});
+    this.render();
+  }
+  setCat(cat) { this.cat = cat; this.anchor = null; this.render(); }
+  render() {
+    const cur = this.get();
+    paint(this.container, {style: this.style, cats: this.cats, spans: cur.spans ?? [], stops: cur.stops ?? [], key: this.key, keyStops: this.keyStops});
+    if (this.anchor) this.container.querySelector(`.w[data-w="${CSS.escape(this.anchor)}"]`)?.classList.add("tg-anchor");
+  }
+  destroy() {
+    this.container.removeEventListener("pointerdown", this.onDown);
+    this.container.removeEventListener("pointerup", this.onUp);
+    this.container.removeEventListener("click", this.onClick);
+    this.container.classList.remove("tagging");
+    paint(this.container, {style: this.style, cats: this.cats});
+  }
+}
+
+const chips = (cats, extra = []) => `<div class="chips" role="group">${[...cats, ...extra].map(c => `<button type="button" class="cat-chip" data-cat="${esc(c.id)}" style="--c:${esc(c.color ?? "#475569")}">${c.badge ? `<b>${esc(c.badge)}</b> ` : ""}${esc(c.label)}</button>`).join("")}</div>`;
+const ERASE = {id: "erase", label: "Erase", color: "#475569"};
+const hint = `<p class="muted small">Tap the first word, then the last word (or drag across them).</p>`;
+const questionCats = item => (item.config?.questions ?? []).map((q, i) => ({id: q.id, label: q.prompt ? `${i + 1}. ${q.prompt}` : `Question ${i + 1}`, color: QUESTION_COLORS[i % QUESTION_COLORS.length], badge: String(i + 1)}));
+const textPage = state => state.content?.page ?? null;
+function rashiItems(state) {
+  const t = state.content?.text; if (!t) return [];
+  return (t.commentaries.find(c => c.name === "Rashi")?.items ?? []).map((c, i) => ({...c, i})).filter(c => c.segment >= state.content.from && c.segment <= state.content.to);
+}
+function rashiBlock(state, item) {
+  const c = rashiItems(state).find(x => x.i === +item.config?.comment) ?? rashiItems(state)[0];
+  if (!c) return `<p class="muted">This passage has no Rashi.</p>`;
+  return `<div class="rashi-work text-like" dir="rtl" lang="he">${words(c.he).map((w, i) => `<span class="w" data-w="r:${i}">${esc(w)}</span>`).join('<span class="sp"> </span>')}</div>`;
+}
+
+// ---------- student / reviewer views ----------
+const VIEW = {
+  typed(item, ctx) {
+    return {html: `<textarea rows="3" maxlength="4000" data-typed ${ctx.editable ? "" : "disabled"} aria-label="Your answer">${esc(ctx.answer.text ?? "")}</textarea>
+      ${ctx.reviewing && item.key?.answer ? `<p class="key">Teacher's answer: ${esc(item.key.answer)}</p>` : ""}`,
+      mount(el) { el.querySelector("[data-typed]")?.addEventListener("input", e => ctx.save({...ctx.answer, text: e.target.value})); }};
+  },
+  select(item, ctx) { return spanView(item, ctx, {style: "box", cats: questionCats(item), list: true}); },
+  rashi(item, ctx) { return spanView(item, ctx, {style: "box", cats: RASHI_CATS, inline: rashiBlock(ctx.state, item)}); },
+  trope(item, ctx) {
+    return spanView(item, ctx, {style: "circle", cats: [{id: "group", label: "Connect words", color: "#0f766e"}], stops: true,
+      get: a => ({spans: a.groups ?? [], stops: a.stops ?? []}), put: v => ({groups: v.spans, stops: v.stops}),
+      key: k => ({spans: k?.groups ?? [], stops: k?.stops ?? []})});
+  },
+  quote(item, ctx) {
+    const cats = QUOTE_CATS.map(c => ({...c, badge: item.config?.icons ? (c.id === "quote" ? "🗣️" : "📜") : null}));
+    if (item.config?.mode !== "boxes") return spanView(item, ctx, {style: "highlight", cats});
+    // Boxes mode: for each pasuk, tap a word, then tap the Quote or Narration box.
+    const t = ctx.state.content?.text, from = ctx.state.content?.from ?? 0, to = ctx.state.content?.to ?? 0;
+    let picked = null;
+    const html = () => {
+      const mine = catByWord(ctx.answer.spans);
+      const segs = [];
+      for (let s = from; s <= to && t; s++) {
+        const ws = words(t.segments[s].he).map((w, i) => ({id: `${s}:${i}`, w}));
+        const chip = x => `<button type="button" class="wchip${picked === x.id ? " on" : ""}" data-pick="${x.id}">${esc(x.w)}</button>`;
+        segs.push(`<div class="qboxes" dir="rtl" lang="he"><div class="pool">${ws.filter(x => !mine.get(x.id)).map(chip).join(" ") || "<small>✓</small>"}</div>
+          ${QUOTE_CATS.map(c => `<div class="qbox" data-box="${c.id}" style="--c:${c.color}"><small dir="ltr">${c.id === "quote" && item.config?.icons ? "🗣️ " : c.id === "narration" && item.config?.icons ? "📜 " : ""}${c.label}</small>${ws.filter(x => mine.get(x.id) === c.id).map(chip).join(" ")}</div>`).join("")}</div>`);
+      }
+      return segs.join("");
+    };
+    return {html: `<div class="qwrap">${html()}</div>`, mount(el) {
+      const wrap = el.querySelector(".qwrap");
+      wrap.onclick = e => {
+        if (!ctx.editable) return;
+        const p = e.target.closest("[data-pick]"), box = e.target.closest("[data-box]");
+        if (p && !(box && picked && picked !== p.dataset.pick)) { picked = picked === p.dataset.pick ? null : p.dataset.pick; if (p.closest("[data-box]") && picked) { ctx.save({...ctx.answer, spans: removeWord(ctx.answer.spans, picked)}); picked = null; } wrap.innerHTML = html(); return; }
+        if (box && picked) { ctx.save({...ctx.answer, spans: addSpan(ctx.answer.spans, {cat: box.dataset.box, words: [picked]})}); picked = null; wrap.innerHTML = html(); }
+      };
+    }};
+  },
+  amdat(item, ctx) {
+    const rows = item.config?.rows ?? [];
+    const cells = ctx.answer.cells ?? [];
+    let target = null;
+    return {html: `<div class="table-wrap"><table class="amdat" dir="rtl" lang="he"><caption>${esc(item.config?.header ?? "")}</caption>
+      <thead><tr><th></th>${AMDAT_COLS.map(c => `<th>${c.he}<small dir="ltr">${c.en}</small></th>`).join("")}</tr></thead>
+      <tbody>${rows.map((r, ri) => `<tr><th>${esc(r.label ?? "")}</th>${AMDAT_COLS.map((c, ci) => `<td><textarea rows="2" data-cell="${ri}:${ci}" dir="auto" ${ctx.editable ? "" : "disabled"} aria-label="${esc(r.label ?? `Row ${ri + 1}`)} ${c.en}">${esc(cells[ri]?.[ci] ?? "")}</textarea>
+        ${ctx.editable && textPage(ctx.state) ? `<button type="button" class="btn ghost small" data-from-text="${ri}:${ci}" title="Choose the words from the text">⇠ from text</button>` : ""}
+        ${ctx.reviewing && item.key?.cells?.[ri]?.[ci]?.text ? `<p class="key">${esc(item.key.cells[ri][ci].text)}</p>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="muted small" data-pick-hint hidden>Tap the first and last word in the Mishna for this box.</p>`,
+    mount(el) {
+      const put = (ri, ci, v) => { const next = (ctx.answer.cells ?? []).map(r => [...(r ?? [])]); while (next.length <= ri) next.push([]); next[ri][ci] = v; ctx.save({...ctx.answer, cells: next}); };
+      el.addEventListener("input", e => { const c = e.target.closest("[data-cell]"); if (c) { const [ri, ci] = c.dataset.cell.split(":").map(Number); put(ri, ci, c.value); } });
+      el.addEventListener("click", e => {
+        const b = e.target.closest("[data-from-text]"); if (!b) return;
+        target = b.dataset.fromText.split(":").map(Number);
+        el.querySelector("[data-pick-hint]").hidden = false;
+        let tmp = {spans: []};
+        const s = startSession({container: textPage(ctx.state), style: "highlight", cats: [{id: "take", label: "Take words", color: "#fde047"}], get: () => tmp, set: v => {
+          tmp = v; const ws = v.spans.at(-1)?.words ?? [];
+          const txt = ws.map(id => textPage(ctx.state).querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? "").join(" ");
+          const ta = el.querySelector(`[data-cell="${target.join(":")}"]`); ta.value = (ta.value ? ta.value + " " : "") + txt; put(target[0], target[1], ta.value);
+          el.querySelector("[data-pick-hint]").hidden = true; setTimeout(endSession, 400);
+        }});
+        s.setCat("take");
+        textPage(ctx.state)?.scrollIntoView({behavior: "smooth", block: "start"});
+      });
+    }};
+  },
+  wordbox(item, ctx) {
+    const boxes = item.config?.words ?? [];
+    const ans = ctx.answer.boxes ?? {};
+    const active = {};
+    const html = () => boxes.map((b, bi) => {
+      const a = ans[b.word] ?? {}, parts = a.parts ?? Array.from({length: b.count}, () => []);
+      const used = new Set(parts.flat().map(t => t.id ?? t));
+      const tiles = wordboxTiles(b.text, b.extra ?? 3, bi + 7);
+      const keyBox = ctx.reviewing ? item.key?.boxes?.find(k => k.word === b.word) : null;
+      return `<div class="wordbox" data-box="${esc(b.word)}">
+        <div class="wb-row wb-1" dir="rtl" lang="he">${esc(b.text)}</div>
+        <div class="wb-row wb-2" dir="rtl" lang="he">${parts.map((p, pi) => `<button type="button" class="wb-slot${(active[b.word] ?? 0) === pi ? " on" : ""}" data-slot="${pi}" aria-label="Part ${pi + 1}">${p.map(t => `<span class="tile" data-back="${esc(t.id)}">${esc(t.t)}</span>`).join("") || "&nbsp;"}</button>`).join("")}</div>
+        ${ctx.editable ? `<div class="wb-tiles" dir="rtl" lang="he">${tiles.filter(t => !used.has(t.id)).map(t => `<button type="button" class="tile" data-tile="${esc(t.id)}" data-t="${esc(t.t)}">${esc(t.t)}</button>`).join("")}</div>` : ""}
+        <div class="wb-row wb-3" dir="rtl">${parts.map((_, pi) => `<input data-meaning="${pi}" dir="auto" value="${esc(a.meanings?.[pi] ?? "")}" placeholder="meaning" aria-label="Meaning of part ${pi + 1}" ${ctx.editable ? "" : "disabled"}>`).join("")}</div>
+        <div class="wb-row wb-4"><input data-whole dir="auto" value="${esc(a.whole ?? "")}" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word" ${ctx.editable ? "" : "disabled"}></div>
+        ${keyBox ? `<p class="key" dir="rtl">${esc(keyBox.parts.join(" | "))} — ${esc(keyBox.meanings.join(" | "))} — ${esc(keyBox.whole)}</p>` : ""}
+      </div>`;
+    }).join("");
+    return {html: `<p class="muted small">Tap a box in the second row, then tap letters to put them in it. Tap a letter in a box to take it out.</p><div class="wordboxes">${html()}</div>`, mount(el) {
+      const wrap = el.querySelector(".wordboxes");
+      const write = (word, patch) => { ans[word] = {...(ans[word] ?? {}), ...patch}; ctx.save({...ctx.answer, boxes: {...ans}}); };
+      wrap.addEventListener("click", e => {
+        if (!ctx.editable) return;
+        const box = e.target.closest("[data-box]"); if (!box) return;
+        const word = box.dataset.box, b = boxes.find(x => x.word === word);
+        const parts = (ans[word]?.parts ?? Array.from({length: b.count}, () => [])).map(p => [...p]);
+        const tile = e.target.closest("[data-tile]"), back = e.target.closest("[data-back]"), slot = e.target.closest("[data-slot]");
+        if (back) { for (const p of parts) { const i = p.findIndex(t => t.id === back.dataset.back); if (i >= 0) p.splice(i, 1); } write(word, {parts}); }
+        else if (tile) { parts[active[word] ?? 0].push({id: tile.dataset.tile, t: tile.dataset.t}); write(word, {parts}); }
+        else if (slot) active[word] = +slot.dataset.slot;
+        else return;
+        wrap.innerHTML = html();
+      });
+      wrap.addEventListener("input", e => {
+        const box = e.target.closest("[data-box]"); if (!box) return;
+        const word = box.dataset.box, a = ans[word] ?? {};
+        if (e.target.dataset.meaning != null) { const m = [...(a.meanings ?? [])]; m[+e.target.dataset.meaning] = e.target.value; write(word, {meanings: m}); }
+        if (e.target.hasAttribute("data-whole")) write(word, {whole: e.target.value});
+      });
+    }};
+  }
+};
+
+// Shared view for the word-marking types.
+export function spanView(item, ctx, {style, cats, inline = null, list = false, stops = false, get = a => ({spans: a.spans ?? []}), put = v => ({spans: v.spans}), key = k => ({spans: k?.spans ?? [], stops: k?.stops})}) {
+  const extra = [...(stops ? [{id: "stop", label: "🛑 Stop", color: "#dc2626"}] : []), ERASE];
+  return {
+    html: `${inline ?? ""}${ctx.editable ? `${chips(cats, extra)}${hint}` : `<button type="button" class="btn small" data-show>Show on the text</button>`}
+      ${list ? "" : ""}`,
+    mount(el) {
+      const container = () => inline ? el.querySelector(".rashi-work") : textPage(ctx.state);
+      const k = ctx.reviewing && item.key ? key(item.key) : null;
+      const begin = cat => {
+        const c = container(); if (!c) return toast("This work needs a Chumash, Mishnayos or Gemara text.", "error");
+        const s = startSession({container: c, style, cats, editable: ctx.editable, get: () => get(ctx.answer), set: v => ctx.save({...ctx.answer, ...put(v)}),
+          key: k ? k.spans : null, keyStops: k && stops ? k.stops : null});
+        if (cat) s.setCat(cat);
+        for (const b of $$("[data-cat]", el)) b.classList.toggle("on", b.dataset.cat === cat);
+        ctx.onActivate?.();
+      };
+      el.addEventListener("click", e => {
+        const chip = e.target.closest("[data-cat]");
+        if (chip) begin(chip.dataset.cat);
+        if (e.target.closest("[data-show]")) begin(null);
+      });
+      // Inline blocks (Rashi) always show their marks (with the comparison when reviewing). Marks on the shared text show on request.
+      if (inline) queueMicrotask(() => { const c = container(); if (c) paint(c, {style, cats, ...get(ctx.answer), key: k?.spans ?? null, keyStops: k && stops ? k.stops : null}); });
+    }
+  };
+}
+
+workSections.push({id: "items", order: 10, async render(state) {
+  const items = state.assignment.items ?? [];
+  if (!items.length) return null;
+  const el = document.createElement("section");
+  el.className = "items";
+  const reviewing = state.mode === "teacher";
+  const grade = state.submission.grade;
+  el.innerHTML = `<h2>Questions and work</h2>${items.map((item, i) => {
+    const g = reviewing ? gradeItem(item, state.answers[item.id] ?? {}) : grade?.items?.find(x => x.id === item.id);
+    const showScore = g && (reviewing || state.submission.status === "returned_marked");
+    return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span><span aria-hidden="true">${TYPES[item.type]?.icon ?? ""}</span>
+      <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong>${item.prompt ? `<small>${esc(TYPES[item.type]?.label ?? "")}</small>` : ""}</div>
+      ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}</header>
+      <div class="item-body"></div></article>`;
+  }).join("")}`;
+  const views = [];
+  for (const item of items) {
+    const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
+    const ctx = {state, item, editable: state.editable, reviewing, get answer() { return state.answers[item.id] ?? {}; },
+      save(v) { state.setAnswer(item.id, v); }, onActivate() { for (const c of $$(".item.active", el)) c.classList.remove("active"); card.classList.add("active"); }};
+    const v = (VIEW[item.type] ?? extraViews[item.type])?.(item, ctx);
+    if (!v) continue;
+    card.querySelector(".item-body").innerHTML = v.html;
+    views.push(() => v.mount?.(card.querySelector(".item-body")));
+  }
+  queueMicrotask(() => views.forEach(f => f()));
+  return {el, destroy: endSession, update(st) {
+    // Live: refresh scores and the active marks while the teacher watches.
+    for (const item of items) {
+      const s = el.querySelector(`[data-item="${CSS.escape(item.id)}"] .score`);
+      if (s) { const g = gradeItem(item, st.submission.answers?.[item.id] ?? {}); s.textContent = `${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}`; }
+    }
+    Object.assign(state.answers, st.submission.answers ?? {});
+    session?.render();
+  }};
+}});
+export const extraViews = {};
+export const extraEditors = {};
+const fmt = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
+
+// ---------- builder: questions and work types ----------
+const newId = () => crypto.randomUUID().slice(0, 8);
+const DEFAULTS = {
+  typed: () => ({config: {}, key: {answer: "", keywords: ""}}),
+  select: () => ({config: {questions: [{id: "q" + newId(), prompt: ""}]}, key: {spans: []}}),
+  quote: () => ({config: {mode: "highlight", icons: true}, key: {spans: []}}),
+  amdat: state => ({config: {header: state.content?.text ? `${state.content.text.heTitle}` : "", rows: [{label: ""}, {label: ""}]}, key: {cells: [[{}, {}, {}, {}], [{}, {}, {}, {}]]}}),
+  wordbox: () => ({config: {words: []}, key: {boxes: []}}),
+  rashi: state => ({config: {comment: rashiItems(state)[0]?.i ?? 0}, key: {spans: []}}),
+  trope: () => ({config: {level: 2}, key: {groups: [], stops: []}})
+};
+export const itemDefaults = DEFAULTS;
+
+const EDIT = {
+  typed(item) {
+    return {html: `<label>Teacher's answer <input data-k="answer" value="${esc(item.key?.answer ?? "")}"></label>
+      <label>Keywords that earn credit (comma separated) <input data-k="keywords" value="${esc(item.key?.keywords ?? "")}"></label>`};
+  },
+  select(item, st) {
+    const qs = item.config.questions;
+    return {html: `<ol class="qlist">${qs.map((q, i) => { const n = (item.key.spans ?? []).filter(s => s.cat === q.id).reduce((t, s) => t + s.words.length, 0);
+      return `<li><span class="dot" style="--c:${QUESTION_COLORS[i % QUESTION_COLORS.length]}">${i + 1}</span><input data-q="${esc(q.id)}" value="${esc(q.prompt)}" placeholder="Question ${i + 1}" aria-label="Question ${i + 1}">
+        <button type="button" class="btn small cat-chip" data-cat="${esc(q.id)}" style="--c:${QUESTION_COLORS[i % QUESTION_COLORS.length]}">Mark answer${n ? ` (${n} words)` : ""}</button>
+        <button type="button" class="btn ghost small" data-delq="${esc(q.id)}" aria-label="Remove question ${i + 1}">✕</button></li>`; }).join("")}</ol>
+      <div class="row wrap"><button type="button" class="btn ghost small" data-addq>＋ Add question</button><button type="button" class="btn ghost small" data-cat="erase">Erase</button></div>${hint}`,
+    keyView: {style: "box", cats: questionCats(item)}};
+  },
+  quote(item) {
+    const quotes = (item.key.spans ?? []).map((s, i) => ({...s, i})).filter(s => s.cat === "quote");
+    return {html: `<div class="row wrap"><label>Mode <select data-c="mode"><option value="highlight">Highlight the words</option><option value="boxes"${item.config.mode === "boxes" ? " selected" : ""}>Drag words into boxes</option></select></label>
+      <label class="pill"><input type="checkbox" data-c="icons"${item.config.icons ? " checked" : ""}> Show person and scroll icons</label></div>
+      ${chips(QUOTE_CATS, [ERASE])}${hint}
+      ${quotes.length ? `<p class="small">Who is speaking:</p><ul class="speakers">${quotes.map(q => `<li><span dir="rtl" lang="he">${esc(q.words.length)} words</span>
+        <select data-speaker="${q.i}">${["", ...Object.keys(SPEAKER_ICONS)].map(k => `<option value="${k}"${q.speaker === k ? " selected" : ""}>${k ? `${SPEAKER_ICONS[k]} ${k}` : "icon…"}</option>`).join("")}</select>
+        <input data-who="${q.i}" value="${esc(q.who ?? "")}" placeholder="name (for mastery)" aria-label="Speaker name"></li>`).join("")}</ul>` : ""}`,
+    keyView: {style: "highlight", cats: QUOTE_CATS}};
+  },
+  amdat(item) {
+    const rows = item.config.rows;
+    return {html: `<label>Header <input data-c="header" dir="rtl" value="${esc(item.config.header ?? "")}" placeholder="מסכת שבת פרק א, משנה ה"></label>
+      <div class="table-wrap"><table class="amdat edit" dir="rtl"><thead><tr><th>Row</th>${AMDAT_COLS.map(c => `<th>${c.he}<small dir="ltr">${c.en}</small></th>`).join("")}<th></th></tr></thead>
+      <tbody>${rows.map((r, ri) => `<tr><td><input data-row="${ri}" value="${esc(r.label ?? "")}" placeholder="e.g. בית שמאי" dir="auto"></td>${AMDAT_COLS.map((_, ci) => { const k = item.key.cells?.[ri]?.[ci] ?? {};
+        return `<td><input data-cell="${ri}:${ci}" value="${esc(k.text ?? "")}" placeholder="answer" dir="auto"><input data-kw="${ri}:${ci}" value="${esc(keywordList(k.keywords).join(", "))}" placeholder="keywords" dir="auto"></td>`; }).join("")}
+        <td><button type="button" class="btn ghost small" data-delrow="${ri}" aria-label="Remove row">✕</button></td></tr>`).join("")}</tbody></table></div>
+      <button type="button" class="btn ghost small" data-addrow>＋ Add row</button>`};
+  },
+  wordbox(item) {
+    return {html: `<button type="button" class="btn small cat-chip" data-cat="pick" style="--c:#0f766e">Choose words in the text</button><p class="muted small">Tap words in the text to add or remove wordboxes. The parts and meanings are a suggestion (placeholder for the AI guess); check and fix them.</p>
+      ${(item.key.boxes ?? []).map((b, bi) => { const cfg = item.config.words.find(w => w.word === b.word) ?? {};
+        return `<div class="wb-edit card"><div class="row between"><strong dir="rtl" lang="he" class="he-word">${esc(b.text)}</strong>${b.suggested ? `<span class="chip warn">Suggested: check it</span>` : ""}<button type="button" class="btn ghost small" data-delbox="${bi}" aria-label="Remove">✕</button></div>
+          <label>Parts, right to left (comma) <input data-b="${bi}:parts" dir="rtl" value="${esc(b.parts.join(", "))}"></label>
+          <label>Meaning of each part (comma) <input data-b="${bi}:meanings" value="${esc(b.meanings.join(", "))}"></label>
+          <label>Meaning of the whole word <input data-b="${bi}:whole" value="${esc(b.whole ?? "")}"></label>
+          <label>Extra letters to choose from <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div>`; }).join("")}`};
+  },
+  rashi(item, st) {
+    const list = rashiItems(st);
+    return {html: `<label>Which Rashi <select data-c="comment">${list.map(c => `<option value="${c.i}"${+item.config.comment === c.i ? " selected" : ""}>${esc(splitDibur(c.he).dibur || words(c.he).slice(0, 4).join(" "))}</option>`).join("")}</select></label>
+      ${rashiBlock(st, item)}${chips(RASHI_CATS, [ERASE])}${hint}`, inline: true, keyView: {style: "box", cats: RASHI_CATS}};
+  },
+  trope(item) {
+    return {html: `<div class="row wrap"><label>Stops to mark <select data-c="level">${Object.entries(TROPE_LEVELS).map(([k, v]) => `<option value="${k}"${+item.config.level === +k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+      <button type="button" class="btn small" data-suggest-trope>Fill in from the trope marks</button></div>
+      ${chips([{id: "group", label: "Connect words", color: "#0f766e"}], [{id: "stop", label: "🛑 Stop", color: "#dc2626"}, ERASE])}
+      <p class="muted small">${(item.key.stops ?? []).length} stops, ${(item.key.groups ?? []).length} groups in the key.</p>`,
+    keyView: {style: "circle", cats: [{id: "group", label: "Group", color: "#0f766e"}], get: k => ({spans: k.groups ?? [], stops: k.stops ?? []}), put: v => ({groups: v.spans, stops: v.stops})}};
+  }
+};
+
+builderSections.push({id: "items", order: 10, async render(state) {
+  const el = document.createElement("section");
+  el.className = "items-editor";
+  const a = () => state.assignment;
+  const redraw = () => { endSession(); draw(); };
+  // Finished questions fold to one line (tap to open and edit), so the next one is easy to reach.
+  const folded = new Set((a().items ?? []).map(i => i.id));
+  const summary = item => {
+    const t = item.prompt?.trim() || (item.type === "select" ? item.config?.questions?.map(q => q.prompt).filter(Boolean).join(" · ") : "") || "";
+    return t ? esc(t.length > 90 ? t.slice(0, 90) + "…" : t) : `<span class="muted">No question written yet</span>`;
+  };
+  function draw() {
+    const items = a().items ?? [], hasText = a().source?.kind === "text";
+    el.innerHTML = `<h2>Questions and work</h2>
+      <label>Where questions appear <select data-layout><option value="below">Below the material</option><option value="side"${a().layout === "side" ? " selected" : ""}>On the side</option></select></label>
+      ${items.map((item, i) => { const f = state.editable && folded.has(item.id); return `<article class="item card${f ? " folded" : ""}" data-item="${esc(item.id)}"><header>
+        <button type="button" class="fold" data-fold aria-expanded="${!f}" aria-label="${f ? "Open" : "Fold"} question ${i + 1}">${f ? "▸" : "▾"}</button>
+        <span class="num">${i + 1}</span><span aria-hidden="true">${TYPES[item.type]?.icon ?? ""}</span>
+        <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
+        ${f ? `<button type="button" class="btn ghost small" data-fold>Edit</button>` : `<button type="button" class="btn ghost small" data-move="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn ghost small" data-move="1" aria-label="Move down" ${i < items.length - 1 ? "" : "disabled"}>↓</button>`}
+        <button type="button" class="btn ghost small" data-del aria-label="Delete">🗑</button></header>
+        ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label><div class="item-edit"></div>
+          <div class="row end"><button type="button" class="btn small" data-fold>✓ Done with this question</button></div>` : `<p>${esc(item.prompt ?? "")}</p>`}</article>`; }).join("")}
+      ${state.editable ? `<div class="add-item"><label>Add <select data-add><option value="">Choose a kind of question…</option>${Object.entries({...TYPES, ...extraTypes}).map(([k, t]) => `<option value="${k}" ${t.needsText && !hasText ? "disabled" : ""}>${t.icon} ${esc(t.label)}${t.needsText && !hasText ? " (needs a text)" : ""}</option>`).join("")}</select></label>
+        ${hasText ? "" : `<p class="muted small">Choose a Chumash, Mishnayos or Gemara text as the material to use the word-marking kinds.</p>`}</div>` : ""}`;
+    if (!state.editable) return;
+    for (const item of items) {
+      const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
+      if (folded.has(item.id)) continue;
+      const ed = (EDIT[item.type] ?? extraEditors[item.type])?.(item, state);
+      if (!ed) continue;
+      card.querySelector(".item-edit").innerHTML = ed.html;
+      card._ed = ed;
+      ed.mount?.(card.querySelector(".item-edit"), {item, save, redraw, state});
+    }
+  }
+  const itemOf = node => a().items.find(i => i.id === node.closest("[data-item]")?.dataset.item);
+  const save = () => { for (const it of a().items ?? []) for (const h of syncHooks) h(it, state); state.update({items: a().items}); };
+  el.addEventListener("change", e => {
+    if (e.target.matches("[data-layout]")) { state.update({layout: e.target.value}); toast("Saved. Students see the new layout."); return; }
+    if (e.target.matches("[data-add]")) {
+      const type = e.target.value; if (!type) return;
+      const def = (DEFAULTS[type] ?? extraDefaults[type])(state);
+      for (const it of a().items ?? []) folded.add(it.id);
+      a().items = [...(a().items ?? []), {id: "i" + newId(), type, prompt: "", ...def}];
+      save(); redraw(); el.querySelector(".item:last-of-type")?.scrollIntoView({block: "nearest"}); return;
+    }
+    const item = itemOf(e.target); if (!item) return;
+    const c = e.target.dataset.c;
+    if (c) { item.config[c] = e.target.type === "checkbox" ? e.target.checked : e.target.value; save(); if (c === "comment") { item.key.spans = []; redraw(); } return; }
+    if (e.target.dataset.speaker != null) { item.key.spans[+e.target.dataset.speaker].speaker = e.target.value; save(); }
+  });
+  el.addEventListener("input", e => {
+    const item = itemOf(e.target); if (!item) return;
+    const t = e.target;
+    if (t.matches("[data-prompt]")) item.prompt = t.value;
+    else if (t.dataset.k) item.key[t.dataset.k] = t.value;
+    else if (t.dataset.q) item.config.questions.find(q => q.id === t.dataset.q).prompt = t.value;
+    else if (t.dataset.who != null) item.key.spans[+t.dataset.who].who = t.value;
+    else if (t.dataset.c === "header") item.config.header = t.value;
+    else if (t.dataset.row != null) item.config.rows[+t.dataset.row].label = t.value;
+    else if (t.dataset.cell || t.dataset.kw) {
+      const [ri, ci] = (t.dataset.cell ?? t.dataset.kw).split(":").map(Number);
+      item.key.cells[ri] ??= [{}, {}, {}, {}]; item.key.cells[ri][ci] = {...item.key.cells[ri][ci], [t.dataset.cell ? "text" : "keywords"]: t.value};
+    } else if (t.dataset.b) {
+      const [bi, field] = t.dataset.b.split(":"), b = item.key.boxes[+bi];
+      if (field === "extra") { const w = item.config.words.find(x => x.word === b.word); if (w) w.extra = Math.max(0, Math.min(8, +t.value || 0)); }
+      else if (field === "whole") b.whole = t.value;
+      else { b[field] = t.value.split(",").map(x => x.trim()).filter(Boolean); b.suggested = false; if (field === "parts") { const w = item.config.words.find(x => x.word === b.word); if (w) w.count = b.parts.length; } }
+    } else return;
+    save();
+  });
+  el.addEventListener("click", e => {
+    const item = itemOf(e.target); if (!item) return;
+    const card = e.target.closest("[data-item]");
+    const items = a().items, i = items.indexOf(item);
+    if (e.target.closest("[data-fold]") || (card.classList.contains("folded") && e.target.closest("[data-fold-title]"))) {
+      if (folded.has(item.id)) { folded.delete(item.id); } else folded.add(item.id);
+      redraw(); el.querySelector(`[data-item="${CSS.escape(item.id)}"]`)?.scrollIntoView({block: "nearest"}); return;
+    }
+    if (e.target.closest("[data-del]")) { if (!confirm("Delete this question?")) return; a().items = items.filter(x => x !== item); save(); redraw(); return; }
+    const mv = e.target.closest("[data-move]");
+    if (mv) { const j = i + +mv.dataset.move; [items[i], items[j]] = [items[j], items[i]]; save(); redraw(); return; }
+    if (e.target.closest("[data-addq]")) { item.config.questions.push({id: "q" + newId(), prompt: ""}); save(); redraw(); return; }
+    const dq = e.target.closest("[data-delq]");
+    if (dq) { item.config.questions = item.config.questions.filter(q => q.id !== dq.dataset.delq); item.key.spans = item.key.spans.filter(s => s.cat !== dq.dataset.delq); save(); redraw(); return; }
+    if (e.target.closest("[data-addrow]")) { item.config.rows.push({label: ""}); item.key.cells.push([{}, {}, {}, {}]); save(); redraw(); return; }
+    const dr = e.target.closest("[data-delrow]");
+    if (dr) { item.config.rows.splice(+dr.dataset.delrow, 1); item.key.cells.splice(+dr.dataset.delrow, 1); save(); redraw(); return; }
+    const db = e.target.closest("[data-delbox]");
+    if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
+    if (e.target.closest("[data-suggest-trope]")) {
+      const c = state.content; if (!c?.text) return;
+      const s = suggestTrope(wordList(c.text, c.from, c.to), +item.config.level || 2);
+      item.key = {groups: s.groups, stops: s.stops}; save(); toast(`Filled in ${s.stops.length} stops from the trope marks. Adjust them if needed.`); redraw(); return;
+    }
+    const chip = e.target.closest("[data-cat]");
+    if (chip) {
+      const ed = card._ed;
+      if (chip.dataset.cat === "pick") {
+        // Wordbox: tap words to add or remove a box.
+        const s = startSession({container: textPage(state), style: "box", cats: [{id: "pick", color: "#0f766e"}], get: () => ({spans: item.config.words.map(w => ({cat: "pick", words: [w.word]}))}), set: () => {}});
+        s.setCat("pick");
+        s.onPick = (id, text) => {
+          const k = item.key.boxes.findIndex(b => b.word === id);
+          if (k >= 0) { item.key.boxes.splice(k, 1); item.config.words = item.config.words.filter(w => w.word !== id); }
+          else { const sug = suggestWordbox(text); item.key.boxes.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), ...sug}); item.config.words.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), count: sug.parts.length, extra: 3}); }
+          save(); draw(); s.render(); el.querySelector(`[data-item="${CSS.escape(item.id)}"] [data-cat=pick]`)?.classList.add("on");
+        };
+        chip.classList.add("on");
+        return;
+      }
+      const kv = ed?.keyView; if (!kv) return;
+      const container = ed.inline ? card.querySelector(".rashi-work") : textPage(state);
+      if (!container) return toast("Choose a text as the material first.", "error");
+      const get = kv.get ?? (k => ({spans: k.spans ?? []})), put = kv.put ?? (v => ({spans: v.spans}));
+      const s = startSession({container, style: kv.style, cats: kv.cats, get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); }});
+      s.setCat(chip.dataset.cat);
+      for (const b of $$("[data-cat]", card)) b.classList.toggle("on", b === chip);
+    }
+  });
+  draw();
+  // The material changed (for example a text was chosen): the word-marking kinds can now be added.
+  return {el, destroy: endSession, refresh: redraw};
+}});
+export const extraTypes = {};
+// Called before every save of the items (rebuild what students see from the answer key).
+export const syncHooks = [];
+export const extraDefaults = {};

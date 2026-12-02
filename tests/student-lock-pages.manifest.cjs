@@ -57,6 +57,7 @@ const EXEMPT_PAGES = {
   "assignment-center/teacher.html": "teacher",
   "chayus-meter/teacher.html": "teacher",
   "chayus-meter/teacher-preview.html": "fictional teacher layout preview, no student data",
+  "classroom/index.html": "fictional-data preview of the Classroom (no sign-in, no student data yet); becomes a student page with its lock feature when it is wired to sign-in",
   "chazara/teacher.html": "teacher",
   "live-test/teacher.html": "teacher",
   "class-dashboard/index.html": "teacher dashboard",
