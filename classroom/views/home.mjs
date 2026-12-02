@@ -1,13 +1,13 @@
 // Classroom home: four top options, Recently assigned, and the Student messages side panel.
 // Students get their own home: assignments for their class and a panel to message their teacher.
-import {esc, $, $$, attempt, toast, statusChip, SOURCE_ICONS} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, statusChip, SOURCE_ICONS, lineIcon} from "../ui.mjs";
 import {STATUS_LABELS, dueLabel, relativeTime} from "../model.mjs";
 
 const OPTIONS = [
-  ["make", "📝", "Make an assignment", "Open the assignment builder"],
-  ["assign", "📤", "Assign an assignment", "Pick one from your library and give it to a class"],
-  ["library", "📚", "Library", "Folders, assignments and student work"],
-  ["whiteboard", "🧑‍🏫", "Whiteboard", "Draw and teach; saved to your library"]
+  ["make", lineIcon('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>'), "Make an assignment", "Open the assignment builder"],
+  ["assign", lineIcon('<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>'), "Assign an assignment", "Pick one from your library and give it to a class"],
+  ["library", lineIcon('<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 10h18"/>'), "Library", "Folders, assignments and student work"],
+  ["whiteboard", lineIcon('<rect x="3.5" y="4.5" width="17" height="12" rx="1.8"/><path d="M7 12.5l3-3 2.5 2.5L17 8"/><path d="M12 16.5V20M8.5 20h7"/>'), "Whiteboard", "Draw and teach; saved to your library"]
 ];
 
 export default async function home(ctx, root) {

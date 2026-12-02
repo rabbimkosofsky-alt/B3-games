@@ -41,7 +41,16 @@ export function dialog({title, body, ok = "OK", cancel = "Cancel", danger = fals
 
 export const fmtDate = iso => iso ? new Date(iso).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "";
 export const fmtDateTime = iso => iso ? new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
-export const SOURCE_ICONS = {pdf: "📄", image: "🖼️", blank: "⬜", pptx: "📊", text: "📜", none: "🧩"};
+// Line icons in the green design (the same drawing style as Class Pointer): one color, drawn with strokes.
+export const lineIcon = d => `<svg class="ln" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+export const SOURCE_ICONS = {
+  pdf: lineIcon('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'),
+  image: lineIcon('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20 16l-5-5-8 8"/>'),
+  blank: lineIcon('<rect x="3.5" y="4.5" width="17" height="12" rx="1.8"/><path d="M12 16.5V20M8.5 20h7"/>'),
+  pptx: lineIcon('<rect x="3.5" y="4.5" width="17" height="12" rx="1.8"/><path d="M8 13V10M12 13V8M16 13v-2"/><path d="M12 16.5V20"/>'),
+  text: lineIcon('<path d="M6 4h10a2 2 0 012 2v14l-4-2.5L10 20H6a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M8 9h6M8 12.5h5"/>'),
+  none: lineIcon('<path d="M9 4h6v3a2 2 0 104 0v0h1v6h-3a2 2 0 100 4h3v3H4v-6h3a2 2 0 100-4H4V4h5z"/>')
+};
 export const statusChip = (status, labels) => `<span class="chip st-${esc(status)}">${esc(labels[status] ?? status)}</span>`;
 
 export function debounce(fn, ms) {

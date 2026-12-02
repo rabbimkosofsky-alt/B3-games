@@ -1,0 +1,92 @@
+/* The Classroom in the green design of Class Pointer (the "Class Pointer mockup", 2026-11-30).
+   Loaded after classroom.css: it changes the colors and the shared pieces (top bar, tabs, cards, buttons, inputs,
+   the drawing toolbar), so every page follows. Colors are the same as class-pointer-prototype/cp-theme.css. */
+:root{
+  --cp-green:#2f7d4f;--cp-green-dark:#24603d;--cp-green-soft:#eaf4ee;--cp-ink:#1d2a23;--cp-sub:#66756d;--cp-line:#e2e8e4;
+  --cp-canvas:#f4f6f4;--cp-dots:#d3dbd6;--cp-card-shadow:0 1px 2px #1028180d,0 12px 32px #10281814;--cp-font:system-ui,"Segoe UI",sans-serif;
+  /* the Classroom's own names for them */
+  --ink:var(--cp-ink);--muted:var(--cp-sub);--line:var(--cp-line);--bg:var(--cp-canvas);--card:#fff;
+  --accent:var(--cp-green);--accent-soft:var(--cp-green-soft);--radius:20px;
+  font-family:var(--cp-font)
+}
+body{background:radial-gradient(circle,var(--cp-dots) 1.1px,transparent 1.4px) 0 0/22px 22px,var(--cp-canvas)}
+a{color:var(--cp-green-dark)}
+
+/* ---------- Top bar: white band, logo tile, the Classroom pill, tabs in a grey track ---------- */
+.cr-top{gap:16px;padding:12px max(2vw,18px);background:#fff;border-bottom:1px solid var(--cp-line);box-shadow:0 1px 0 #10281808}
+.cr-brand{gap:10px}
+.cr-brand>span:first-child{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--cp-green);color:#fff;font-size:0}
+.cr-brand>span:first-child::before{content:"";width:24px;height:24px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5C4 5.1 5.1 4 6.5 4H12v15H6.5A2.5 2.5 0 0 0 4 21.5z'/%3E%3Cpath d='M20 6.5C20 5.1 18.9 4 17.5 4H12v15h5.5a2.5 2.5 0 0 1 2.5 2.5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5C4 5.1 5.1 4 6.5 4H12v15H6.5A2.5 2.5 0 0 0 4 21.5z'/%3E%3Cpath d='M20 6.5C20 5.1 18.9 4 17.5 4H12v15h5.5a2.5 2.5 0 0 1 2.5 2.5z'/%3E%3C/svg%3E") center/contain no-repeat}
+.cr-brand>span:last-child{display:flex;align-items:center;padding:8px 14px;border-radius:12px;background:var(--cp-green-soft)}
+.cr-brand strong{font-size:15px;font-weight:600;color:var(--cp-green-dark)}
+.cr-brand small{display:none!important}
+#cr-nav{flex:0 1 auto;gap:2px;padding:4px;border:1px solid var(--cp-line);border-radius:14px;background:#f3f6f4;margin:0 auto}
+#cr-nav a{padding:8px 14px;border-radius:10px;color:var(--cp-sub);font-weight:500;font-size:15px;white-space:nowrap}
+#cr-nav a:hover{color:var(--cp-ink);background:#ffffff90}
+#cr-nav a[aria-current]{background:#fff;color:var(--cp-ink);box-shadow:0 1px 2px #10281814,0 1px 0 #1028180a;font-weight:600}
+.cr-who label{color:var(--cp-sub)}
+.cr-who select{border-radius:12px;border-color:var(--cp-line);min-height:42px}
+.cr-fictional{background:#fffbea;color:#7a5d12;border-bottom:1px solid #f3e6b8}
+@media (max-width:1250px){#cr-nav a{padding:8px 10px;font-size:14px}}
+@media (max-width:1060px){#cr-nav{order:3;flex-basis:100%;overflow-x:auto;margin:0}}
+
+/* ---------- Cards, buttons, inputs, chips ---------- */
+h1{color:var(--cp-ink);letter-spacing:-.01em}
+h2.sub{color:var(--cp-sub)}
+.card,.option,.item{border-color:var(--cp-line);border-radius:20px;box-shadow:var(--cp-card-shadow)}
+.option:hover{border-color:#bcdcc8;box-shadow:0 1px 2px #1028180d,0 16px 36px #1028181c}
+.btn{border-radius:12px;border-color:#d6dfd9;color:var(--cp-ink);min-height:42px;font-weight:600}
+.btn:hover{border-color:var(--cp-green);background:#f7faf8}
+.btn.primary{background:var(--cp-green);border-color:var(--cp-green);color:#fff;box-shadow:0 2px 8px #2f7d4f40}
+.btn.primary:hover{background:var(--cp-green-dark);border-color:var(--cp-green-dark)}
+.btn.ghost{background:#fff;border-color:var(--cp-line)}
+.btn.ghost:hover{background:#f7faf8;border-color:var(--cp-green)}
+.btn.danger{background:#fff1f1;border-color:#f5c2c0;color:#b42318}
+.btn.danger:hover{background:#ffe2e0}
+input,select,textarea{border-color:#d6dfd9;border-radius:12px}
+input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var(--cp-green);outline-offset:1px;border-color:var(--cp-green)}
+label.pill{border-color:var(--cp-line)}
+label.pill:has(input:checked){background:var(--cp-green-soft);border-color:#bcdcc8;color:var(--cp-green-dark)}
+input[type=radio],input[type=checkbox]{accent-color:var(--cp-green)}
+.chip{background:var(--cp-green-soft);color:var(--cp-green-dark)}
+.banner{background:var(--cp-green-soft);border:1px solid #cfe5d7}
+.instructions{border-left-color:var(--cp-green);border-radius:14px;box-shadow:0 1px 2px #1028180d}
+.toast{border-radius:14px}
+
+/* ---------- The material window: a card on the dotted canvas, like Class Pointer's lesson ---------- */
+.sheet-window{border-radius:18px;box-shadow:0 1px 2px #1028180f,0 14px 36px #10281812}
+.split-bar span{background:#c9d5ce}
+.split-bar:hover span,.split-bar:focus-visible span,.split-bar.dragging span{background:var(--cp-green)}
+
+/* ---------- Drawing toolbar: the same card as in Class Pointer ---------- */
+body #fttAnnotate .fa-bar{border-radius:22px;padding:8px 8px 10px;gap:4px;background:#fff;color:var(--cp-ink);box-shadow:var(--cp-card-shadow),0 0 0 1px var(--cp-line)}
+body #fttAnnotate .fa-grip{font-size:0;padding:4px 0 6px;width:100%;display:flex;justify-content:center}
+body #fttAnnotate .fa-grip::before{content:"";width:28px;height:4px;border-radius:2px;background:#dfe5e1}
+body #fttAnnotate .fa-tool{border-radius:15px;color:var(--cp-ink)}
+body #fttAnnotate .fa-tool:hover{background:#f3f6f4}
+body #fttAnnotate .fa-tool .fa-name{font:500 12px var(--cp-font);color:#4a5a51}
+body #fttAnnotate .fa-tool[aria-pressed="true"]{background:var(--cp-green);color:#fff;box-shadow:0 2px 6px #2f7d4f40}
+body #fttAnnotate .fa-tool[aria-pressed="true"] .fa-name{color:#fff}
+body #fttAnnotate .fa-sep{background:var(--cp-line)}
+body #fttAnnotate .fa-color[aria-pressed="true"]{outline:2px solid var(--cp-green);outline-offset:2px}
+body #fttAnnotate .fa-size[aria-pressed="true"]{background:var(--cp-green-soft)}
+body #fttAnnotate .fa-size[aria-pressed="true"] i{background:var(--cp-green)}
+body #fttAnnotate .fa-undo{background:#f1f4f2;color:var(--cp-ink);box-shadow:none;border-radius:13px}
+body #fttAnnotate .fa-actions{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:0 10px 24px -10px #10281833,0 1px 2px #1028180f}
+body #fttAnnotate .fa-actions .fa-act{border-radius:13px;color:var(--cp-ink)}
+body #fttAnnotate .fa-actions .fa-act.fa-primary,#fttAnnotate .fa-actions .fa-act.fa-main{background:var(--cp-green);color:#fff}
+
+/* ---------- Status colors that were blue ---------- */
+.status,.stat{border-radius:12px}
+.qlist .num,.item .num{background:var(--cp-green)}
+
+/* ---------- Icons: line drawings in a soft green tile (as in Class Pointer) ---------- */
+.opt-icon,.thumb-icon,.thumb-art,.source.card>span[aria-hidden]{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--cp-green-soft);color:var(--cp-green-dark);font-size:22px;line-height:1}
+.opt-icon svg,.thumb-icon svg,.source.card>span[aria-hidden] svg{width:24px;height:24px}
+.thumb-art{width:100%;height:auto;min-height:92px;border-radius:14px;background:linear-gradient(135deg,#eef6f1,#f6faf7)}
+.thumb-art svg{width:40px;height:40px}
+.chip svg.ln{width:15px;height:15px;vertical-align:-3px}
+h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
+.option strong{margin-top:6px}
+/* ---------- The material window sits on the canvas ---------- */
+.sheet-wrap{background:transparent;padding:0}

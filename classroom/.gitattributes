@@ -1,0 +1,3 @@
+# PDFs and pictures are files, not text: never change their line endings.
+*.pdf binary
+*.png binary
