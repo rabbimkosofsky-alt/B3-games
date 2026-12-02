@@ -449,7 +449,7 @@ function init(){
   try{
    const pdf=window.ClassPointerPdf;
    const used=(pdf?.boardPictureCount?.()||0)>0||(window.ClassPointerBridge?.highlights?.()||[]).length>0||(pdf?.pagesInfo?.()?.count||1)>1;
-   if(used){const kept=await window.FTTSavedWork?.auto?.flush?.().catch(()=>null);if(!kept?.ok&&!confirm('This whiteboard could not be saved to My files. If you close it, what is on this board will be lost. Close it anyway?'))return}
+   if(used&&window.FTTSavedWork?.auto?.flush){const kept=await window.FTTSavedWork.auto.flush().catch(()=>null);if(!kept?.ok&&!confirm('This whiteboard could not be saved to My files. If you close it, what is on this board will be lost. Close it anyway?'))return}
    pdf?.close?.();
   }finally{closingBoard=false}
  }
