@@ -98,6 +98,19 @@ body.teacher-view .cp-tabs-row{margin:8px 0 6px;min-height:0}
 body.teacher-view .cp-tabs-row:not(:has(#connectionStatus)){display:none}
 body.teacher-view .cp-tabs-row #connectionStatus{margin:0;color:var(--cp-sub);font-size:13px;background:none;border:0;padding:0 4px}
 body.teacher-view #connectionStatus{color:var(--cp-sub);background:none;border:0;font-size:13px}
+/* Simcha's Whiteboard | PDF | Fill-in worksheet switch, in that row: a small green segmented control */
+body.teacher-view .cp-tabs-row{display:flex;align-items:center;gap:12px}
+/* The row is above everything (z-index): let clicks through its empty part, and keep it clear of the side dock */
+body.teacher-view .cp-tabs-row{pointer-events:none}
+body.teacher-view .cp-tabs-row>*{pointer-events:auto}
+body.teacher-view.cp-dock-open:not(.lesson-expanded) .cp-tabs-row{margin-right:calc(var(--cp-dock-w,340px) + 20px)}
+body.teacher-view .cp-tabs-row .cp-mode-switch{display:inline-flex;flex:none;gap:2px;padding:3px;margin:0;border:1px solid var(--cp-line);border-radius:12px;background:#fff;box-shadow:none}
+body.teacher-view .cp-tabs-row .cp-mode-switch[hidden]{display:none}
+body.teacher-view .cp-tabs-row .cp-mode-btn{min-height:30px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--cp-sub);font:600 13.5px system-ui,"Segoe UI",sans-serif;box-shadow:none}
+body.teacher-view .cp-tabs-row .cp-mode-btn:hover:not(:disabled){background:#f3f6f4;color:var(--cp-ink)}
+body.teacher-view .cp-tabs-row .cp-mode-btn.cp-mode-on,body.teacher-view .cp-tabs-row .cp-mode-btn[aria-pressed="true"]{background:var(--cp-green-soft);color:var(--cp-green-dark)}
+/* Private / Live: a small tag in the top bar */
+body.teacher-view .cp-topbar .cp-board-tag{flex:none;white-space:nowrap}
 
 /* ---------- The lesson: no frame of its own (the page is a card on the canvas) ---------- */
 body.teacher-view #stage:not(.lesson-fullscreen){background:transparent;border-color:transparent;box-shadow:none}
@@ -129,54 +142,38 @@ body.teacher-view #fttAnnotate .fa-undo:hover{background:#e7ece9}
 body.teacher-view #fttAnnotate .fa-undo .fa-al{color:#4a5a51;font-weight:600}
 body.teacher-view #fttAnnotate .fa-undo .fa-ai svg *{stroke:currentColor;fill:none}
 
-/* ---------- Bottom bar: one floating pill in the middle, zoom on its own at the right ---------- */
-body.teacher-view #fttAnnotate .fa-actions{background:transparent;box-shadow:none;justify-content:center;align-items:center;column-gap:0;row-gap:6px;min-height:0;padding:0 196px 2px 0}
-body.teacher-view #fttAnnotate .fa-actions>.fa-spacer{display:none}
-body.teacher-view #fttAnnotate .fa-actions>.fa-group{flex-direction:row;align-items:center;gap:0;padding:6px 6px;border:1px solid var(--cp-line);border-left-width:0;border-right:0;background:#fff;box-shadow:0 10px 24px -10px #10281833}
-body.teacher-view #fttAnnotate .fa-actions>.fa-group:first-child{border-left-width:1px;border-radius:20px 0 0 20px;padding-left:8px}
-body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(+.fa-spacer){border-right:1px solid var(--cp-line);border-radius:0 20px 20px 0;padding-right:8px}
-body.teacher-view #fttAnnotate .fa-actions>.fa-group:first-child:has(+.fa-spacer){border-radius:20px}
-body.teacher-view #fttAnnotate .fa-actions>.fa-group+.fa-group:not(:has(.cp-zoom-step))>.fa-group-row{border-left:1px solid var(--cp-line);padding-left:6px;margin-left:2px}
+/* ---------- Bottom bar (Simcha's one slim row: page, zoom, Send to students, Show / Stop sharing, More) in the green style ---------- */
+body.teacher-view #fttAnnotate .fa-actions{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:0 10px 24px -10px #10281833,0 1px 2px #1028180f;padding:5px 10px;justify-content:center;align-items:center;column-gap:2px;row-gap:4px;min-height:0}
+body.teacher-view #fttAnnotate .fa-actions>.fa-spacer{flex:1 1 0;min-width:8px}
+body.teacher-view #fttAnnotate .fa-actions>.fa-divider{flex:none;width:1px;height:26px;min-width:0;background:var(--cp-line);margin:0 6px}
 body.teacher-view #fttAnnotate .fa-actions .fa-group-title{display:none}
-body.teacher-view #fttAnnotate .fa-actions .fa-group-row{gap:2px;align-items:center}
-body.teacher-view #fttAnnotate .fa-actions .fa-act{flex-direction:row;gap:9px;min-height:44px;padding:0 14px;border-radius:13px;color:var(--cp-ink)}
-body.teacher-view #fttAnnotate .fa-actions .fa-act:hover{background:#f3f6f4}
+body.teacher-view #fttAnnotate .fa-actions .fa-act{flex-direction:row;gap:9px;min-height:42px;padding:0 14px;border-radius:13px;color:var(--cp-ink);box-shadow:none}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:hover:enabled{background:#f3f6f4}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:disabled{opacity:.4}
 body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-al{font:500 15px var(--cp-font)}
 body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:1}
 body.teacher-view #fttAnnotate .fa-actions .fa-act .fa-ai svg{width:21px;height:21px;color:var(--cp-green-dark)}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main{background:var(--cp-green);color:#fff;box-shadow:0 2px 8px #2f7d4f40;padding:0 20px;margin:0 6px}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main:hover{background:var(--cp-green-dark)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main{background:var(--cp-green);color:#fff;box-shadow:0 2px 8px #2f7d4f40;padding:0 20px;margin:0 4px}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main:hover:enabled{background:var(--cp-green-dark)}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main .fa-al{font-weight:600}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-main .fa-ai svg{color:#fff}
-body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-files"]{order:-1}
-body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"]{padding:0 11px}
-body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-export"],[data-action="quick-copy"]){padding:0 11px}
-body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-export"],[data-action="quick-copy"]) .fa-al,
-body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"] .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-clear"] .fa-ai svg{color:#94a39a}
-/* A narrower window: the page buttons show their icons only (the words stay for screen readers and tooltips). */
-@media (max-width:1440px){body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-add"],[data-action="page-all"],[data-action="quick-templates"]){padding:0 11px}
-  body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-add"],[data-action="page-all"],[data-action="quick-templates"]) .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
-@media (max-width:1200px){body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-files"],[data-action="quick-save"]){padding:0 11px}
-  body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="quick-files"],[data-action="quick-save"]) .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-  body.teacher-view #fttAnnotate .fa-actions{padding-right:186px}}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-chip{background:#f1f4f2;color:var(--cp-ink);min-width:36px;width:36px;padding:0}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-chip[aria-pressed="true"]{background:var(--cp-green-soft);color:var(--cp-green-dark);box-shadow:inset 0 0 0 2px var(--cp-green)}
-/* Zoom: − 100% + and fit, its own pill at the right */
-body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){position:absolute;right:0;bottom:2px;border:1px solid var(--cp-line);border-radius:18px;padding:5px 8px}
-body.teacher-view #fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-row{border:0;background:none;padding:0;gap:4px}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-step{width:34px;min-width:34px;min-height:34px;padding:0;color:var(--cp-sub)}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-pct .fa-al{font:700 15px var(--cp-font);color:var(--cp-ink)}
-body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-fit .fa-ai{width:18px;height:18px;font-size:0;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
-@media (max-width:1200px){body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-step{width:30px;min-width:30px}body.teacher-view #fttAnnotate .fa-group:has(.cp-zoom-step) .fa-group-row{gap:0}
-  body.teacher-view #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){padding:5px 4px}body.teacher-view #fttAnnotate .fa-actions .fa-act.cp-zoom-pct{min-width:48px;padding:0 4px}}
+/* Show to students: the same green, with a ring; Stop sharing: red */
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-go{background:var(--cp-green);color:#fff;box-shadow:inset 0 0 0 2px var(--cp-green-dark)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-danger{background:#fff1f1;color:#b42318;box-shadow:inset 0 0 0 1px #f5c2c0}
+body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-danger:hover:enabled{background:#ffe2e0}
+/* Page: ◀ [n] / total ▶, and zoom − ↔ +: icons only (the names stay in the tooltips and for screen readers) */
+body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-prev"],[data-action="page-next"],[data-action="zoom-out"],[data-action="zoom-in"],[data-action="quick-more"]){width:40px;min-width:40px;padding:0;justify-content:center;color:var(--cp-sub)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act:is([data-action="page-prev"],[data-action="page-next"],[data-action="zoom-out"],[data-action="zoom-in"],[data-action="quick-more"]) .fa-al{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="quick-more"] .fa-ai{font-size:22px;color:var(--cp-ink)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="zoom-fit"]{padding:0 10px;color:var(--cp-sub)}
+body.teacher-view #fttAnnotate .fa-actions .fa-act[data-action="zoom-fit"] .fa-ai{width:18px;height:18px;font-size:0;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M15%204h5v5M9%2020H4v-5M20%204l-6%206M4%2020l6-6'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+body.teacher-view #fttAnnotate .fa-actions .fa-pagebox{font:600 14px var(--cp-font);color:var(--cp-sub);gap:6px}
+body.teacher-view #fttAnnotate .fa-actions .fa-pagebox input{width:52px;height:34px;border:1px solid var(--cp-line);border-radius:10px;font:600 15px var(--cp-font);color:var(--cp-ink)}
+body.teacher-view #fttAnnotate .fa-actions .fa-pagebox input:focus{outline:2px solid var(--cp-green);outline-offset:1px}
 /* ---------- Full screen: the canvas behind the lesson; the bottom bar is one white card (the class buttons join it) ---------- */
 body.teacher-view.lesson-expanded::before,body.teacher-view.lesson-expanded,body.teacher-view #stage.lesson-fullscreen{background:radial-gradient(circle,var(--cp-dots) 1.1px,transparent 1.4px) 0 0/22px 22px,var(--cp-canvas)}
 body.teacher-view #stage.lesson-fullscreen{border-color:transparent}
 body.teacher-view.lesson-expanded #fttAnnotate .fa-actions{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:var(--cp-card-shadow);padding:6px 8px;justify-content:center;row-gap:4px}
-body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group,body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:first-child,body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:has(+.fa-spacer){border:0;border-radius:0;box-shadow:none;background:none;padding:0 4px}
-body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group+.fa-group{border-left:1px solid var(--cp-line)!important}
-body.teacher-view.lesson-expanded #fttAnnotate .fa-actions>.fa-group:has(.cp-zoom-step){position:static;border:0;padding:0 4px}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary{background:var(--cp-green-soft);color:var(--cp-green-dark);box-shadow:inset 0 0 0 1px #cfe5d7}
 body.teacher-view #fttAnnotate .fa-actions .fa-act.fa-primary:hover{background:#dff0e5}
 /* ---------- The side dock (cp-dock.js): Permissions and the Text panel in one column beside the lesson ---------- */

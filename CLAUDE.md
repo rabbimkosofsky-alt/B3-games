@@ -11,12 +11,17 @@ explicit owner approval for production deployments.
 If GitHub issues are unavailable or another agent has overlapping work, stop
 rather than guessing. These instructions also apply to Claude Desktop.
 
+## Live Cloud Functions: only from main, only by the Action
+Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
+
 ## Worktrees: one per session, cleaned up after merge (disk space rule)
 Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every coding assistant (Claude, Codex, anyone else) must:
 - Every new session must create its own task branch and its own git worktree from current `origin/main` (fetch first) before changing any code. Never edit, commit, or switch branches in the main folder or any other shared checkout.
 - When your branch's PR is merged or closed, remove your worktree (`git worktree remove <path>`) and delete the local branch. Check first that nothing is uncommitted or unpushed. Merged: `git branch -d`. Closed without merging: push the branch to GitHub first, then `git branch -d`. Never use `git branch -D` without asking him. Never delete remote branches.
 - Never run `npm install` or `npm ci` in a worktree that does not need it (for example when only editing HTML, docs or notes).
 - Never delete a worktree you did not create, and never delete one with uncommitted work, without asking him first.
+- Standing rule, no need to ask him: once a PR is merged and confirmed live, always delete its staging preview channel (`firebase hosting:channel:delete <channel> --project fun-torah-tools-staging`, your own session's channel only), its worktree and its local branch, then tell him it is done.
+- Exception to the `git branch -D` ban: if every commit on the branch is already in `origin/main` (`git cherry origin/main <branch>` shows nothing unmerged), `git branch -D` is fine without asking him. Otherwise keep asking first.
 - Worktrees he still needs (never remove): multiplayer-center, ftt-staging-site-368, firebase-cost-audit.
 
 ## Test it yourself in real browsers before saying it is ready
@@ -25,6 +30,21 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - Cover both sides: student browsers and a teacher browser, as the feature needs (for example two students plus a teacher for anything multiplayer or lock related).
 - Send him screenshots of the key steps (use `SendUserFile`), named so each shows what step it proves.
 - If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
+- Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
+- For Playwright, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
+
+### Playwright run rules (every session, every assistant)
+- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+  8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
+- Only one Playwright run at a time across all sessions: take a lock file in
+  `D:\GitHub\_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+- Run tests with at most 2 workers (`--workers=2` or lower).
+- After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
+  Record the process IDs (PIDs) of the browsers/processes your run launches and stop only
+  those PIDs (`Stop-Process -Id <pid>`). Other sessions run Playwright on this machine at the
+  same time: never stop, kill or sweep their browsers, and never use `Stop-Process`, `taskkill`
+  or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
+  `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.

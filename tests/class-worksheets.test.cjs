@@ -34,6 +34,7 @@ function makeBucket(objects){
       async copy(dest){store.set(dest.name,{...store.get(name),custom:{...store.get(name).custom}})},
       async setMetadata(m){const o=store.get(name);o.type=m.contentType||o.type;o.custom={...o.custom,...m.metadata}},
       async delete(){store.delete(name)},
+      async save(data,opt){store.set(name,{type:opt.contentType,size:data.length,custom:opt.metadata?.metadata||{},data})},
       name
     }}
   };
@@ -123,11 +124,12 @@ test('the filled-in copy is an ordinary saved file with a picture per page; mark
 
 test('the pages: teacher button, student list, one-click save with a Hebrew-date name, teacher view of every page',()=>{
   const lib=read('class-pointer-prototype/pdf-library.js'),mine=read('class-pointer-prototype/my-files.js'),saved=read('class-pointer-prototype/saved-work.js');
-  assert.match(lib,/send\.textContent='📤 Send to class'/);assert.match(lib,/api\.send\(meta\.name,name\.textContent,choice\)/);
-  assert.match(lib,/askSend\(name\.textContent\)/,'sending asks first (subject and important)');
-  assert.match(mine,/Core\.autoName\(\{date:new Date\(\),lesson:fill\.sheetName/,'Hebrew-date name');
-  assert.match(mine,/for\(let number=1;number<=pdf\.numPages;number\+=1\)pictures\.push/,'every page');
-  assert.match(mine,/FA\.push\(sheetSurface\);FA\.setReason\('whiteboard',true\)/,'same drawing toolbar: pen, text, highlight');
+  const files=read('class-pointer-prototype/teacher-files.js');
+  assert.match(files,/text:'Send to class…',fn:\(\)=>sendItem\(item\)/,'Send to class is in the file menu');assert.match(lib,/send:doSend/);assert.match(lib,/api\.send\(pdfId,title,choice\)/);
+  assert.match(lib,/askSend\(title\)/,'sending asks first (subject and important)');
+  assert.match(mine,/Core\.autoName\(\{date:new Date\(\),lesson:sheet\.sheetName/,'Hebrew-date name');
+  assert.match(mine,/for\(let number=1;number<=pdf\.numPages;number\+=1\)pictures\.push\(first\|\|pagesNow\.has\(number\)\?await pagePicture\(number\):null\)/,'every page the first time, then only the pages that changed');
+  assert.match(mine,/FA\.push\(fill\.surface\);FA\.setReason\('whiteboard',true\)/,'same drawing toolbar: pen, text, highlight');
   assert.match(mine,/cleanItem\(raw,\{idPrefix:'s',maxPoints:400\}\)/,'saved marks are checked before they are drawn again');
   assert.match(mine,/Leave without saving\?/);
   assert.match(saved,/fileId:number>1\?file\.id\+'-p'\+number:file\.id/,'the teacher sees every page');
@@ -137,7 +139,7 @@ test('the pages: teacher button, student list, one-click save with a Hebrew-date
 
 test('student activity pages load the worksheet-aware saved-work code; the small pop-up sends a worksheet to My files and deleting removes its pages',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
-  assert.match(share,/saved-work-core\.js\?v=20261124-pages1/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
+  assert.match(share,/saved-work-core\.js\?v=\d{8}-\w+/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
   const pages=['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html'];
   for(const page of pages)assert.match(read(page),/activity-share\.js\?v=\d{8}-\w+/,page);
   const saved=read('class-pointer-prototype/saved-work.js');
@@ -164,4 +166,70 @@ test('Storage and database rules are unchanged; the function is exported live an
   const live=read('backend/functions/class-worksheets.js');
   assert.doesNotMatch(live,/@/,'no email address in the live function');
   assert.match(live,/b3-games\.firebasestorage\.app/);
+});
+
+// ---- Delivering a marked copy into a boy's My files while he is not in class ----
+const JPG='data:image/jpeg;base64,'+Buffer.from('jpegbytes').toString('base64');
+const PNG_THUMB='data:image/png;base64,'+Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3]).toString('base64');
+const deliver=(extra={})=>({action:'deliver',classId:'c1',studentId:'s1',deliverId:'abcdef12-3456',name:'Chumash worksheet',pages:[{bg:JPG,box:{x:.1,y:0,w:.5,h:1}},{bg:JPG}],thumb:PNG_THUMB,...extra});
+
+test('a teacher delivers a marked copy as a NEW file in the boys own folder, marked, with its picture',async()=>{
+  const bucket=makeBucket({});
+  assert.deepEqual(await run(deliver(),teacher('tA'),bucket),{delivered:true});
+  const json=bucket.store.get('studentFiles/c1/s1/abcdef12-3456.json');
+  assert.equal(json.type,'application/json');
+  assert.equal(json.custom.marked,'1');assert.equal(json.custom.fromTeacher,'1');assert.equal(json.custom.kind,'whiteboard');
+  assert.equal(json.custom.displayName,'Marked: Chumash worksheet');assert.equal(json.custom.boardPages,'2');
+  const data=JSON.parse(json.data.toString());
+  assert.equal(data.kind,'student-board');assert.equal(data.version,2);assert.equal(data.pages.length,2);
+  assert.deepEqual(data.pages[0].box,{x:.1,y:0,w:.5,h:1});assert.equal(data.pages[1].box,undefined);
+  assert.equal(bucket.store.get('studentFiles/c1/s1/abcdef12-3456.png').type,'image/png');
+  // The boy's file shows up as a marked file in his list.
+  const file=Saved.fileFromMetadata({name:'abcdef12-3456.json',customMetadata:json.custom});
+  assert.equal(file.marked,true);assert.equal(file.fromTeacher,true);
+  // Sending again does nothing new (no duplicate file, nothing overwritten).
+  const before=bucket.store.size;
+  assert.deepEqual(await run(deliver(),teacher('tA'),bucket),{delivered:true,already:true});
+  assert.equal(bucket.store.size,before);
+});
+
+test('only a teacher of that boys class can deliver; never a student, another class, or an inactive boy',async()=>{
+  const bucket=makeBucket({});
+  await refused(run(deliver(),student('s1','c1'),bucket),403);
+  await refused(run(deliver(),teacher('tB'),bucket),403);
+  await refused(run(deliver({studentId:'s2'}),teacher('tA'),bucket),403);
+  await refused(run(deliver({studentId:'s9'}),teacher('tA'),bucket),403,'a boy of another class');
+  await refused(run(deliver({classId:'c3',studentId:'s7'}),teacher('tA'),bucket),403);
+  await refused(run(deliver({studentId:'../s1'}),teacher('tA'),bucket),400);
+  assert.equal(bucket.store.size,0);
+});
+
+test('delivered pages are checked: real small JPEGs, a PNG thumbnail, limits on pages and size',async()=>{
+  const bucket=makeBucket({});
+  for(const bad of [
+    {pages:[]},{pages:'x'},{pages:Array.from({length:21},()=>({bg:JPG}))},
+    {pages:[{bg:'data:text/html;base64,PGI+'}]},{pages:[{bg:JPG+'<'}]},{pages:[{bg:'data:image/jpeg;base64,'+'A'.repeat(300001)}]},
+    {pages:Array.from({length:10},()=>({bg:'data:image/jpeg;base64,'+'A'.repeat(299000)}))},
+    {thumb:'data:image/png;base64,'+Buffer.from('not a png at all').toString('base64')},{thumb:'data:image/png;base64,'+'A'.repeat(200001)},
+    {deliverId:'x'},{deliverId:'../../evil/path'},{deliverId:undefined}
+  ])await refused(run(deliver(bad),teacher('tA'),bucket),400);
+  assert.equal(bucket.store.size,0);
+  // A box that is not 0..1 is dropped, not stored.
+  await run(deliver({pages:[{bg:JPG,box:{x:5,y:0,w:1,h:1}}],deliverId:'boxcheck-1'}),teacher('tA'),bucket);
+  assert.equal(JSON.parse(bucket.store.get('studentFiles/c1/s1/boxcheck-1.json').data.toString()).pages[0].box,undefined);
+});
+
+test('a boy who already has 200 files is told, and nothing is written; his settings file is not counted',async()=>{
+  const files={};
+  for(let i=0;i<200;i++)files['studentFiles/c1/s1/f'+i+'.json']={type:'application/json',size:10,custom:{kind:'whiteboard'}};
+  const bucket=makeBucket(files);
+  await refused(run(deliver(),teacher('tA'),bucket),409);
+  assert.equal(bucket.store.has('studentFiles/c1/s1/abcdef12-3456.json'),false);
+  delete files['studentFiles/c1/s1/f0.json'];files['studentFiles/c1/s1/ftt-prefs.json']={type:'application/json',size:10,custom:{kind:'prefs'}};
+  const room=makeBucket(files);
+  assert.deepEqual(await run(deliver(),teacher('tA'),room),{delivered:true});
+});
+
+test('the staging copy of the worksheets core is byte for byte the same',()=>{
+  assert.equal(read('backend/functions/class-worksheets-core.cjs'),read('backend/functions-staging/class-worksheets-core.cjs'));
 });

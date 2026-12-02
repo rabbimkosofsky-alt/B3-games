@@ -390,7 +390,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
-<script src="../b3-race.js?v=race-sync-20261109"></script>
+<script src="../b3-race.js?v=race-lock-20261130"></script>
 <script src="rashi-letter-marks-core.js?v=20261122-student"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
@@ -1400,9 +1400,18 @@ let ROOMS_PATH = '';
 let simRoom = null;                  // the game I'm in
 let mpWatch = null;                  // listener on all games while I'm in multiplayer
 let mpClass = null;                  // my class id ('' if none)
-let mpCenterPath = '';
+let mpCenterPath='';
+let mpLinked=false;                   // true when my class shares a game lobby with other classes
 let mpPlayerId = '', mpPlayerName = '', mpPlayerRole = 'student';
 let mpCenterSummarySignatures = Object.create(null);
+// A site lock, a class lock or the Arcade lock takes a boy out of his Rashi race at once (the race talks straight to the
+// database, so nothing else would). Shared watcher: b3-race.js.
+let rashiLocks = null;
+function showRashiLocked(){const area=document.getElementById('simArea');if(!area)return;area.replaceChildren(el('p','prompt','🔒 '+window.B3Race.LOCKED_TEXT),el('p','prompt','You left your race. You can play again when your teacher unlocks games.'));}
+function watchRashiLocks(){
+  if(rashiLocks||!window.B3Race||!window.B3Race.watchLocks)return;
+  rashiLocks=window.B3Race.watchLocks({db,centerPath:mpCenterPath,role:mpPlayerRole,onLock:()=>{const wasInMultiplayer=!!simRoom||!!mpWatch;viewVersion++;leaveRoom();if(wasInMultiplayer)showRashiLocked();}});
+}
 function saveRashiHostRoom(code){const url=new URL(location.href);url.searchParams.set('b3Multiplayer','host');url.searchParams.set('b3MultiplayerRoom',code);history.replaceState(null,'',url.href);}
 function clearRashiRoomUrl(){const url=new URL(location.href);url.searchParams.delete('b3Multiplayer');url.searchParams.delete('b3MultiplayerRoom');history.replaceState(null,'',url.href);}
 function multiplayerCenterHref(){const url=new URL('../multiplayer/index.html',location.href),p=new URLSearchParams(location.search),classId=p.get('classId')||p.get('class')||mpClass;if(classId){url.searchParams.set('class',classId);url.searchParams.set('classId',classId);}return url.href;}
@@ -1421,15 +1430,17 @@ function renderMatchMenu(){
 
 async function myClassId(){
   if(mpClass!==null) return mpClass;
-  try{ const actor=await B3MultiplayerIdentity.resolve(db,firebase.auth().currentUser,new URLSearchParams(location.search).get('class')||'',mpPlayerId||''); mpClass=actor.classId;mpPlayerId=actor.participantId;mpPlayerName=actor.participantName;mpPlayerRole=actor.role;mpCenterPath=await B3Race.classCenterRoomsPath(db,mpPlayerId);ROOMS_PATH=mpCenterPath.replace(/\/rooms$/,'/rashiRooms'); }
+  try{ const actor=await B3MultiplayerIdentity.resolve(db,firebase.auth().currentUser,new URLSearchParams(location.search).get('class')||'',mpPlayerId||''); mpClass=actor.classId;mpLinked=!!actor.lobbyId;mpPlayerId=actor.participantId;mpPlayerName=actor.participantName;mpPlayerRole=actor.role;mpCenterPath=await B3Race.classCenterRoomsPath(db,mpPlayerId);ROOMS_PATH=mpCenterPath.replace(/\/rooms$/,'/rashiRooms'); }
   catch(e){ mpClass=''; }
   return mpClass;
 }
 
 function openGames(all){
   const now=Date.now();
-  return Object.entries(all||{}).filter(([code,r])=>r && r.state==='lobby' && (r.classId||'')===mpClass &&
-    r.createdAt && now-r.createdAt<MP_OPEN_MS && r.players && r.players[r.host] && !r.players[r.host].left &&
+  // A race that has started stays open: a boy who arrives late jumps in and starts from zero, until everybody has finished.
+  return Object.entries(all||{}).filter(([code,r])=>r && (mpLinked||(r.classId||'')===mpClass) &&
+    (r.state==='lobby' ? !!(r.players && r.players[r.host] && !r.players[r.host].left) : startedOpen(r)) &&
+    r.createdAt && now-r.createdAt<MP_OPEN_MS && r.players &&
     !(simRoom && simRoom.code===code) && activePlayers(r).length<8);
 }
 
@@ -1440,6 +1451,8 @@ async function enterMultiplayer(msgText){
   const v=viewVersion;
   try{
     await myClassId();
+    watchRashiLocks();
+    if(rashiLocks&&rashiLocks.isLocked()){showRashiLocked();return;}
     if(!ROOMS_PATH){area.replaceChildren(el('p','prompt','Ask your teacher to add you to an active class before playing with friends.'));return;}
     const params=new URLSearchParams(location.search),roomCode=params.get('b3MultiplayerRoom'),mode=params.get('b3Multiplayer');
     if(roomCode){const err=await joinRoom(roomCode,mode==='host');if(err){area.replaceChildren(el('p','prompt',err));const b=el('button','sim-small-btn','← Back to Multiplayer Center');b.onclick=()=>{clearRashiRoomUrl();location.href=multiplayerCenterHref();};area.appendChild(b);}return;}
@@ -1476,7 +1489,7 @@ function offerList(all){
   openGames(all).sort(([,a],[,b])=>a.createdAt-b.createdAt).forEach(([code,r])=>{
     const others=activePlayers(r).map(([,p])=>p.name);
     const card=el('div','mp-offer');
-    const txt=el('div','mp-offer-txt'); txt.append(el('b',null,(r.hostName||others[0]||'A friend')+' wants to play!'), el('small',null,others.length+' player'+(others.length===1?'':'s')+' waiting: '+others.join(', ')));
+    const txt=el('div','mp-offer-txt'); txt.append(el('b',null,(r.hostName||others[0]||'A friend')+(r.state==='playing'?' is racing!':' wants to play!')), el('small',null,(r.state==='playing'?'Race on — jump in! '+others.length+' racing: ':others.length+' player'+(others.length===1?'':'s')+' waiting: ')+others.join(', ')));
     const j=el('button','btn','Join'); j.onclick=()=>{ j.disabled=true; joinRoom(code).then(err=>{ if(err) enterMultiplayer(err); }).catch(()=>enterMultiplayer('Could not join. Try again.')); };
     card.append(txt,j); list.appendChild(card);
   });
@@ -1524,7 +1537,7 @@ async function joinRoom(code,reconnectAsHost){
   const ref=db.ref(ROOMS_PATH+'/'+code); const r=(await ref.once('value')).val();
   if(!r) return 'That game closed. Try another one.';
   const existing=r.players&&r.players[mpPlayerId];
-  if(r.state!=='lobby'&&!(r.state==='playing'&&existing)) return 'That game already started.';
+  if(r.state!=='lobby'&&!startedOpen(r)&&!(r.state==='playing'&&existing)) return 'That game just finished. Try another one.';
   if((reconnectAsHost||existing&&r.host===mpPlayerId)&&r.host===mpPlayerId&&existing){leaveRoom();enterRoom(code,true);return null;}
   if(activePlayers(r).length>=12 && !(r.players||{})[mpPlayerId]) return 'That game is full.';
   leaveRoom();   // if I was waiting in my own empty game, close it
@@ -1564,6 +1577,7 @@ function leaveRoom(){
   }catch(e){ console.error(e); }
 }
 
+function startedOpen(room){ return !!room && room.state==='playing' && activePlayers(room).length>0 && !allDone(room); }
 function activePlayers(room){ return Object.entries((room&&room.players)||{}).filter(([,p])=>p && !p.left); }
 function allDone(room){ const a=activePlayers(room); return a.length>0 && a.every(([,p])=>p.finishedAt); }
 
@@ -1859,7 +1873,7 @@ async function logAttempt(unitId, ph, correct){
   status();
 })();
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261130-tb1"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261202-rejoin1"></script>
 </body>
 </html>
 

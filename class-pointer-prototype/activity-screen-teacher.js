@@ -50,7 +50,7 @@
   }
   function close(call){try{call.close()}catch{}}
   // Tell the Student Screens gallery (student-boards.js) that a student's live screen changed.
-  function notify(){document.dispatchEvent(new CustomEvent('classpointer:activity-screens'))}
+  function notify(){document.dispatchEvent(new CustomEvent('classpointer:activity-screens'));window.ClassPointerScreenQuality?.sync()}
 
   // ---------- Enlarged view: one student's screen fills the lesson area ----------
   // Only the layout changes; every connection stays open.
@@ -72,6 +72,7 @@
     if(focused)students.get(focused).enlarge.focus?.({preventScroll:true});
     // While a student's screen is open large, hide the lesson drawing tools so only one Point/Pen toolbar shows.
     document.body?.classList?.toggle('cp-viewing-student',!!focused);
+    window.ClassPointerScreenQuality?.sync();
   }
   document.addEventListener?.('keydown',event=>{if(event.key==='Escape'&&focused){event.stopPropagation();setFocus(null)}},true);
   // The adaptive gallery owns the full lesson area; avoid a duplicate floating tray on top.
@@ -101,7 +102,11 @@
     const heading=document.createElement('strong');heading.textContent=name+' · Live screen';heading.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='cp-screen-enlarge';enlarge.style.cssText=BUTTON;
     enlarge.onclick=()=>setFocus(focused===studentId?null:studentId);
-    top.append(heading,enlarge);
+    const xBtn=document.createElement('button');xBtn.type='button';xBtn.textContent='✕';xBtn.className='cp-screen-stop-x';
+    xBtn.title='Stop '+name+'’s sharing';xBtn.setAttribute?.('aria-label','Stop '+name+'’s screen sharing');
+    xBtn.style.cssText='min-width:34px;min-height:34px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-size:17px;font-weight:800;cursor:pointer';
+    xBtn.onclick=()=>stopViewing(studentId);
+    top.append(heading,enlarge,xBtn);
     const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.muted=true;
     video.setAttribute?.('aria-label',name+'’s shared screen');
     // Clicking the screen itself enlarges it; clicking the large screen returns to the gallery.
@@ -212,6 +217,9 @@
     enlarge:studentId=>{if(!students.has(studentId))return false;setFocus(studentId);return true},
     showAll:()=>setFocus(null),
     count:()=>students.size,
+    // Used by the light-grid quality control (student-boards.js): are these floating screens on show, and which one is large?
+    floating:()=>!tray.hidden,
+    focusedStudent:()=>focused,
     // The newest live MediaStream this verified student is sharing (null when none). The large Student Screens
     // viewer in student-boards.js uses this, because these students are not joined to Pointer.
     // True while this student's share has ended by itself (for example he refreshed his sharing tab) and the tile is
@@ -227,6 +235,8 @@
       const denied=new Set(Array.isArray(studentIds)?studentIds:[]);
       for(const id of Array.from(students.keys()))if(denied.has(id))closeStudent(id);
     },
+    stopViewing:studentId=>{if(typeof studentId==='string'&&students.has(studentId))stopViewing(studentId)},
+    stopAllViewing(){for(const id of Array.from(students.keys()))stopViewing(id)},
     closeAll(){for(const id of Array.from(students.keys()))closeStudent(id)}
   };
 })();

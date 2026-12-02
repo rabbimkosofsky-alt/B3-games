@@ -445,7 +445,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="shared/grade-alerts-core.js?v=20261129-grade-alerts" defer></script>
 <script src="grade-alerts.js?v=20261130-perf1" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
-<script defer src="student-lock.js?v=20261125-ctx1" data-feature="home"></script>
+<script defer src="student-lock.js?v=20261201-sched2" data-feature="home"></script>
 </head>
 <body>
   <h1>Fun Torah Tools</h1>
@@ -1635,6 +1635,20 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
 
+  // The scheduled-open windows come from student-lock.js (it follows the class's locks live). Draw again the moment a window
+  // starts or ends, so a page that is already open does not wait for the 15-second refresh.
+  function scheduledOpenNow(gameId){try{return window.B3StudentLock?.scheduledOpen?.(gameId,myClassId)===true;}catch(e){return false;}}
+  let scheduledOpenSig="",scheduledOpenWatching=false;
+  function watchScheduledOpen(){
+    const lock=window.B3StudentLock;
+    if(scheduledOpenWatching||!lock||typeof lock.onChange!=="function")return;
+    scheduledOpenWatching=true;
+    lock.onChange(states=>{
+      const sig=Object.keys(states||{}).filter(id=>scheduledOpenNow(id)).sort().join(",");
+      if(sig!==scheduledOpenSig){scheduledOpenSig=sig;renderStudentAccess();}
+    });
+  }
+
   function renderStudentAccess(){
     el("classPointerStudentLink").classList.add("hidden"); // Student Pointer is now embedded in their activities.
     renderStudentSavedFilesLink();
@@ -1709,11 +1723,14 @@ document.addEventListener("DOMContentLoaded",function(){
     }
 
     const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date());
+    watchScheduledOpen();
     let visible=0;
     gameDefinitions.forEach(game=>{
       const globallyActive=currentSettings.games?.[game.id]!==false;
       const classOpen=currentSettings.classGames?.[myClassId]?.[game.id]!==false;
-      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId);
+      // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
+      // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
+      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id);
       const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
       const closed=show&&!classOpen;
 
@@ -1810,6 +1827,32 @@ document.addEventListener("DOMContentLoaded",function(){
 
   let studentClassWatch=null,studentProfileWatch=null,studentMembershipWatch=null;
   let studentAccessRevoked=false;
+  // A boy in one class sees no class control at all. A boy in several is put in the class that is teaching now
+  // (live lesson, else the class whose schedule covers now) and gets a small "Change class" link, not a dropdown.
+  let manualClassPick=false;
+  function renderClassChanger(){
+    const bar=el("studentBar");if(!bar)return;
+    let wrap=el("changeClassWrap");
+    if(!wrap){wrap=document.createElement("span");wrap.id="changeClassWrap";wrap.className="hidden";wrap.style.cssText="font-size:13px;display:block;margin-top:2px";
+      const link=document.createElement("a");link.id="changeClassLink";link.href="#";link.textContent="Change class";link.style.cssText="color:#92400e;font-weight:700";
+      const list=document.createElement("span");list.id="changeClassList";list.className="hidden";list.style.cssText="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px";
+      link.addEventListener("click",e=>{e.preventDefault();list.classList.toggle("hidden");});
+      wrap.append(link,list);el("studentClassLabel").parentNode.insertBefore(wrap,el("studentClassLabel").nextSibling);}
+    const list=el("changeClassList");
+    list.replaceChildren(...studentClassChoices.filter(c=>c.id!==myClassId).map(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.name;b.dataset.classId=c.id;
+      b.onclick=()=>{manualClassPick=true;list.classList.add("hidden");enterStudent({id:myStudentId,name:myStudentName,classId:c.id});};return b;}));
+    list.classList.add("hidden");
+    wrap.classList.toggle("hidden",studentClassChoices.length<2);
+    // Just signed in (the lock check may already know the class in session): start in that class unless he chose one.
+    if(!manualClassPick)autoPickCurrentClass();
+  }
+  async function autoPickCurrentClass(){
+    const now=window.B3CurrentClassId||"";
+    if(!now||!myStudentId||now===myClassId||isStudentPreview)return;
+    if(!studentClassChoices.some(c=>c.id===now))return;
+    try{await enterStudent({id:myStudentId,name:myStudentName,classId:now});}catch(e){console.warn("Could not switch to the class in session",e);}
+  }
+  window.addEventListener("b3:current-class",()=>{manualClassPick=false;autoPickCurrentClass();});
   async function enterStudent(r){
     if(!isStudentPreview){
       const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
@@ -1866,11 +1909,7 @@ document.addEventListener("DOMContentLoaded",function(){
       void window.FTTFollowStudent?.start({workspaceId,classId:myClassId,studentId:myStudentId})
         .catch(error=>console.warn("Follow Teacher unavailable",error));
     }
-    let chooser=el("activeStudentClass");
-    if(!chooser){chooser=document.createElement("select");chooser.id="activeStudentClass";chooser.setAttribute("aria-label","Active class");el("studentBar").appendChild(chooser);}
-    chooser.replaceChildren(...studentClassChoices.map(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;return o;}));
-    chooser.value=myClassId;chooser.classList.toggle("hidden",studentClassChoices.length<2);
-    chooser.onchange=()=>enterStudent({id:myStudentId,name:myStudentName,classId:chooser.value});
+    renderClassChanger();
     if(studentClassWatch)studentClassWatch.off();if(studentProfileWatch)studentProfileWatch.off();if(studentMembershipWatch)studentMembershipWatch.off();
     const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+myClassId;
     const classRefs=[...(["name","active","siteEnabled","access","toolGrants"].map(field=>({field,ref:db.ref(classPath+"/"+field)}))),{field:"member",ref:db.ref(classPath+"/members/"+myStudentId)}];
@@ -2818,7 +2857,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 },{once:true});
 </script>
-<script defer src="class-pointer-prototype/activity-share.js?v=20261130-tb1"></script>
+<script defer src="class-pointer-prototype/activity-share.js?v=20261202-rejoin1"></script>
 <script src="owner-weekly-reminder.js?v=20261130-owner" defer></script>
 </body>
 </html>

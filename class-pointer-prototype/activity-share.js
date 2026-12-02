@@ -17,20 +17,48 @@
   const endpoint='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const studentAuth='https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth';
   const ws='b3-2026';
+  // Failure log: which reason a boy hits when he cannot connect, and for how long. See link-log.js for exactly what is sent
+  // (no name, no student id, no passcode, no IP address). If link-log.js does not load, nothing is logged and nothing else changes.
+  let linkTracker=null,logClass='';
+  const logAnon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch{return 'anon'+Math.random().toString(16).slice(2,10)}})();
+  function startLinkLog(){
+    try{
+      const lib=window.ClassPointerLinkLog;if(!lib||linkTracker||persistentShareWindow)return;
+      const version=(()=>{try{return new URL(src).searchParams.get('v')||''}catch{return ''}})().slice(0,24);
+      const browser=lib.browserFamily();
+      linkTracker=lib.createTracker({
+        meta:()=>({cls:/^[A-Za-z0-9_-]{1,100}$/.test(logClass)?logClass:'unknown',anon:logAnon,v:version,ua:browser.ua,mobile:browser.mobile}),
+        send:record=>{try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:'linkLog'},record)),keepalive:true}).catch(()=>{})}catch{}}
+      });
+      if(typeof setInterval==='function'){const timer=setInterval(()=>linkTracker.tick(),15000);timer?.unref?.()}
+      window.addEventListener('pagehide',()=>linkTracker?.hide());
+    }catch{/* logging must never break the page */}
+  }
+  function linkNote(kind,text){
+    try{if(!linkTracker)return;if(kind==='ok')linkTracker.connected();else linkTracker.note(window.ClassPointerLinkLog.codeFor(kind,text))}catch{}
+  }
   const load=(url)=>new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=reject;
     document.head.appendChild(script);
   });
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
-  // Good news fades after a few seconds; a problem stays on screen. Not shown in the sharing tab.
+  // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
   let linkPill=null,linkTimer=null,linkKey='';
+  // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
+  function friendlyLink(text){
+    const t=String(text||'');
+    if(/removed you|already connected|class is full|sign-in was not accepted|no internet/i.test(t))return t.replace(/ \(.*?\)/g,'').replace(/ – no internet or the school server can’t be reached\./,' – no internet. Check your Wi‑Fi.');
+    if(/not in a class/i.test(t))return 'Can’t connect – you are not in a class that is meeting now. Tell your teacher.';
+    if(/PERMISSION_DENIED|passcode|401/.test(t))return 'Can’t reach your teacher’s class. Sign out and sign in again. If it keeps happening, tell your teacher.';
+    return 'Can’t reach your teacher’s class right now. Trying again…';
+  }
   function classLink(kind,text){
     try{
       const key=kind+'|'+text;
       window.ClassPointerLinkStatus={kind,text,at:Date.now()};
       if(key===linkKey)return;
-      linkKey=key;
+      linkKey=key;linkNote(kind,text);
       (kind==='bad'?console.warn:console.info)('[Class Pointer] '+text);
       if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
       if(!linkPill){
@@ -39,10 +67,10 @@
         document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=text;
+      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
-      if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?8000:12000);
+      if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
     }catch{/* a status line must never break the page */}
   }
   // Plain-language reason for a refused request to the class server.
@@ -79,6 +107,8 @@
       pin=sessionStorage.getItem('b3Games_classPin');
     }
     if(!id||!pin||!(/^[A-Za-z0-9_-]{1,100}$/).test(id))return;
+    // Not awaited: if the log script is slow or missing, the page carries on exactly as before.
+    load(new URL('class-pointer-prototype/link-log.js?v=20261202-log1',root).href).then(startLinkLog,()=>{});
     // game-gate owns Firebase startup on activity/presentation pages. Waiting
     // here prevents two app SDK loads from replacing each other's services.
     if(window.B3GameGateAuthReady)await window.B3GameGateAuthReady;
@@ -110,7 +140,7 @@
     // It respects a selected class and never revives a removed membership.
     if(!window.FunTorahStudentClass)await load(new URL('student-class.js',root).href);
     const scope=await window.FunTorahStudentClass.resolve(firebase.database(),id);
-    let classId=scope.classId;
+    let classId=scope.classId;logClass=classId;
     let classIdSet=new Set([classId]);
     if(scope.workspaceId!==ws||!/^[A-Za-z0-9_-]{1,100}$/.test(classId||'')){classLink('bad','Can’t connect – you are not in a class that uses Class Pointer (class: '+(classId||'none')+').');return}
     function sameStudent(){return sessionStorage.getItem('b3Games_studentId')===id &&
@@ -125,29 +155,30 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261130-tb1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261201-stop1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
         if(admitted&&presenceConn?.open&&latestSession?.roomId===presenceTarget){
-          try{presenceConn.send(message)}catch{}
+          try{presenceConn.send(message);return true}catch{}
         }
+        return false;
       },status:()=>{},callTeacher:null};
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261130-perf1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/poll-core.js?v=2',root).href);
-    await load(new URL('class-pointer-prototype/poll.js?v=2',root).href);
+    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261201-stop1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href);
+    await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261130-tb1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
     // Save and My files for the student's own whiteboard.
-    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261130-tb1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-tfiles2',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
-    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261130-tb1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-tfiles2',root).href).catch(()=>{});
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------
     // His class list is NOT changed: this page only listens to the lesson list of every class he is an active member
@@ -191,24 +222,29 @@
     let sessions=makeSessionsSource(startClassIds);
     const holder=document.createElement('div');
     holder.id='fttActivityScreenShare';
-    holder.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483640;display:none;align-items:center;gap:8px;padding:8px;border-radius:14px;background:#f8fbff;border:2px solid #2563eb;box-shadow:0 5px 24px #15284666;font:700 15px system-ui,sans-serif';
+    // One small pill at the bottom-right edge (a spacer below keeps page content clear of it, see fttShareRoom).
+    holder.style.cssText='position:fixed;right:8px;bottom:6px;z-index:2147483640;display:none;align-items:center;gap:6px;padding:3px;border-radius:999px;background:#f8fbff;border:1px solid #2563eb;box-shadow:0 2px 10px #15284655;font:700 13px system-ui,sans-serif';
     const btn=document.createElement('button');btn.type='button';btn.textContent='🖥 Share My Screen';
     // The sharing tab is for young students: one big button, almost no words. After the sharing tab itself is refreshed
     // the capture is gone (a browser ends it when its page reloads), so the button reads Resume sharing.
     const BTN_BASE=persistentShareWindow
       ?'background:#1d4ed8;color:#fff;border:0;border-radius:18px;padding:26px 34px;width:100%;cursor:pointer;font:800 30px system-ui,sans-serif'
-      :'background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;font:inherit';
+      :'background:#1d4ed8;color:#fff;border:0;border-radius:999px;padding:5px 12px;cursor:pointer;font:700 13px system-ui,sans-serif';
     const BTN_RESUME=BTN_BASE;
     btn.style.cssText=BTN_BASE;
     const label=document.createElement('span');label.setAttribute('role','status');label.style.cssText='font-size:12px;color:#1e3a8a;max-width:190px';
     const IDLE_TEXT=persistentShareWindow?'':'Click to show your teacher your screen. Choose Entire Screen.';label.textContent=IDLE_TEXT;
-    label.hidden=persistentShareWindow;   // the sharing tab only shows a short line when there is something to say
+    label.hidden=true;   // only real messages are shown (see syncLabel)
     // Screen-sharing errors must never send a student into the retired Pointer page.
     const fallback=document.createElement('button');fallback.type='button';
     fallback.textContent='Try again';fallback.hidden=true;
     fallback.style.cssText='border:1px solid #1d4ed8;background:white;color:#1d4ed8;border-radius:9px;padding:8px 10px;cursor:pointer;font:700 13px system-ui';
     fallback.addEventListener('click',()=>{if(persistentShareWindow)void beginShare();else openHolder()});
     holder.append(btn,label,fallback);
+    // The pill stays small: long explanations (idle hint, "you're sharing") are not shown, only real messages are.
+    const QUIET_LABELS=new Set(['',IDLE_TEXT,'✅ Your teacher can see your screen. Stay on this page: leaving it stops sharing.','📺 You’re sharing your screen. Keep working here.']);
+    const syncLabel=()=>{if(!persistentShareWindow){const quiet=QUIET_LABELS.has(label.textContent);label.hidden=quiet;if(quiet&&label.textContent)btn.title=label.textContent}};
+    if(!persistentShareWindow&&typeof MutationObserver==='function'){try{new MutationObserver(syncLabel).observe(label,{childList:true,characterData:true,subtree:true});syncLabel()}catch{}}
     const shareArea=persistentShareWindow&&typeof document.querySelector==='function'?document.querySelector('#fttShareControlArea'):null;
     if(shareArea){
       // Plain and centred: the page itself is the control. The start-up placeholder button (see student-share-window.html)
@@ -216,7 +252,15 @@
       holder.style.cssText='position:static;display:none;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;width:100%;padding:0;border:0;background:none;box-shadow:none;font:700 20px system-ui,sans-serif';
       shareArea.appendChild(holder);
     }
-    else document.body.appendChild(holder);
+    else{
+      document.body.appendChild(holder);
+      // Room for the pill: an empty strip at the end of the page, present only while the pill is on screen.
+      try{
+        const room=document.createElement('div');room.id='fttShareRoom';room.setAttribute('aria-hidden','true');room.style.cssText='height:44px;display:none;pointer-events:none';
+        document.body.appendChild(room);
+        if(typeof MutationObserver==='function'){const sync=()=>{room.style.display=holder.style.display==='none'?'none':'block'};new MutationObserver(sync).observe(holder,{attributes:true,attributeFilter:['style']})}
+      }catch{}
+    }
     let boardShown=false;   // this student's own whiteboard is on display (student-boards.js tells us)
     let lessonOnAir=false,sharePaused=false;   // teacher presenting (own tab) / told to pause by the own tab (sharing tab)
     let active=null,peer=null,call=null,stream=null,busy=false,latestSession=null,permission={},permissionKey='',permissionRequest=0,permissionReady=false;
@@ -238,7 +282,7 @@
       holder.style.flexWrap=resumeNeeded?'wrap':'nowrap';
     }
     function styleSharingButton(){
-      btn.textContent='⏹ Stop Sharing';btn.style.cssText=BTN_BASE;btn.style.background='#a91f37';holder.style.flexWrap='nowrap';
+      btn.textContent=persistentShareWindow?'⏹ Stop Sharing':'🔴 Sharing · Stop';btn.style.cssText=BTN_BASE;btn.style.background='#a91f37';holder.style.flexWrap='nowrap';
     }
     if(resumeNeeded){styleIdleButton();setHolderDisplay('flex')}   // right away, before the lesson record has loaded
     const SHARING_TEXT='';   // the sharing tab's title says it ("Sharing your screen"); no extra sentence
@@ -313,8 +357,8 @@
       const s=holderState;
       fallback.hidden=true;
       // No sharing tab could be opened, so this page is sharing by itself: keep its Stop button and its status line.
-      if(stream){btn.textContent='⏹ Stop Sharing';btn.style.background='#a91f37';holder.style.display=lessonOnAir?'none':'flex';return}
-      if(s?.sharing){btn.textContent='⏹ Stop Sharing';btn.style.background='#a91f37';label.textContent='📺 You’re sharing your screen. Keep working here.'}
+      if(stream){btn.textContent='🔴 Sharing · Stop';btn.style.background='#a91f37';holder.style.display=lessonOnAir?'none':'flex';return}
+      if(s?.sharing){btn.textContent='🔴 Sharing · Stop';btn.style.background='#a91f37';label.textContent='📺 You’re sharing your screen. Keep working here.'}
       else if(s?.open){btn.textContent='✖ Cancel';btn.style.background='#64748b';label.textContent='Choose Entire Screen in the sharing tab that opened.'}
       else{btn.textContent='🖥 Share My Screen';btn.style.background='#1d4ed8';label.textContent=IDLE_TEXT}
       // A sharing tab that is open keeps its Stop / Cancel button here whatever else happens.
@@ -351,6 +395,7 @@
         if(persistentShareWindow){
           if(m.type==='ping')report();
           else if(m.type==='stop')studentStop();
+          else if(m.type==='quality')applyQuality(m.level);
           else if(m.type==='presenting'&&typeof m.on==='boolean'&&m.on!==sharePaused){sharePaused=m.on;applyPause();setHolderDisplay(stream||active||resumeNeeded?'flex':'none');report()}
           return;
         }
@@ -420,9 +465,9 @@
     // The embedded activity presence view must have its own tools: the retired Pointer page is never opened.
     const drawTools=document.createElement('div');drawTools.id='fttLessonDrawTools';
     drawTools.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:100%';
-    const highlightShapes=[['highlight-rectangle','▧','Highlight rectangle'],['highlight-ellipse','◉','Highlight ellipse']];
+    const highlightShapes=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
     const isHighlightShape=tool=>highlightShapes.some(([id])=>id===tool);
-    const lessonModes=[['select','🖱️','Select'],['point','☝','Pointer'],['highlight','🖍','Highlight'],['box','▧','Highlight box'],['pen','✎','Pen'],['line','━','Line'],['pen-arrow','➜','Arrow'],['rectangle','▭','Rectangle'],['ellipse','◯','Oval'],...highlightShapes,['triangle','△','Triangle'],['text','T','Text']];
+    const lessonModes=[['select','🖱️','Select'],['point','☝','Pointer'],['highlight','🖍','Highlight'],['box','▨','Box highlighter'],['pen','✎','Pen'],['line','━','Line'],['pen-arrow','➜','Arrow'],['rectangle','▭','Rectangle'],['ellipse','◯','Oval'],...highlightShapes,['triangle','△','Triangle'],['text','T','Text']];
     const toolButtons=new Map();let lessonLevel='none',lessonTool='point',lessonColor='#57b8ff',lessonSize=.016,lessonMarks={points:{},strokes:[],members:[]},lessonDraft=null;
     let selIds=[],selDrag=null,selPreview=new Map(),selSendAt=0;
     const lessonStage=document.createElement('div');
@@ -820,7 +865,7 @@
     redrawToolbar();
     function followingPresentation(){return presentationView && !!window.FTTFollowStudent?.activityPolicy('class-pointer');}
     function refreshPresentationLock(){
-      back.hidden=followingPresentation();
+      back.hidden=followingPresentation();syncIdleButtons();
       back.textContent=presentationView?'Back to Fun Torah Tools':'Back to Activity';
       if(followingPresentation() && lessonActive && !(idleOffer&&(smallMode||idleDismissed))){lessonOverlay.style.display='flex';reopen.style.display='none'}
     }
@@ -834,7 +879,7 @@
     reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
     // ---------- What the student sees when there is no picture, and the connection sign ----------
-    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connPill=null;
+    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connPill=null,connSince=0,connTick=null,everConnected=false;
     // ---------- The teacher may have left the share on ----------
     // While the teacher is actively sharing, the picture stays in front (locked, as before). When the teacher's own
     // check says it may have been left on (lesson.shareMayBeLeftOn), the student is offered two buttons: shrink it into a
@@ -844,7 +889,10 @@
     const shrinkBtn=document.createElement('button');shrinkBtn.type='button';shrinkBtn.id='fttShrinkTeacherShare';shrinkBtn.hidden=true;shrinkBtn.style.cssText=idleBtnCss+';background:#fef08a;color:#102748';
     const closeShareBtn=document.createElement('button');closeShareBtn.type='button';closeShareBtn.id='fttCloseTeacherShare';closeShareBtn.hidden=true;closeShareBtn.textContent='Close';closeShareBtn.style.cssText=idleBtnCss+';background:white;color:#102748';
     lessonToolbar.append(shrinkBtn,closeShareBtn);
-    function syncIdleButtons(){shrinkBtn.hidden=!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
+    // "Make it small" is always there (not only when the share may be idle), so a student can never be stuck behind the
+    // lesson picture: the small corner window leaves the whole page (Cancel, poll buttons, games) clickable. Only the
+    // teacher-led presentation view that follows the teacher stays locked. Close stays idle-only.
+    function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
     function applySmall(on){
       smallMode=on;const s=lessonOverlay.style;
       if(on){
@@ -863,7 +911,8 @@
       if(!on){idleDismissed=false;if(smallMode)applySmall(false)}
       syncIdleButtons();
     }
-    shrinkBtn.addEventListener('click',()=>{idleDismissed=true;applySmall(!smallMode)});
+    shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;applySmall(!smallMode)});
+    syncIdleButtons();
     closeShareBtn.addEventListener('click',()=>{
       idleDismissed=true;userClosed=true;applySmall(false);
       lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
@@ -914,27 +963,54 @@
     // The first tap or key press anywhere starts a picture the browser would not start by itself.
     if(typeof document.addEventListener==='function')for(const type of ['pointerdown','keydown','touchend'])document.addEventListener(type,()=>{if(lessonVideo.srcObject&&lessonVideo.paused)tryPlay()},true);
     // The sign for a weak or lost connection: on any page, as long as this student is meant to be connected to a lesson.
+    // Why the student is not connected, in plain words, with what to do. Never just "Reconnecting…" with no reason.
+    function connAdvice(){
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'No internet. Check your Wi‑Fi. It reconnects by itself.';
+      const l=window.ClassPointerLinkStatus;
+      if(l&&l.kind==='bad'&&Date.now()-l.at<180000)return friendlyLink(l.text);
+      if(presenceFailures>=3)return 'Can’t reach your teacher’s class right now. Try refreshing the page. If it keeps happening, tell your teacher.';
+      return 'Can’t reach your teacher’s class right now. Trying again…';
+    }
+    // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
       if(!connPill){
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;padding:9px 14px;border-radius:999px;font:800 15px system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
+        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;max-width:min(380px,calc(100vw - 28px));padding:9px 14px;border-radius:14px;font:800 15px/1.35 system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
         document.body.appendChild(connPill);
       }
+      if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
+      // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
+      if(state==='reconnecting'){if(typeof navigator!=='undefined'&&navigator.onLine===false)linkNote('bad','No internet');else if(connState==='ok'&&everConnected)linkNote('bad','dropped')}
       connState=state;
       connPill.style.display=state==='ok'?'none':'block';
-      connPill.style.background=state==='reconnecting'?'#b91c1c':'#b45309';
-      connPill.textContent=state==='reconnecting'?'Reconnecting…':'Weak connection';
+      if(state==='reconnecting'){
+        const stuck=Date.now()-connSince>20000||(typeof navigator!=='undefined'&&navigator.onLine===false);
+        connPill.style.background=stuck?'#b91c1c':'#b45309';
+        connPill.textContent=stuck?connAdvice():(everConnected?'Reconnecting…':'Connecting to your teacher…');
+      }else{
+        connPill.style.background='#b45309';connPill.textContent='Weak connection';
+      }
+      cancelLater(connTick);connTick=null;
+      if(state!=='ok'){connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);connTick?.unref?.()}
       syncWaiting();
     }
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
+    // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+      // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
+      simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
+      let lastTickAt=Date.now();
       const tick=()=>{
         pingTimer=null;
         if(presenceConn!==conn)return;
-        const age=Date.now()-lastPong;
+        const age=Date.now()-lastPong,gap=Date.now()-lastTickAt;lastTickAt=Date.now();
+        // No answer at all for 20 seconds (and this check itself was not held up by a sleeping tab): the connection is dead.
+        // Build a new one now, instead of waiting for the browser to notice.
+        if(age>20000&&gap<9000){rebuildPresence();return}
         if(!conn.open||age>12000)showConn('reconnecting');
         else if(rtt>2000||age>7000)showConn('weak');
         else showConn('ok');
@@ -987,8 +1063,8 @@
       if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
-    function stopPresence(){
-      window.ClassPointerPoll?.reset();
+    function stopPresence(keepPollVote){
+      window.ClassPointerPoll?.reset(keepPollVote?{keepVote:true}:undefined);
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
@@ -1000,9 +1076,26 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    function retryPresence(){if(!latestSession)return;stopPresence();presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
-    window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
+    // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
+    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300)}
+    // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
+    // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
+    function reconnectNow(){
+      if(!latestSession||persistentShareWindow)return;
+      const conn=presenceConn;
+      if(conn&&conn.open){
+        const asked=Date.now();try{conn.send({type:'ping',t:asked,rtt:0,weak:connState!=='ok'})}catch{}
+        const check=later(()=>{if(presenceConn===conn&&lastPong<asked)rebuildPresence()},3000);check?.unref?.();
+        return;
+      }
+      rebuildPresence();
+    }
+    window.addEventListener('online',reconnectNow);
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
+    // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow()});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';
@@ -1014,7 +1107,7 @@
       if(!session||!sameStudent()){stopPresence();return}
       const room=session.roomId;
       if(removedRoom()===room||(presenceConn&&presenceConn.peer===room))return;
-      stopPresence();
+      stopPresence(true);
       try{
         if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
         const own=new Peer('class-pointer-student-'+crypto.randomUUID());
@@ -1040,7 +1133,7 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){admitted=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){admitted=true;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1054,6 +1147,8 @@
           if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
           if(message.type==='lesson-presentation'){if(!persistentShareWindow)announceLesson(message);return}
           // The teacher pressed Stop viewing on this student's screen: end the share in his sharing tab.
+          // The teacher's Student Screens grid asks this student's picture to be light, full or paused.
+          if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
@@ -1185,7 +1280,7 @@
     }
     function stop(){
       cancelLater(recallTimer);recallTimer=null;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;everLinked=false;
-      const prior=stream;stream=null;try{call?.close()}catch{}call=null;
+      const prior=stream;stream=null;wantedQuality='full';try{call?.close()}catch{}call=null;
       // My screen is no longer shared: take the teacher's marks off it.
       if(prior){window.ClassPointerBoards?.clearScreenMarks?.();window.FTTAnnotate?.setReason('sharing',false)}
       try{peer?.destroy()}catch{}peer=null;
@@ -1258,7 +1353,7 @@
       lastRows=snapshot.val();
       const next=current(lastRows);
       // The lesson that is live right now decides which of his classes this page is working in.
-      if(next&&next.__classId&&next.__classId!==classId)classId=next.__classId;
+      if(next&&next.__classId&&next.__classId!==classId){classId=next.__classId;logClass=classId}
       // Tell the lock check which class is teaching now: that class's locks govern his tools (not another class's).
       try{const liveClass=next?(next.__classId||classId):'';if((window.ClassPointerLiveClass||'')!==liveClass){window.ClassPointerLiveClass=liveClass;window.dispatchEvent(new Event('b3:live-class'))}}catch{}
       watchGrace(next);
@@ -1333,6 +1428,27 @@
       }
       return ticket;
     }
+    // The teacher's Student Screens grid asks for less: 'light' (about 480p, 3 pictures a second), 'full' (the sharp
+    // picture, used when the teacher opens this screen large) or 'paused' (nobody is looking, so nothing is sent).
+    // This is applied to what this computer sends, so the teacher's computer has less to decode, not just less to draw.
+    let wantedQuality='full';
+    function applyQuality(level){
+      if(['light','full','paused'].includes(level))wantedQuality=level;
+      try{
+        const sender=call?.peerConnection?.getSenders?.().find(item=>item.track?.kind==='video');
+        if(!sender?.getParameters||!sender?.setParameters)return;
+        const parameters=sender.getParameters();
+        if(!parameters.encodings||!parameters.encodings.length)parameters.encodings=[{}];
+        const encoding=parameters.encodings[0],height=Number(sender.track?.getSettings?.().height)||1080;
+        if(wantedQuality==='paused')encoding.active=false;
+        else{
+          encoding.active=true;
+          if(wantedQuality==='light'){encoding.maxFramerate=3;encoding.maxBitrate=300000;encoding.scaleResolutionDownBy=Math.max(1,height/480)}
+          else{encoding.maxFramerate=8;encoding.maxBitrate=2500000;encoding.scaleResolutionDownBy=1}
+        }
+        sender.setParameters(parameters).catch(()=>{});
+      }catch{}
+    }
     // resume: calling again for a share that is already running (the teacher's page keeps the same tile).
     async function connectShare(lesson,captured,resume){
       const usable=()=>active?.roomId===lesson.roomId&&captured.active&&(!resume||stream===captured);
@@ -1362,6 +1478,7 @@
         if(call!==media)return;
         if(state==='connected'||state==='completed'){
           linked=true;everLinked=true;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;cancelLater(dropTimer);dropTimer=null;
+          if(wantedQuality!=='full')applyQuality();
           if(stream===captured)status(sharingText());
         }else if(state==='disconnected'&&!dropTimer){
           // The browser gives up by itself only after a long while. If the picture is still cut off after a

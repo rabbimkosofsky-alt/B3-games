@@ -10,6 +10,13 @@ Applies to all AI sessions working in this repository.
 - Test on staging or a preview link before live.
 - Use fictional test accounts only, never real students.
 
+## Live Cloud Functions: deployed only from main, only by the workflow
+
+- Live Cloud Functions (project `b3-games`) are deployed **only from `main`**, never from a branch, a worktree or a preview.
+- After a PR that changes `backend/functions` merges, the GitHub Action `.github/workflows/deploy-functions-from-main.yml` deploys the changed functions from `main` automatically, one at a time, in order. Details and the owner's one-time setup: `docs/LIVE-FUNCTIONS-DEPLOY.md`.
+- Sessions must **never** run a live function deploy themselves (no `firebase deploy --only functions...` against `b3-games`, no `gcloud functions deploy`, no workflow dispatch of the deploy workflow). Test on staging, open the PR, merge, then check the Action's run and verify the result.
+- If the Action lists changes as needing the owner (inline functions, dependency changes, removed exports), or fails, report it to the owner. Do not deploy by hand to get around it.
+
 ## Before starting
 
 Before starting, check open PRs touching the same files. If one exists, say so and ask me.
@@ -69,8 +76,23 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   never live), before telling me it is ready.
 - Cover the student and teacher sides as the feature needs, and send me screenshots of the key steps.
 - If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
+- Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
+- Run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
+
+### Playwright run rules (every session, every assistant)
+- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+  8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
+- Only one Playwright run at a time across all sessions: take a lock file in
+  `D:GitHub_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+- Run tests with at most 2 workers (`--workers=2` or lower).
+- After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
+  Record the process IDs (PIDs) of the browsers/processes your run launches and stop only
+  those PIDs (`Stop-Process -Id <pid>`). Other sessions run Playwright on this machine at the
+  same time: never stop, kill or sweep their browsers, and never use `Stop-Process`, `taskkill`
+  or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
+  `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.
 
 ## Workspace and disk space
 
@@ -88,5 +110,11 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - PR closed without merging: first push the branch to GitHub, then delete it
   locally with `git branch -d`. Never use `git branch -D` without asking me.
 - Never delete remote branches. The kept worktrees listed above stay.
+- Standing rule, no need to ask me: once a PR is merged and confirmed live, always delete
+  its staging preview channel (own session's channel only), its worktree and its local
+  branch, following the safety checks above. Report that it was done.
+- Exception to the `git branch -D` ban: if every commit on the branch is already in
+  `origin/main` (check with `git cherry origin/main <branch>` showing nothing unmerged),
+  `git branch -D` is fine without asking. Otherwise keep asking first.
 
 These instructions do not replace repository protections or restricted deploy credentials.

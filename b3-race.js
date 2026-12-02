@@ -51,12 +51,60 @@
   function now() { return Date.now(); }
   function list(x) { return Array.isArray(x) ? x : (x && typeof x === "object" ? Object.keys(x).sort(function (a, b) { return a - b; }).map(function (k) { return x[k]; }) : []); }
 
+  /* Locks. A race talks straight to the database (no server in between), so nothing else would ever take a boy out of it
+   * when his teacher or the site locks games. This watches every lock that applies and calls onLock the moment one starts:
+   *   - the page's own gate (game-gate.js): the site lock, the class lock / Class Access, the tool switched off for the class;
+   *   - the Arcade lock of the older Locks panel (student-lock.js, feature "multiplayer-center");
+   *   - the Multiplayer Center's "Lock Games for Students" switch for the class.
+   * Teachers are never locked out. Returns { isLocked, stop }. */
+  var LOCKED_TEXT = "Games are locked right now";
+  // The rooms path of a student in a shared lobby ends in lobbies/<id>/rooms; his own class (for the class lock) is kept here.
+  var centerPathClass = Object.create(null);
+  function watchLocks(options) {
+    options = options || {};
+    var locked = false, teacherFlag = false, flagRef = null, flagCb = null, timer = null;
+    if (options.role === "teacher") return { isLocked: function () { return false; }, stop: function () {} };
+    var scope = String(options.centerPath || "").match(/^(.*\/classes\/[^/]+)\/rooms$/);
+    // Locks always follow the student's OWN class, even in a shared lobby.
+    var ownClass = centerPathClass[String(options.centerPath || "")];
+    if (ownClass) scope = [null, "multiplayerCenter/workspaces/" + ownClass.workspaceId + "/classes/" + ownClass.classId];
+    function anyLock() {
+      return !!((root.B3GameGate && root.B3GameGate.isLocked()) || (root.B3StudentLock && root.B3StudentLock.isLocked("multiplayer-center")) || teacherFlag);
+    }
+    function check() {
+      var now = anyLock();
+      if (now === locked) return;
+      locked = now;
+      if (now && options.onLock) options.onLock(); else if (!now && options.onUnlock) options.onUnlock();
+    }
+    if (typeof root.addEventListener === "function") root.addEventListener("b3gate:state", check);
+    if (scope && options.db) {
+      flagRef = options.db.ref(scope[1] + "/gamesLocked");
+      flagCb = flagRef.on("value", function (s) { teacherFlag = !!s.val(); check(); }, function () {});
+    }
+    if (typeof setInterval === "function") timer = setInterval(check, 1000);   // timed locks and schedules start and end by the clock
+    if (timer && typeof timer.unref === "function") timer.unref();
+    check();
+    return {
+      isLocked: function () { check(); return locked; },
+      stop: function () { if (timer && typeof clearInterval === "function") clearInterval(timer); if (typeof root.removeEventListener === "function") root.removeEventListener("b3gate:state", check); if (flagRef && flagCb) flagRef.off("value", flagCb); }
+    };
+  }
+
   function create(opts) {
     injectCss();
     var db = opts.db, path = opts.roomsPath, me = String(opts.studentId || ""), myName = String(opts.studentName || "Player");
     var box = opts.container, room = null, watch = null, view = 0, creating = false;
     var centerSummarySignatures = Object.create(null);
     var firebase = root.firebase;
+    // Every race object watches for itself: a page can make a new one while the older one still holds the room (Gematria does),
+    // and the older one must still leave when a lock starts. Only the oldest watchers are retired, to keep the number small.
+    var locks = watchLocks({ db: db, centerPath: opts.centerPath, role: opts.role, onLock: function () { view++; leave(); showLocked(); } });
+    if (box) { var held = box._b3rLocks || (box._b3rLocks = []); held.push(locks); while (held.length > 6) { try { held.shift().stop(); } catch (e) {} } }
+    function showLocked() {
+      var w = draw();
+      w.append(el("h3", "", "🔒 " + LOCKED_TEXT), el("p", "b3r-prompt", "You left your race. You can play again when your teacher unlocks games."));
+    }
     function centerRoomRef(code) {
       if (!opts.centerPath || !opts.gameKey) return null;
       return db.ref(opts.centerPath + "/" + opts.gameKey + "-" + code);
@@ -75,6 +123,8 @@
     function centerHref() {
       var url = new URL(opts.centerUrl || '../multiplayer/index.html', root.location.href);
       var scope = String(opts.centerPath || '').match(/multiplayerCenter\/workspaces\/([^/]+)\/classes\/([^/]+)\/rooms$/);
+      var ownClass = centerPathClass[String(opts.centerPath || '')];
+      if (ownClass) scope = [null, ownClass.workspaceId, ownClass.classId];
       if (scope) { url.searchParams.set('workspaceId', scope[1]); url.searchParams.set('classId', scope[2]); url.searchParams.set('class', scope[2]); }
       return url.href;
     }
@@ -97,12 +147,14 @@
     function draw() { var w = el("div", "b3r"); box.replaceChildren(w); return w; }
     function active(r) { return Object.entries((r && r.players) || {}).filter(function (x) { return x[1] && !x[1].left; }); }
     function allDone(r) { var a = active(r); return a.length > 0 && a.every(function (x) { return x[1].finishedAt; }); }
+    // A race that has started stays open: a boy who arrives late jumps in and starts from zero, until everybody has finished.
+    function startedOpen(r) { return !!r && r.state === "playing" && active(r).length > 0 && !allDone(r); }
     function openGames(all) {
       var t = now();
       return Object.entries(all || {}).filter(function (x) {
         var code = x[0], r = x[1];
-        return r && r.state === "lobby" && r.createdAt && t - r.createdAt < OPEN_MS && r.players && r.players[r.host] &&
-          !r.players[r.host].left && !(room && room.code === code) && active(r).length < MAX_PLAYERS;
+        if (!r || !r.createdAt || t - r.createdAt >= OPEN_MS || !r.players || (room && room.code === code) || active(r).length >= MAX_PLAYERS) return false;
+        return r.state === "lobby" ? !!(r.players[r.host] && !r.players[r.host].left) : startedOpen(r);
       });
     }
     function cleanup(all) {
@@ -126,6 +178,7 @@
       options = options || {};
       var msg = typeof options === "string" ? options : "";
       leave(); view++;
+      if (locks.isLocked()) { showLocked(); return; }
       var w = draw();
       if (!me) { w.append(el("p", "b3r-prompt", "Please sign in on Fun Torah Tools to play with friends."), backBtn()); return; }
       if (!db || !path) { w.append(el("p", "b3r-prompt", "Ask your teacher to add you to a class to play with friends."), backBtn()); return; }
@@ -151,8 +204,8 @@
       openGames(all).sort(function (a, b) { return a[1].createdAt - b[1].createdAt; }).forEach(function (x) {
         var code = x[0], r = x[1], names = active(r).map(function (p) { return p[1].name; });
         var card = el("div", "b3r-offer"), txt = el("div");
-        txt.append(el("b", null, (r.hostName || names[0] || "A friend") + " wants to play!"),
-          el("small", null, (r.label ? r.label + " · " : "") + names.length + " waiting: " + names.join(", ")));
+        txt.append(el("b", null, (r.hostName || names[0] || "A friend") + (r.state === "playing" ? " is racing!" : " wants to play!")),
+          el("small", null, (r.label ? r.label + " · " : "") + (r.state === "playing" ? "Race on — jump in! " + names.length + " racing: " : names.length + " waiting: ") + names.join(", ")));
         var j = el("button", "b3r-btn", "Join"); j.type = "button";
         j.onclick = function () { j.disabled = true; join(code).then(function (err) { if (err) start(err); }).catch(function () { start("Could not join. Try again."); }); };
         card.append(txt, j); offers.appendChild(card);
@@ -198,7 +251,7 @@
       var ref = db.ref(path + "/" + code), r = (await ref.once("value")).val();
       if (!r) return "That game closed. Try another one.";
       var existing = r.players && r.players[me];
-      if (r.state !== "lobby" && !(r.state === "playing" && existing)) return "That game already started.";
+      if (r.state !== "lobby" && !startedOpen(r) && !(r.state === "playing" && existing)) return "That game just finished. Try another one.";
       if ((reconnectAsHost || (existing && r.host === me)) && r.host === me && existing) { leave(); enter(code, true); return null; }
       if (active(r).length >= MAX_PLAYERS && !(r.players || {})[me]) return "That game is full.";
       leave();
@@ -414,7 +467,10 @@
       if (!user) return "";
       var params = new URLSearchParams(root.location.search);
       var info = await root.B3MultiplayerIdentity.resolve(db, user, params.get("classId") || params.get("class") || "", studentId || "");
-      return "multiplayerCenter/workspaces/" + info.workspaceId + "/classes/" + info.classId + "/rooms";
+      // Classes the teacher linked share one lobby (info.scopePath = lobbies/<id>); otherwise the class has its own.
+      var path = "multiplayerCenter/workspaces/" + info.workspaceId + "/" + (info.scopePath || "classes/" + info.classId) + "/rooms";
+      centerPathClass[path] = { workspaceId: info.workspaceId, classId: info.classId };
+      return path;
     }).catch(function (e) { console.warn("B3Race: could not find multiplayer class", e); return ""; });
   }
 
@@ -430,7 +486,7 @@
     root.history.replaceState(null, "", url.href);
   }
 
-  root.B3Race = { create: create, classRoomsPath: classRoomsPath, classCenterRoomsPath: classCenterRoomsPath,
+  root.B3Race = { create: create, watchLocks: watchLocks, LOCKED_TEXT: LOCKED_TEXT, classRoomsPath: classRoomsPath, classCenterRoomsPath: classCenterRoomsPath,
     launchFromUrl: launchFromUrl, saveHostRoomCode: saveHostRoomCode };
 })(window);
 

@@ -93,3 +93,78 @@ test('the sync module only reads and writes its two paths and never touches audi
   assert.equal(rules.$classId.$studentId.$other['.validate'], false);
   assert.ok(!('.read' in rules.$classId.$studentId), 'a student cannot read classmates');
 });
+
+test('a boy is told plainly whenever his teacher cannot see his meter', () => {
+  const base = { role: 'student', meterOn: true, now: 100000, meterSince: 90000, lastOkAt: 99000, lastError: '', connected: true };
+  // all fine: the teacher sees him, so no notice
+  assert.equal(S.shareNotice(base), null);
+  // meter off, or a teacher, or still checking who he is: nothing to say
+  assert.equal(S.shareNotice(Object.assign({}, base, { meterOn: false, role: 'guest' })), null);
+  assert.equal(S.shareNotice(Object.assign({}, base, { role: 'teacher', lastError: 'permission' })), null);
+  assert.equal(S.shareNotice(Object.assign({}, base, { role: 'pending' })), null);
+  // not signed in as a student (the Kehos case): meter works on screen only
+  assert.equal(S.shareNotice(Object.assign({}, base, { role: 'guest' })).kind, 'signin');
+  // signed in but the server refuses him
+  assert.equal(S.shareNotice(Object.assign({}, base, { lastError: 'permission' })).kind, 'signin');
+  // no internet
+  assert.equal(S.shareNotice(Object.assign({}, base, { connected: false })).kind, 'offline');
+  // another failure
+  assert.equal(S.shareNotice(Object.assign({}, base, { lastError: 'other' })).kind, 'stuck');
+  // nothing confirmed yet: quiet during the short grace, a notice after it
+  const fresh = Object.assign({}, base, { lastOkAt: 0, meterSince: 95000 });
+  assert.equal(S.shareNotice(fresh), null);
+  assert.equal(S.shareNotice(Object.assign({}, fresh, { meterSince: 100000 - S.STALE_LIVE_MS })).kind, 'stuck');
+  // was working, then silent for longer than the teacher's own fade-out time
+  assert.equal(S.shareNotice(Object.assign({}, base, { lastOkAt: 100000 - S.STALE_LIVE_MS - 1 })).kind, 'stuck');
+  // every notice is a plain sentence the boy can act on
+  ['guest', 'student'].forEach(role => assert.match(S.shareNotice(Object.assign({}, base, { role, lastError: 'permission' })).text, /sign/i));
+});
+
+test('the teacher label for a boy who is not reporting says it may not be reaching them', () => {
+  assert.match(S.describeLive(null, 5).label, /not reaching you/);
+});
+
+test('both Davening pages load the version with the notice', () => {
+  ['davening_student_app_et', 'davening_student_app_wt'].forEach(dir => {
+    const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
+    assert.match(html, /davening-sync\/sync\.js\?v=20261201-notice1/);
+  });
+});
+
+test('the student side never plays davening audio (teacher plays it on Zoom); the teacher side is unchanged', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync', 'sync.js'), 'utf8');
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('async function startTeacher'));
+  assert.ok(student.length > 200);
+  assert.ok(!/\.play\(/.test(student), 'the student code must never call play()');
+  assert.ok(/audio\.muted = true/.test(student) && /audio\.preload = 'none'/.test(student));
+  assert.ok(/addEventListener\('play'/.test(student), 'a play event is paused straight away as a backstop');
+  assert.ok(/chayus-live/.test(student), 'the meter live sharing stays');
+  const teacher = src.slice(src.indexOf('async function startTeacher'));
+  assert.ok(/audio\.currentTime/.test(teacher) && /audio\.paused/.test(teacher));
+});
+
+test('every page that runs the Chayus Meter also shares it live with the teacher (the stand-alone page used to be missed)', () => {
+  const pages = ['chayus-meter/index.html', 'davening_student_app_et/index.html', 'davening_student_app_wt/index.html'];
+  pages.forEach(p => {
+    const html = fs.readFileSync(path.join(root, p), 'utf8');
+    assert.match(html, /chayus-meter\/panel\.js/, p + ' runs the meter');
+    assert.match(html, /davening-sync\/sync\.js/, p + ' must load the live sync');
+  });
+  // the stand-alone page has no player, so it asks for meter-only mode
+  const standalone = fs.readFileSync(path.join(root, 'chayus-meter/index.html'), 'utf8');
+  assert.match(standalone, /window\.__chayusLiveOnly\s*=\s*true/);
+  assert.ok(standalone.indexOf('__chayusLiveOnly') < standalone.indexOf('davening-sync/sync.js'), 'the flag is set before the sync loads');
+  // and no other page in the site loads the meter panel without the sync
+  const { execSync } = require('node:child_process');
+  const all = execSync('git grep -l "chayus-meter/panel.js" -- "*.html"', { cwd: root }).toString().split(/\r?\n/).filter(Boolean);
+  all.forEach(p => assert.ok(pages.includes(p), p + ' loads the meter panel but is not covered by this test: add it to the list and give it the live sync'));
+});
+
+test('the live sharing is one function used by both the Davening page and the meter-only page', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync', 'sync.js'), 'utf8');
+  assert.match(src, /function shareLive\(who, db\)/);
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('function shareLive'));
+  assert.match(student, /shareLive\(who, db\)/);
+  assert.match(src, /if \(liveOnly\) shareLive\(who, db\); else startStudent\(page, who, db\)/);
+  assert.match(src, /else if \(!liveOnly\) await startTeacher/);
+});

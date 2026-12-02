@@ -204,11 +204,16 @@
     await show();
   }
   // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
+  let shownId=null;
   async function show(){
     if(!lesson)return;
-    lesson.id=Math.random().toString(36).slice(2);
-    await window.ClassPointerPdf.openHtml(T.lessonHtml(lesson),lesson.title,{label:'text',textLessonId:lesson.id,
-      status:lesson.translation==='fill'?'Text open. With the ↖ arrow, click a blank line to type its translation; the class sees it.':'Text open. Point and draw as on any lesson. The Text panel has the translation and who may choose words.'});
+    // A new text opens private (only the teacher sees it) until Show to students. The same text made again (a new view,
+    // translation or lines) stays shown if the class was already seeing it.
+    const P=window.ClassPointerPdf,again=!!lesson.id&&lesson.id===shownId&&!!P?.isBoardShared?.();
+    if(again)P.shareNextBoard?.();
+    lesson.id=Math.random().toString(36).slice(2);shownId=lesson.id;
+    await P.openHtml(T.lessonHtml(lesson),lesson.title,{label:'text',textLessonId:lesson.id,
+      status:(again?'':'Only you can see the text until you press Show to students. ')+(lesson.translation==='fill'?'Text open. With the ↖ arrow, click a blank line to type its translation; the class sees it.':'Text open. Point and draw as on any lesson. The Text panel has the translation and who may choose words.')});
   }
   // ---- filled-in translations ----
   function editFill(td,hit){

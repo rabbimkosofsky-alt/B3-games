@@ -22,7 +22,7 @@
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 30 * 60 * 1000;
-  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false;
+  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
@@ -108,6 +108,12 @@
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
+    // Tell the home page which class he is in right now, so it can pick that class for him (see index.html).
+    var nowClass = current || '';
+    if ((window.B3CurrentClassId || '') !== nowClass) {
+      window.B3CurrentClassId = nowClass;
+      try { window.dispatchEvent(new Event('b3:current-class')); } catch (e) { /* ignore */ }
+    }
     var mine = states[feature];
     if (feature && feature !== 'home' && mine && mine.locked) showCover(); else hideCover();
     // Class Pointer is spread over many pages (lesson overlay, whiteboard, share button), not one page of its own: while it
@@ -170,9 +176,10 @@
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(function (cid) {
       db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
-      }, function () { readFailed = true; /* keep the last known state */ });
+        readFailed = false; lockReady = true; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
+      }, function () { readFailed = true; lockReady = true; /* keep the last known state */ });
     });
+    if (!ids.length) lockReady = true;
     evaluate();
   }
 
@@ -184,7 +191,7 @@
       // What was known on the previous page: covers at once, before the network answers.
       try {
         var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; evaluate(); }
+        if (c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
       } catch (e) { /* no cache */ }
       setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
       await follow();
@@ -193,12 +200,12 @@
   }
 
   // Game invitations and "who is online" for the Arcade: a pop-up on any student page (multiplayer/invites.js).
-  // It stays quiet while the Arcade is locked for this student.
+  // It stays quiet while the Arcade is locked for this student, and until his locks are known (no pop-up flash before the check).
   async function startArcadeInvites() {
     try {
       if (window.top !== window) return;
-      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261129-invites1', base).href);
-      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
+      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261201-invites2', base).href);
+      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !lockReady || !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
     } catch (e) { /* invitations are optional */ }
   }
 
@@ -222,6 +229,15 @@
     states: function () { return states; },
     // A teacher's temporary unlock is honoured by the older page gate too.
     overrideOpen: function (id) { return !!(states[id] && states[id].kind === 'override-open'); },
+    // A tool inside its own weekly open window (e.g. Chayus Meter during davening). It stays open while the class is locked.
+    // With a class id: asks that one class (a student in several classes works in the one he picked).
+    scheduledOpen: function (id, classId) {
+      if (classId && core && locksByClass[classId] && core.FEATURES) {
+        var f = core.FEATURES.filter(function (x) { return x.id === id; })[0];
+        return !!f && core.featureState(locksByClass[classId], f, Date.now()).kind === 'scheduled-open';
+      }
+      return !!(states[id] && states[id].kind === 'scheduled-open');
+    },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; }
   };

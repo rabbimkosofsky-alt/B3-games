@@ -90,10 +90,23 @@ test('black screen: the lesson shows by itself; with no picture the window never
 test('connection: the student pings every 4 seconds and shows Reconnecting… or Weak connection', () => {
   assert.match(share, /conn\.send\(\{type:'ping',t:Date\.now\(\),rtt,weak:connState!=='ok'\}\)/);
   assert.match(share, /if\(!conn\.open\|\|age>12000\)showConn\('reconnecting'\);\s*else if\(rtt>2000\|\|age>7000\)showConn\('weak'\)/);
-  assert.match(share, /connPill\.textContent=state==='reconnecting'\?'Reconnecting…':'Weak connection'/);
+  assert.match(share, /connPill\.textContent='Weak connection'/);
+  assert.match(share, /stuck\?connAdvice\(\)/, 'a stuck sign gives a reason and what to do');
+  assert.match(share, /connTick=later\([\s\S]*?,3000\);connTick\?\.unref\?\.\(\)/, 'the sign\'s refresh timer never keeps a test process alive');
+  // Boys never read technical words: the full text stays in the console for support only.
+  const advice = share.slice(share.indexOf('function connAdvice'), share.indexOf('function showConn'));
+  const friendly = share.slice(share.indexOf('function friendlyLink'), share.indexOf('function classLink'));
+  assert.doesNotMatch(advice + friendly, /peerjs|port 443|school network may block/i);
+  assert.match(share, /linkPill\.textContent=kind==='bad'\?friendlyLink\(text\)/);
+  assert.match(share, /document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.visibilityState==='visible'\)reconnectNow\(\)\}\)/, 'a tab that wakes up checks its connection at once');
   assert.match(share, /if\(message\.type==='pong'\)\{if\(Number\.isFinite\(message\.t\)\)\{rtt=Math\.max\(0,Date\.now\(\)-message\.t\);lastPong=Date\.now\(\)\}return\}/);
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);
-  assert.match(share, /window\.addEventListener\('online',\(\)=>\{if\(latestSession&&!presenceConn&&!presenceTimer\)\{presenceDelay=0;schedulePresence\(300\)\}\}\)/);
+  // When the internet returns he rejoins at once: no waiting out a retry timer, and a dead connection is replaced.
+  assert.match(share, /window\.addEventListener\('online',reconnectNow\)/);
+  assert.match(share, /function rebuildPresence\(\)\{const old=presenceConn;presenceConn=null;try\{old\?\.close\(\)\}catch\{\}stopHeartbeat\(\);presenceFailures=0;presenceDelay=0;schedulePresence\(300\)\}/);
+  assert.match(share, /if\(conn&&conn\.open\)\{[\s\S]*?lastPong<asked\)rebuildPresence\(\)\},3000\)/, 'a connection that looks fine must prove it within 3 seconds');
+  assert.match(share, /if\(age>20000&&gap<9000\)\{rebuildPresence\(\);return\}/, 'no answer for 20 seconds: replace it (but never because a sleeping tab was slow)');
+  assert.match(share, /presenceDelay=Math\.min\(presenceFailures>8\?60000:15000,\(presenceDelay\|\|2000\)\*2\)/, 'waits between tries stay short for the first few minutes');
   assert.doesNotMatch(share, /if\(\+\+presenceFailures>6\)return/, 'a poor connection no longer gives up for good');
 });
 
