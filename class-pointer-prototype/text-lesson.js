@@ -298,7 +298,9 @@
         // Who may select words is a student permission: it is set in the Permissions panel, beside the other levels.
         +go('words',ICON.users,'Who can select words',escapeHtml(T.POLICIES[perm.policy]==='Selected students'?'Some students':T.POLICIES[perm.policy]||'Nobody')+(perm.turn?' · someone is choosing':'')+' · in Permissions')
         +(shown?go('lines',ICON.scissors,'Change the lines','Split or join lines'):'')
-        +(sets?go('drills',ICON.star,'Drills for this perek','Practice games · '+D.count(sets)):'')
+        +(sets?go('drills',ICON.star,'Drills for this perek','Practice games · '+D.count(sets))
+          // The drills and questions (from the B5 WT class site) are only for the perakim that class learned: say so, rather than hide the row.
+          :lesson.kind==='chumash'&&D?'<div class="cp-text-go cp-text-go-off" role="note"><span class="cp-text-go-ico">'+ICON.star+'</span><span class="cp-text-go-t"><strong>Drills and questions</strong><small>Not ready for this perek yet. Ready: '+escapeHtml(drillsReady())+'.</small></span></div>':'')
         +go('look',ICON.sliders,'Look &amp; feel','Font, size, background')
         +(taitchQueue.length?'<div class="cp-text-row2"><button type="button" class="on" data-drill="taitch:next">Next meaning ('+taitchQueue.length+' left)</button><button type="button" data-drill="taitch:rest">All</button></div>':'')
         +'</div>';
@@ -400,6 +402,11 @@
   const D=window.ClassPointerDrills;
   const drillState={open:false,whole:false,kind:null};
   let taitchQueue=[];
+  // Which perakim have drills and questions, for the note when this one has none (e.g. 'Shemos 1–13').
+  function drillsReady(){
+    const data=window.ClassPointerDrillsData?.QUESTION_SETS||{},name={'שמות':'Shemos'};
+    return Object.entries(data).map(([he,perakim])=>{const n=Object.keys(perakim).map(Number).filter(Number.isFinite).sort((x,y)=>x-y);if(!n.length)return '';const run=n.at(-1)-n[0]+1===n.length;return (name[he]||he)+' '+(run?n[0]+(n.length>1?'–'+n.at(-1):''):n.join(', '))}).filter(Boolean).join('; ')||'none yet';
+  }
   function drillSets(){
     if(!D||!lesson?.chapter)return null;
     const all=D.setsFor(window.ClassPointerDrillsData,lesson.book,lesson.chapter);
