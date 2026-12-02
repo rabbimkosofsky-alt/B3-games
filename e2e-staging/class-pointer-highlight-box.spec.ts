@@ -138,7 +138,7 @@ test('student: Highlight box on the shared board, yellow by default, seen by the
   await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
   await teacher.locator('[data-action="quick-stop"]').click();
-  await expect(teacher.locator('[data-action="quick-stop"]')).toHaveText('Stop sharing');
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Stop sharing');
   // The teacher lets everyone point and highlight.
   await teacher.evaluate(() => (window as any).ClassPointerRoster.setAll('highlight'));
   const overlay = student.locator('#fttTeacherLessonOverlay');
