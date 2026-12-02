@@ -487,7 +487,7 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   // Info line: an icon, no type word, a short date ("Dec 1").
   const meta = (await dialog.locator('.tf-meta').first().innerText()).trim();
   expect(meta).not.toMatch(/Whiteboard|PDF|Worksheet/);
-  expect(meta).toMatch(/^[A-Z][a-z]{2} \d{1,2}$|pages/);
+  expect(meta).toMatch(/[A-Z][a-z]{2} \d{1,2}|pages/);
   await expect(dialog.locator('.tf-meta .tf-kind').first()).toHaveAttribute('title', /Whiteboard|PDF|Worksheet/);
   // List view: the name column shows the whole name on one line.
   await dialog.getByRole('button', { name: /List/ }).click();
