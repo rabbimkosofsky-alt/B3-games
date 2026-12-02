@@ -7,7 +7,7 @@ import {normalizeTranslation, wordList} from "./texts.mjs";
 import {gradeAll, suggestTrope} from "./worktypes/core.mjs";
 import {masteryBank, pickQuiz, hash} from "./worktypes/advanced.mjs";
 import {defaultPermissions, cleanPermissions, allowed, cleanPoint, cleanWords, pushTranslations, LIMITS} from "./live.mjs";
-import {transition, studentCanEdit, libraryCard, recentlyAssigned, cleanName, parseDue, canMoveFolder, MAX_UPLOAD_BYTES} from "./model.mjs";
+import {transition, studentCanEdit, libraryCard, recentlyAssigned, cleanName, parseDue, canMoveFolder, MAX_UPLOAD_BYTES, gradebook} from "./model.mjs";
 
 export class AccessError extends Error {}
 // What a template keeps of an item's settings (no passage-specific answers).
@@ -238,6 +238,17 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
       for (const s of students) await adapter.insert("submissions", {class_assignment_id: given.id, student_id: s.id, status: "assigned",
         marks: [], answers: {}, mark: null, auto_score: null, turned_in_at: null, returned_at: null, updated_at: iso()});
       return given;
+    },
+    // The class and its marks (the Marks tab): every assignment given to the class, every student's mark.
+    async gradebook(v, classId) {
+      canRead(v); if (role(v) === "student") deny();
+      const klass = await adapter.get("classes", classId); if (!klass) deny("That class was not found.");
+      if (role(v) === "teacher" && klass.teacher_id !== v.id) deny();
+      const tid = klass.teacher_id;
+      const [givens, students, assignments, folders] = await Promise.all([adapter.select("class_assignments", {class_id: classId, teacher_id: tid}),
+        adapter.select("profiles", {role: "student", class_id: classId}, {order: "id"}), adapter.select("assignments", {teacher_id: tid}), adapter.select("folders", {teacher_id: tid})]);
+      const submissions = givens.length ? await adapter.select("submissions", {class_assignment_id: givens.map(g => g.id)}) : [];
+      return {class: klass, ...gradebook({students, givens, assignments, submissions, folders})};
     },
     async givenDetail(v, id) {
       canRead(v); if (role(v) === "student") deny();

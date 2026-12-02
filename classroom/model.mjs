@@ -110,3 +110,41 @@ export function sourceKindFromFile(name = "", type = "") {
   return null;
 }
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+// ---------- Marks table (gradebook): the class and its marks, all assignments or by subject / by type ----------
+// Each cell: the teacher's mark, otherwise the automatic score of work turned in, otherwise where the work stands.
+// value: the number that counts toward averages (a mark like 95 or 95%, or the automatic score), else null.
+const markNumber = v => { const s = String(v ?? "").trim(); const n = Number(s.replace(/%$/, "")); return s !== "" && Number.isFinite(n) ? n : null; };
+export function gradeCell(sub) {
+  if (!sub) return {state: "none", value: null, shown: ""};
+  if (sub.mark != null && String(sub.mark).trim() !== "") return {state: "marked", value: markNumber(sub.mark), shown: String(sub.mark), subId: sub.id};
+  if (isComplete(sub.status) && Number.isFinite(sub.auto_score)) return {state: sub.status === "turned_in" ? "to-mark" : "auto", value: Math.round(sub.auto_score), shown: Math.round(sub.auto_score) + "%", subId: sub.id};
+  if (sub.status === "turned_in") return {state: "to-mark", value: null, shown: "to mark", subId: sub.id};
+  if (sub.status === "assigned") return {state: "not-started", value: null, shown: "—", subId: sub.id};
+  return {state: "working", value: null, shown: "working", subId: sub.id};
+}
+const avg = list => { const v = list.filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+// The subject of an assignment: the top folder it is in (Chumash, Mishnayos, Gemara…).
+export function subjectOf(assignment, folders) { return folderPath(folders, assignment?.folder_id ?? null)[0]?.name ?? "No subject"; }
+export function gradebook({students = [], givens = [], assignments = [], submissions = [], folders = []}) {
+  const byId = new Map(assignments.map(a => [a.id, a]));
+  const columns = givens.filter(g => byId.has(g.assignment_id)).sort((a, b) => a.assigned_at.localeCompare(b.assigned_at)).map(g => {
+    const a = byId.get(g.assignment_id);
+    return {givenId: g.id, assignmentId: a.id, title: a.title, assignedAt: g.assigned_at, subject: subjectOf(a, folders), type: SOURCE_KINDS[a.source?.kind] ?? "Assignment"};
+  });
+  const subOf = new Map(submissions.map(s => [s.class_assignment_id + "|" + s.student_id, s]));
+  const rows = students.map(student => {
+    const cells = Object.fromEntries(columns.map(c => [c.givenId, gradeCell(subOf.get(c.givenId + "|" + student.id))]));
+    return {student, cells, average: avg(columns.map(c => cells[c.givenId].value))};
+  });
+  const columnAverage = Object.fromEntries(columns.map(c => [c.givenId, avg(rows.map(r => r.cells[c.givenId].value))]));
+  return {columns, rows, columnAverage, classAverage: avg(rows.map(r => r.average))};
+}
+// Columns in groups (by "subject" or "type"; "all" is one group), each with its own average per student.
+export function gradebookGroups(book, by = "all") {
+  if (by !== "subject" && by !== "type") return [{name: "All assignments", columns: book.columns}];
+  const groups = new Map();
+  for (const c of book.columns) { const k = c[by]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([name, columns]) => ({name, columns}));
+}
+export const groupAverage = (row, columns) => avg(columns.map(c => row.cells[c.givenId].value));

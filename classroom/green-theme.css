@@ -155,3 +155,26 @@ h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
 .mark-table td.quick{white-space:nowrap}.mark-table td.quick .btn{min-width:38px;padding:0 8px}
 .mark-table [data-mark]{width:90px;text-align:center}
 .mark-totals{border-color:#bcdcc8}
+
+/* ---------- Marks: the class and its marks ---------- */
+label.inline{flex-direction:row;align-items:center;gap:8px}
+.gb-wrap{border:1px solid var(--cp-line);border-radius:18px;background:#fff;box-shadow:var(--cp-card-shadow);overflow:auto;max-height:calc(100vh - 220px)}
+.gradebook{border-collapse:separate;border-spacing:0;min-width:100%;font-size:.92rem}
+.gradebook th,.gradebook td{padding:8px 10px;border-bottom:1px solid var(--cp-line);text-align:center;white-space:nowrap}
+.gradebook thead th{position:sticky;top:0;background:#f7faf8;z-index:2;vertical-align:bottom}
+.gradebook thead tr.gb-groups th{top:0;background:var(--cp-green-soft);color:var(--cp-green-dark);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;border-left:2px solid #fff}
+.gradebook thead tr.gb-groups + tr th{top:33px}
+.gradebook .gb-name{position:sticky;left:0;z-index:1;background:#fff;text-align:start;font-weight:600}
+.gradebook thead .gb-name{z-index:3;background:#f7faf8}
+.gradebook .gb-col{max-width:150px;white-space:normal;font-size:.82rem;line-height:1.25}
+.gradebook .gb-col a{color:var(--cp-ink);text-decoration:none;font-weight:600}.gradebook .gb-col small{display:block;color:var(--cp-sub);font-weight:400}
+.gradebook .gb-avg{background:#f3f6f4;font-weight:600}
+.gradebook tfoot td,.gradebook tfoot th{background:#f7faf8;font-weight:600;position:sticky;bottom:0}
+.gb-cell a{display:block;text-decoration:none;color:var(--cp-ink);border-radius:8px;padding:2px 4px}
+.gb-cell a:hover{background:var(--cp-green-soft)}
+.gb-cell.marked a{font-weight:700}
+.gb-cell.auto a{color:var(--cp-sub);font-style:italic}
+.gb-cell.to-mark a,.gb-key.to-mark{background:#fef3c7;color:#92400e;font-weight:600}
+.gb-key{padding:1px 6px;border-radius:6px}
+.gb-cell.working a{color:#2563eb}
+.gb-cell.not-started a,.gb-cell.none{color:#a3b0a8}

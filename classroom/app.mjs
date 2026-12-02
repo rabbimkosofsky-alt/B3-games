@@ -19,6 +19,7 @@ const routes = {
   assign: () => import("./views/assign.mjs"),
   given: () => import("./views/given.mjs"),
   mark: () => import("./views/mark.mjs"),
+  marks: () => import("./views/marks.mjs"),
   work: () => import("./views/work.mjs"),
   texts: () => import("./text-view.mjs"),
   templates: () => import("./workflow.mjs"),
@@ -98,7 +99,7 @@ data.subscribe("live_sessions", () => checkLiveLock());
 function renderNav() {
   const r = ctx.viewer.role;
   const links = r === "student" ? [["home", "My work"], ["live", "Live class"]]
-    : [["home", "Home"], ["library", "Library"], ...(r === "teacher" ? [["assign", "Assign"], ["live", "Live whiteboard"], ["whiteboard", "Whiteboard"]] : []), ["texts", "Texts"], ["templates", "Templates"], ...(r === "teacher" ? [["import", "Import"]] : []), ...(ctx.extraNav?.(r) ?? [])];
+    : [["home", "Home"], ["library", "Library"], ...(r === "teacher" ? [["assign", "Assign"], ["marks", "Marks"], ["live", "Live whiteboard"], ["whiteboard", "Whiteboard"]] : []), ["texts", "Texts"], ["templates", "Templates"], ...(r === "teacher" ? [["import", "Import"]] : []), ...(ctx.extraNav?.(r) ?? [])];
   // The live whiteboard is Class Pointer: its tab opens it (views/live.mjs explains it to anyone who lands on #/live).
   const LIVE = r === "student" ? "../class-pointer-prototype/classroom.html?dashboard=student" : "../class-pointer-prototype/classroom.html?dashboard=teacher";
   $("#cr-nav").innerHTML = links.map(([h, label]) => h === "live" ? `<a href="${LIVE}" data-nav="live" data-live-open>${esc(label)}</a>` : `<a href="#/${h}" data-nav="${h}">${esc(label)}</a>`).join("");
