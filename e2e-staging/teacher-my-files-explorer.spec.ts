@@ -214,7 +214,7 @@ test('search, sort and views make hundreds of files easy to find', async ({ brow
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
   const search = dialog.getByPlaceholder('Search all my files');
-  await search.fill('mishnayos vayera 003');
+  await search.fill('mishnayos noach 001');
   await expect(cards(page).first()).toBeVisible();
   expect(await cards(page).count()).toBeLessThanOrEqual(3);
   await expect(dialog.locator('.tf-bar h3')).toContainText('All files');
