@@ -195,7 +195,7 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
       const fields = {title: cleanName(draft.title || "Untitled assignment", 120), folder_id: draft.folder_id ?? null, source: draft.source ?? {kind: "blank"},
         instructions: String(draft.instructions ?? "").slice(0, 2000), teacher_marks: draft.teacher_marks ?? [], items: draft.items ?? [],
         layout: draft.layout === "side" ? "side" : "below", token_value: Math.max(0, Math.min(100, Math.round(+draft.token_value || 0))),
-        draft: !!draft.draft, settings: draft.settings ?? {}, updated_at: iso()};
+        draft: !!draft.draft, settings: draft.settings ?? {}, material: draft.material === true, updated_at: iso()};
       if (fields.folder_id) { const f = await adapter.get("folders", fields.folder_id); if (!f || f.teacher_id !== v.id) deny(); }
       if (draft.id && await adapter.get("assignments", draft.id)) { await ownAssignment(v, draft.id); return adapter.update("assignments", draft.id, fields); }
       return adapter.insert("assignments", {...fields, id: draft.id, teacher_id: v.id, created_at: iso()});

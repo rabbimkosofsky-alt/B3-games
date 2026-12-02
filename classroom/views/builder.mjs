@@ -71,7 +71,8 @@ export default async function builder(ctx, root) {
       <h1>${whiteboard ? "Whiteboard" : isNew ? "Make an assignment" : editable ? "Edit assignment" : "Assignment"}</h1>
       ${editable ? `<div class="row wrap"><span id="save-state" class="muted" aria-live="polite">${saved ? "Saved" : "Not saved yet"}</span>
         ${builderActions.map(b => `<button class="btn ghost" data-action="${esc(b.id)}">${esc(b.label)}</button>`).join("")}
-        <button class="btn" id="save">Save to library</button><button class="btn primary" id="assign">Save and assign</button></div>` : ""}
+        <label class="pill material-toggle" title="Material is for class: no due date or marks. Open it on the live whiteboard and send the questions you choose as an assignment."><input type="checkbox" id="material"${a.material ? " checked" : ""}> Material for class</label>
+        <button class="btn" id="save">Save to library</button><button class="btn primary" id="assign"${a.material ? " hidden" : ""}>Save and assign</button></div>` : ""}
     </div>
     <div class="builder layout-${esc(a.layout)}">
       <div class="builder-main">
@@ -129,6 +130,8 @@ export default async function builder(ctx, root) {
   if (editable) {
     $("#title", root).addEventListener("input", e => { a.title = e.target.value; changed(); });
     $("#folder", root).addEventListener("change", e => { a.folder_id = e.target.value || null; changed(); });
+    // Material (for class, no due date or marks) or an assignment.
+    $("#material", root).addEventListener("change", e => { a.material = e.target.checked; $("#assign", root).hidden = a.material; changed(); });
     $("#instructions", root).addEventListener("input", e => { a.instructions = e.target.value; changed(); });
     $("#save", root).addEventListener("click", e => attempt(async () => { a.draft = false; await save.flush(false); }, e.currentTarget));
     for (const b of builderActions) root.querySelector(`[data-action="${CSS.escape(b.id)}"]`)?.addEventListener("click", () => b.run(state));

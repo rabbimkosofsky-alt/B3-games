@@ -2,6 +2,9 @@
 import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS} from "../ui.mjs";
 import {folderChildren, folderPath, relativeTime, SOURCE_KINDS, STATUS_LABELS as STATUS_WORDS} from "../model.mjs";
 
+// Material opens on the live whiteboard (Class Pointer), with its Material card.
+export const materialHref = id => `../class-pointer-prototype/classroom.html?dashboard=teacher&material=${encodeURIComponent(id)}`;
+
 export function folderOptions(folders, selected, {none = "Library (no folder)"} = {}) {
   const out = [`<option value="">${esc(none)}</option>`];
   const walk = (parent, depth) => folderChildren(folders, parent).forEach(f => {
@@ -31,11 +34,14 @@ export default async function library(ctx, root) {
           ${ro ? "" : `<span class="row"><button class="btn ghost small" data-act="rename" data-id="${esc(f.id)}" aria-label="Rename ${esc(f.name)}">✎</button><button class="btn ghost small" data-act="delete-folder" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">🗑</button></span>`}</div>`).join("")}</div>` : ""}
       <h2 class="sub">Assignments</h2>
       <div class="thumbs">${items.length ? items.map(({assignment: a, card, givens}) => `
-        <article class="thumb card" data-id="${esc(a.id)}">
+        <article class="thumb card${a.material ? " is-material" : ""}" data-id="${esc(a.id)}">
           <a class="thumb-open" href="#/edit/${esc(a.id)}" title="Open to make changes">
             <span class="thumb-art kind-${esc(a.source?.kind)}" aria-hidden="true">${SOURCE_ICONS[a.source?.kind] ?? "📝"}</span>
-            <strong>${esc(a.title)}</strong></a>
+            <strong>${a.material ? `<span class="chip material-chip">Material</span> ` : ""}${esc(a.title)}</strong></a>
           <small class="muted">${esc(SOURCE_KINDS[a.source?.kind] ?? "Assignment")}${a.items?.length ? ` · ${a.items.length} question${a.items.length === 1 ? "" : "s"}` : ""}${a.draft ? " · draft" : ""}</small>
+          ${a.material ? `<p class="muted small material-note">For class: no due date or marks. Open it on the live whiteboard and send the questions you choose as an assignment.</p>
+          <div class="row wrap">${ro ? "" : `<a class="btn small primary" href="${esc(materialHref(a.id))}" data-open-material>Open on the live whiteboard</a><button class="btn ghost small" data-act="move" data-id="${esc(a.id)}">Move</button>`}</div>
+        </article>` : `
           <dl class="status">
             <div><dt>Given</dt><dd>${card.given ? `Yes${card.timesGiven > 1 ? ` (${card.timesGiven}×)` : ""}` : "Not yet"}</dd></div>
             <div><dt>Completed</dt><dd>${card.given ? `${card.completed} of ${card.total}` : "—"}</dd></div>
@@ -50,7 +56,7 @@ export default async function library(ctx, root) {
               : `<a class="btn small" href="#/given/${esc(givens[0].id)}">View student work${card.toReview ? ` (${card.toReview} new)` : ""}</a>`) : ""}
             ${ro ? "" : `<a class="btn ghost small" href="#/assign/${esc(a.id)}">Assign</a><button class="btn ghost small" data-act="move" data-id="${esc(a.id)}">Move</button>`}
           </div>
-        </article>`).join("") : `<p class="empty">No assignments in this folder.</p>`}</div>`;
+        </article>`}`).join("") : `<p class="empty">No assignments in this folder.</p>`}</div>`;
 
     root.onclick = e => {
       const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT") return;

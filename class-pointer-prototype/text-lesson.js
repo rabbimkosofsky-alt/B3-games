@@ -607,5 +607,8 @@
   const pageOrder=()=>[...(inner()?.querySelectorAll('.w[data-w]')||[])].map(w=>w.dataset.w);
   window.ClassPointerText={fromTeacher,fromStudent,studentJoined,active:()=>!!(lesson&&view.on)||view.on,
     hook(h){hooks.push(h)},lessonInfo:()=>isTeacher?lessonInfo():null,isOn:()=>!!view.on,pageId:()=>view.id,pageOrder,inner,paint,send:msg=>B.sendTeacher(msg),
-    refresh:()=>{if(lesson)renderPanel()}};
+    refresh:()=>{if(lesson)renderPanel()},
+    // The teacher opens a text by its book, perek and pesukim (or daf): the Classroom's material (classroom-material.js).
+    openText:async(choice,translation='shown')=>{if(!isTeacher)return;const info=T.refFor(choice);if(!info)throw Error('That text is not in Class Pointer yet.');await openLesson(info,TRANSLATION_OK(translation))}};
+  const TRANSLATION_OK=t=>T.TRANSLATION[t]?t:'shown';
 })();

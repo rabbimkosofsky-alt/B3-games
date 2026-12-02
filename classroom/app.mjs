@@ -1,7 +1,5 @@
 // Classroom app shell: picks the fictional viewer, wires the data layer, and routes #/hash URLs to views.
-import {createMemoryAdapter, idbFiles} from "./adapters/memory.mjs";
-import {createData} from "./data.mjs";
-import {fictionalSeed} from "./fixtures.mjs";
+import {adapter, data} from "./setup.mjs";
 import {$, esc, toast, attempt} from "./ui.mjs";
 import "./text-view.mjs";
 import "./worktypes/ui.mjs";
@@ -28,18 +26,8 @@ const routes = {
 };
 export function registerRoute(name, loader) { routes[name] = loader; }
 
-const storage = (() => { try { localStorage.setItem("sc-probe", "1"); localStorage.removeItem("sc-probe"); return localStorage; } catch { return null; } })();
-const adapter = createMemoryAdapter({seed: () => fictionalSeed(), storage, fileStore: (() => { try { return idbFiles(); } catch { return undefined; } })()});
 adapter.attachCrossTab(window);
-// Imported texts are bundled JSON for now (classroom/texts, from scripts/classroom-sefaria-import.mjs).
-const textCache = new Map(), textBase = new URL("./texts/", import.meta.url);
-const texts = {
-  catalog: () => fetch(new URL("index.json", textBase)).then(r => r.json()),
-  books: () => fetch(new URL("books.json", textBase)).then(r => r.json()),
-  search: () => fetch(new URL("search.json", textBase)).then(r => r.json()),
-  get: id => { if (!textCache.has(id)) textCache.set(id, fetch(new URL(`${encodeURIComponent(id)}.json`, textBase)).then(r => r.ok ? r.json() : null)); return textCache.get(id).then(t => t && structuredClone(t)); }
-};
-const data = createData(adapter, {texts});
+
 
 // Fictional accounts to preview. A real deployment signs in instead (Supabase Auth) and never offers this picker.
 const VIEWERS = [
