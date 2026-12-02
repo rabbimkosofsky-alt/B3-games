@@ -352,6 +352,8 @@
       body='<div class="cp-text-actions"><button type="button" data-a="change">'+ICON.page+'Change text</button><button type="button" data-a="close" class="cp-text-close">'+ICON.square+'Close text</button></div>'
         // Gemara: the text, the page of the Vilna Shas (tzuras hadaf), or the page with the text under it.
         +(lesson.kind==='gemara'&&T.dafImage(lesson.book,lesson.daf)?'<div class="cp-text-place"><span>Show</span>'+seg('cpTextLayout','',lesson.layout||'text','What the class sees',Object.entries(T.LAYOUTS))+'</div>':'')
+        // The daf: zoom in on the part being learned; the class follows the teacher's zoom and scrolling.
+        +(lesson.kind==='gemara'&&lesson.layout&&lesson.layout!=='text'&&T.dafImage(lesson.book,lesson.daf)?'<div class="cp-text-place"><span>Zoom the daf</span><div class="cp-text-row2 cp-daf-zoom"><button type="button" data-a="daf-zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="daf-zoom-in" aria-label="Zoom in">+</button><button type="button" data-a="daf-whole">Whole daf</button></div><p class="helper">Zoom in, then drag the daf (with the ↖ arrow) to the part you are learning. The class follows your zoom and where you are.</p></div>':'')
         +(dafOnly?'':'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(lesson.translation!=='hidden'?' checked':'')+'></label>')
         +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['fill','Fill-in lines']]):'')
         +(shown&&lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
@@ -527,6 +529,8 @@
     if(t.dataset.go==='questions'){for(const h of hooks)h.openPanel?.();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
+    // Zoom the daf: the same buttons as the zoom of the lesson (pdf-mode.js), so every screen follows.
+    if(a==='daf-zoom-in'||a==='daf-zoom-out'||a==='daf-whole'){const title=a==='daf-zoom-in'?'Zoom in':a==='daf-zoom-out'?'Zoom out':'Fit the page';[...document.querySelectorAll('#pdfNav button')].find(b=>(b.title||'').startsWith(title))?.click();return}
     if(a==='close'){window.ClassPointerPdf?.close?.();stop();return}
     if(t.dataset.drill){runDrill(t.dataset.drill);return}
     if(a==='split'){splitting=!splitting;renderPanel();paint();if(splitting)B.status('Change the lines: click a word to start a new line there.');return}

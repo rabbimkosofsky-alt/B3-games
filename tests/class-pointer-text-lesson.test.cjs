@@ -78,3 +78,9 @@ test('the text is a card the teacher moves around the canvas: kept inside the ca
   assert.match(js, /setLook\('pos',\{x:Math\.round\(d\.box\.left\),y:Math\.round\(d\.box\.top\)\},\{keepMarks:true\}\);/, 'moving keeps the drawings');
   assert.match(js, /if\(marks\?\.length\)B\.restoreMarks\?\.\(marks\);/);
 });
+
+test('the tzuras hadaf: zoom buttons in the Text panel use the lesson\'s own zoom, so the class follows', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'text-lesson.js'), 'utf8');
+  assert.match(js, /data-a="daf-zoom-in"/);
+  assert.match(js, /if\(a==='daf-zoom-in'\|\|a==='daf-zoom-out'\|\|a==='daf-whole'\)\{const title=a==='daf-zoom-in'\?'Zoom in':a==='daf-zoom-out'\?'Zoom out':'Fit the page';/);
+});
