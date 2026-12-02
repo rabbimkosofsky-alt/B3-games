@@ -66,3 +66,15 @@ test('the view: fonts, sizes, background and width are checked, and the same pag
   assert.match(html, /<span class="w" data-w="0:10">כי־<\/span><span class="w" data-w="0:11">דבר<\/span>/, 'words joined by a maqaf are two words');
   assert.equal(T.plainText('בְּרֵאשִׁ֖ית'), 'בראשית');
 });
+
+test('the text is a card the teacher moves around the canvas: kept inside the canvas, the same page for everyone', () => {
+  assert.equal(T.LOOK_DEFAULT.pos, null, 'Left / Middle / Right until the teacher moves it');
+  assert.deepEqual(T.cleanLook({pos: {x: 900, y: -40}, width: 620}).pos, {x: 468, y: 0}, 'kept inside the canvas');
+  assert.equal(T.cleanLook({pos: {x: 'a', y: 3}}).pos, null);
+  const css = T.lookCss({pos: {x: 30, y: 200}, width: 620});
+  assert.match(css, new RegExp('body\{min-height:' + T.CANVAS_H + 'px;position:relative\}\.page\{position:absolute;left:30px;top:200px;width:532px\}'), 'a canvas of a fixed height: drawings stay in place');
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'text-lesson.js'), 'utf8');
+  assert.match(js, /if\(key==='align'\)next\.pos=null;/, 'Left / Middle / Right puts it back');
+  assert.match(js, /setLook\('pos',\{x:Math\.round\(d\.box\.left\),y:Math\.round\(d\.box\.top\)\},\{keepMarks:true\}\);/, 'moving keeps the drawings');
+  assert.match(js, /if\(marks\?\.length\)B\.restoreMarks\?\.\(marks\);/);
+});

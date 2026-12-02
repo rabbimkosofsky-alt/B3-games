@@ -93,8 +93,50 @@
     const {guide,share}=colDrag;colDrag=null;guide.remove();
     if(share&&share!==T.cleanLook(lesson.look).heShare)setLook('heShare',share);
   },true);
+  // The text on the canvas: the teacher drags it by its title (move) or by its left or right edge (narrower or wider),
+  // with the ↖ arrow. Where it was put is part of the view (look.pos, look.width): every screen gets the same page,
+  // and the drawings stay.
+  function nearCard(event){
+    if(!isTeacher||!view.on||!lesson||!B.navigating()||splitting)return null;
+    const hit=at(event),doc=inner(),page=doc?.querySelector('.page'),sub=doc?.querySelector('.page .sub');if(!hit||!page)return null;
+    const p=page.getBoundingClientRect(),x=(event.clientX-hit.rect.left)/hit.k,y=(event.clientY-hit.rect.top)/hit.k;
+    if(y<p.top||y>p.bottom||x<p.left-6||x>p.right+6)return null;
+    if(Math.abs(x-p.right)<=10||Math.abs(x-p.left)<=10)return {kind:'resize',side:Math.abs(x-p.right)<=10?'right':'left',hit,p,x,y};
+    const headEnd=(sub?sub.getBoundingClientRect().bottom:p.top+90)+14;
+    return y<=headEnd?{kind:'move',hit,p,x,y}:null;
+  }
+  let cardDrag=null;
+  function moveCardDrag(event){
+    const d=cardDrag,x=(event.clientX-d.hit.rect.left)/d.hit.k,y=(event.clientY-d.hit.rect.top)/d.hit.k,k=d.hit.k;
+    let left=d.p.left,top=d.p.top,width=d.p.width;
+    if(d.kind==='move'){left=Math.max(0,Math.min(1000-width,d.p.left+x-d.x));top=Math.max(0,Math.min(T.CANVAS_H-200,d.p.top+y-d.y))}
+    else if(d.side==='right')width=Math.max(T.LOOK_LIMITS.width[0]-88,Math.min(1000-left,d.p.width+x-d.x));
+    else{const right=d.p.right;left=Math.max(0,Math.min(right-(T.LOOK_LIMITS.width[0]-88),d.p.left+x-d.x));width=right-left}
+    Object.assign(d.box,{left,top,width});
+    Object.assign(d.outline.style,{left:(d.hit.rect.left+left*k)+'px',top:(d.hit.rect.top+top*k)+'px',width:(width*k)+'px',height:(d.p.height*k)+'px'});
+  }
+  document.addEventListener('pointerdown',event=>{
+    if(!stage()?.contains(event.target))return;
+    const near=nearCard(event);if(!near)return;
+    event.preventDefault();event.stopImmediatePropagation();down=null;
+    const outline=el('div','cp-card-outline');document.body.appendChild(outline);
+    cardDrag={...near,outline,box:{left:near.p.left,top:near.p.top,width:near.p.width}};moveCardDrag(event);
+  },true);
+  document.addEventListener('pointermove',event=>{if(cardDrag){event.stopImmediatePropagation();moveCardDrag(event)}},true);
+  document.addEventListener('pointerup',event=>{
+    if(!cardDrag)return;event.stopImmediatePropagation();
+    const d=cardDrag;cardDrag=null;d.outline.remove();
+    const moved=Math.abs(d.box.left-d.p.left)>3||Math.abs(d.box.top-d.p.top)>3,resized=Math.abs(d.box.width-d.p.width)>3;
+    if(!moved&&!resized)return;
+    const width=Math.round(d.box.width)+88;
+    lesson.look=T.cleanLook({...lesson.look,width});
+    setLook('pos',{x:Math.round(d.box.left),y:Math.round(d.box.top)},{keepMarks:true});
+    B.status(moved?'The text is where you put it; the drawings stay.':'The text is '+(resized&&d.box.width>d.p.width?'wider':'narrower')+' now; the drawings stay.');
+  },true);
   document.addEventListener('pointermove',event=>{
-    if(colDrag)return;if(!view.on||!stage()?.contains(event.target))return setHover(null);
+    if(colDrag||cardDrag)return;if(!view.on||!stage()?.contains(event.target))return setHover(null);
+    const card=nearCard(event);
+    if(card){setHover(null);const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor=card.kind==='move'?'move':'ew-resize';return}
     if(nearLine(event)){setHover(null);const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor='col-resize';return}
     setHover(clickable(at(event)));
   },true);
@@ -215,8 +257,10 @@
   }
   // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
   let shownId=null;
-  async function show(){
+  async function show({keepMarks=false}={}){
     if(!lesson)return;
+    // Moving or resizing the text keeps the drawings: they are put back once the page is made again.
+    const marks=keepMarks?(B.highlights?.()||[]).map(m=>({...m})):null;
     // A new text opens private (only the teacher sees it) until Show to students. The same text made again (a new view,
     // translation or lines) stays shown if the class was already seeing it.
     const P=window.ClassPointerPdf,again=!!lesson.id&&lesson.id===shownId&&!!P?.isBoardShared?.();
@@ -224,6 +268,7 @@
     lesson.id=Math.random().toString(36).slice(2);shownId=lesson.id;
     await P.openHtml(T.lessonHtml(lesson),lesson.title,{label:'text',textLessonId:lesson.id,
       status:(again?'':'Only you can see the text until you press Show to students. ')+(lesson.translation==='fill'?'Text open. With the ↖ arrow, click a blank line to type its translation; the class sees it.':'Text open. Point and draw as on any lesson. The Text panel has the translation and who may choose words.')});
+    if(marks?.length)B.restoreMarks?.(marks);
   }
   // ---- filled-in translations ----
   function editFill(td,hit){
@@ -389,14 +434,17 @@
   // ---- how the text looks: fonts, sizes, background, width (remembered in this browser for the next text) ----
   function savedLook(){try{return T.cleanLook(JSON.parse(localStorage.getItem('cpTextLook')||'{}'))}catch{return T.cleanLook({})}}
   let lookTimer=null,lookOpen=false;
-  function setLook(key,value){
+  function setLook(key,value,{keepMarks=false}={}){
     const next={...lesson.look,[key]:value};
     if(key==='color')next.background='color';
+    // Left / Middle / Right puts the text back in its place; dragging it sets where it is (pos).
+    if(key==='align')next.pos=null;
     lesson.look=T.cleanLook(next);
-    try{localStorage.setItem('cpTextLook',JSON.stringify(lesson.look))}catch{}
+    // Kept for the next text too (but not where this one was dragged).
+    try{localStorage.setItem('cpTextLook',JSON.stringify({...lesson.look,pos:null}))}catch{}
     renderPanel();
-    // Slide or pick, then the page is made again for everyone (drawings on it start fresh).
-    clearTimeout(lookTimer);lookTimer=setTimeout(()=>void show(),450);
+    // Slide or pick, then the page is made again for everyone. Moving or resizing the text keeps the drawings.
+    clearTimeout(lookTimer);lookTimer=setTimeout(()=>void show({keepMarks}),keepMarks?0:450);
   }
   function lookHtml(open){
     const L=T.cleanLook(lesson.look),opts=(list,cur)=>Object.entries(list).map(([k,v])=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+escapeHtml(v.label||v)+'</option>').join('');
@@ -410,8 +458,9 @@
       +range('heShare','Hebrew column',T.LOOK_LIMITS.heShare,2,'%')
       +'<p class="helper">Or drag the line between the Hebrew and the English on the lesson (with the ↖ arrow).</p>'
       +'<fieldset><legend>Background</legend>'+Object.entries(T.BACKGROUNDS).map(([k,v])=>'<label><input type="radio" name="cpTextBg" data-look="background" value="'+k+'"'+(L.background===k?' checked':'')+'> '+v+(k==='color'?' <input type="color" data-look="color" value="'+L.color+'" aria-label="Background color">':'')+'</label>').join('')+'</fieldset>'
-      +'<div class="cp-text-place"><span>Where the text sits</span><div class="cp-seg" role="radiogroup" aria-label="Where the text sits">'+Object.entries(T.ALIGNS).map(([k,v])=>'<label><input type="radio" name="cpTextAlign" data-look="align" value="'+k+'"'+(L.align===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'
-      +'<p class="helper">Make the text narrower and put it on the left: the rest of the board is free to write on.</p></div>'
+      +'<div class="cp-text-place"><span>Where the text sits</span><div class="cp-seg" role="radiogroup" aria-label="Where the text sits">'+Object.entries(T.ALIGNS).map(([k,v])=>'<label><input type="radio" name="cpTextAlign" data-look="align" value="'+k+'"'+(!L.pos&&L.align===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'
+      +(L.pos?'<p class="helper">You moved the text yourself. Pick one of these to put it back in its place.</p>':'')
+      +'<p class="helper">Or move it yourself: with the ↖ arrow, drag the text by its title, or by its left or right edge to make it narrower or wider. The drawings stay.</p></div>'
       +range('width',(window.ClassPointerIcons?.wider?'<span class="cp-text-ico">'+window.ClassPointerIcons.wider+'</span>':'')+'Width of the text',T.LOOK_LIMITS.width,20,' px')
       +'<p class="helper">Students see the same. Changing the view makes the page again, so drawings on it start fresh.</p></details>';
   }

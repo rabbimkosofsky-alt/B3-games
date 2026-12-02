@@ -137,7 +137,7 @@
   // Where a narrower text sits on the page: on the left leaves room to write beside it.
   const ALIGNS={left:'Left',center:'Middle',right:'Right'};
   const BACKGROUNDS={cream:'Cream',white:'Plain white',parchment:'Parchment',color:'A color'};
-  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false,align:'center',heShare:60};
+  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false,align:'center',heShare:60,pos:null};
   const LOOK_LIMITS={heSize:[20,64],enSize:[12,40],width:[520,1000],heShare:[30,80]};
   const clampNum=(v,[lo,hi],d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d};
   function cleanLook(look={}){
@@ -145,7 +145,14 @@
     return {heFont:HE_FONTS[look.heFont]?look.heFont:d.heFont,enFont:EN_FONTS[look.enFont]?look.enFont:d.enFont,
       heSize:clampNum(look.heSize,LOOK_LIMITS.heSize,d.heSize),enSize:clampNum(look.enSize,LOOK_LIMITS.enSize,d.enSize),
       background:BACKGROUNDS[look.background]?look.background:d.background,color:/^#[0-9a-f]{6}$/i.test(look.color||'')?look.color.toLowerCase():d.color,
-      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true,align:ALIGNS[look.align]?look.align:d.align,heShare:clampNum(look.heShare,LOOK_LIMITS.heShare,d.heShare)};
+      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true,align:ALIGNS[look.align]?look.align:d.align,heShare:clampNum(look.heShare,LOOK_LIMITS.heShare,d.heShare),pos:cleanPos(look.pos,clampNum(look.width,LOOK_LIMITS.width,d.width))};
+  }
+  // Where the teacher put the text on the canvas (dragged there): its top-left corner, in page pixels. null: Left / Middle / Right.
+  const CANVAS_H=2400;
+  function cleanPos(pos,width){
+    if(!pos||typeof pos!=='object')return null;
+    const x=Math.round(Number(pos.x)),y=Math.round(Number(pos.y));if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+    return {x:Math.min(1000-(width-88),Math.max(0,x)),y:Math.min(CANVAS_H-200,Math.max(0,y))};
   }
   // Without nekudos and trope (for STaM, or for reading practice). The maqaf and sof pasuk stay.
   const plainText=he=>String(he).replace(/[֑-ֽֿ-ׂׄ-ׇ]/g,'');
@@ -160,7 +167,9 @@
     return imports+face
       +'html{background:#f4f6f4}html,body{margin:0;color:#1d2a23}body{width:1000px;min-height:100vh;padding:26px 0 30px;box-sizing:border-box;font-family:'+he.css+',"Times New Roman",serif;'
       +'background:radial-gradient(circle,#d3dbd6 1.1px,transparent 1.4px) 0 0/22px 22px,#f4f6f4}'
-      +'.page{max-width:'+(L.width-88)+'px;margin:'+(L.align==='left'?'0 auto 0 44px':L.align==='right'?'0 44px 0 auto':'0 auto')+';box-sizing:border-box;padding:34px 44px 24px;border-radius:24px;background:'+bg+';box-shadow:0 1px 2px #1028180f,0 14px 36px #10281812}'
+      // Dragged by the teacher: the card sits where it was put on a canvas of a fixed height (so drawings stay in place).
+      +(L.pos?'body{min-height:'+CANVAS_H+'px;position:relative}.page{position:absolute;left:'+L.pos.x+'px;top:'+L.pos.y+'px;width:'+(L.width-88)+'px}':'')
+      +'.page{max-width:'+(L.width-88)+'px;margin:'+(L.pos?'0':L.align==='left'?'0 auto 0 44px':L.align==='right'?'0 44px 0 auto':'0 auto')+';box-sizing:border-box;padding:34px 44px 24px;border-radius:24px;background:'+bg+';box-shadow:0 1px 2px #1028180f,0 14px 36px #10281812}'
       +'h1{font-size:'+Math.round(L.heSize*1.1)+'px;margin:0;text-align:center;color:#1f2b25}'
       +'.sub{font:600 15px system-ui,"Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5f6f66;text-align:center;margin:4px 0 26px;direction:ltr}'
       +'.sub::after{content:"";display:block;width:118px;height:3px;margin:14px auto 0;border-radius:2px;background:linear-gradient(90deg,#dde3df 0 44px,transparent 44px 50px,#2f7d4f 50px 68px,transparent 68px 74px,#dde3df 74px)}'
@@ -222,7 +231,7 @@
     return out;
   }
 
-  const api={LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -139,3 +139,5 @@
 .cp-text-body .cp-text-go-off{cursor:default;opacity:.75}
 .cp-text-body .cp-text-go-off:hover{background:none}
 .cp-text-go-off .cp-text-go-ico{color:var(--sub)}
+/* The text on the canvas, while the teacher moves it or makes it wider / narrower */
+.cp-card-outline{position:fixed;z-index:10050;border:3px dashed #2f7d4f;border-radius:20px;background:#2f7d4f14;pointer-events:none}
