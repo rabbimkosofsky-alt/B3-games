@@ -176,8 +176,11 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
         adapter.select("class_assignments", {teacher_id: tid})]);
       const subs = givens.length ? await adapter.select("submissions", {class_assignment_id: givens.map(g => g.id)}) : [];
       const here = folderId === "all" ? assignments : assignments.filter(a => (a.folder_id ?? null) === (folderId ?? null));
-      return here.map(a => ({assignment: a, card: libraryCard(a, givens, subs), givens: givens.filter(g => g.assignment_id === a.id)
-        .sort((x, y) => y.assigned_at.localeCompare(x.assigned_at))}));
+      // Student names for the marks on each card.
+      const ids = [...new Set(subs.map(s => s.student_id))];
+      const names = new Map((ids.length ? await adapter.select("profiles", {id: ids}) : []).map(p => [p.id, p.display_name]));
+      return here.map(a => { const card = libraryCard(a, givens, subs); card.marks.rows.forEach(r => { r.name = names.get(r.student_id) ?? "Student"; });
+        return {assignment: a, card, givens: givens.filter(g => g.assignment_id === a.id).sort((x, y) => y.assigned_at.localeCompare(x.assigned_at))}; });
     },
     async getAssignment(v, id) {
       canRead(v);

@@ -33,7 +33,9 @@ test("submission status flow: save, turn in, return with mark or for corrections
 test("library thumbnail counts given, completed and last assigned", () => {
   const card = libraryCard({id: "a"}, [{id: "g1", assignment_id: "a", assigned_at: "2026-01-01"}, {id: "g2", assignment_id: "a", assigned_at: "2026-02-01"}],
     [{class_assignment_id: "g1", status: "turned_in"}, {class_assignment_id: "g1", status: "corrections"}, {class_assignment_id: "g2", status: "returned_marked"}, {class_assignment_id: "x", status: "turned_in"}]);
-  assert.deepEqual(card, {given: true, timesGiven: 2, lastAssigned: "2026-02-01", completed: 2, total: 3, toReview: 1});
+  const {marks, ...counts} = card;
+  assert.deepEqual(counts, {given: true, timesGiven: 2, lastAssigned: "2026-02-01", completed: 2, total: 3, toReview: 1});
+  assert.equal(marks.rows.length, 3, "and the marks of the same work (tests/classroom-marks.test.mjs)");
   assert.equal(libraryCard({id: "b"}, [], []).given, false);
 });
 

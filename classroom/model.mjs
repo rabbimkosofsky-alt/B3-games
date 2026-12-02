@@ -32,7 +32,18 @@ export function libraryCard(assignment, givens, submissions) {
   const last = mine.map(g => g.assigned_at).sort().at(-1) ?? null;
   return {given: mine.length > 0, timesGiven: mine.length, lastAssigned: last,
     completed: subs.filter(s => isComplete(s.status)).length, total: subs.length,
-    toReview: subs.filter(s => s.status === "turned_in").length};
+    toReview: subs.filter(s => s.status === "turned_in").length, marks: marksSummary(subs)};
+}
+
+// Marks of one assignment, for the library card: the teacher's mark when there is one, otherwise the automatic score
+// of work that was turned in. A mark like "95" or "95%" counts toward the average; "A" or "Excellent" is listed only.
+export function marksSummary(subs) {
+  const num = v => { const n = Number(String(v ?? "").trim().replace(/%$/, "")); return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null; };
+  const rows = subs.map(s => ({student_id: s.student_id, status: s.status, mark: s.mark ? String(s.mark) : null,
+    auto: isComplete(s.status) && Number.isFinite(s.auto_score) ? Math.round(s.auto_score) : null}));
+  const values = rows.map(r => r.mark != null ? num(r.mark) : r.auto).filter(v => v != null);
+  return {rows, marked: rows.filter(r => r.mark != null).length, toMark: rows.filter(r => r.status === "turned_in" && r.mark == null).length,
+    average: values.length ? Math.round(values.reduce((x, y) => x + y, 0) / values.length) : null, counted: values.length};
 }
 
 export function recentlyAssigned(givens, limit = 6) {

@@ -125,3 +125,14 @@ h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
 .amdat .amdat-pick{display:block;width:100%;margin-top:4px;min-height:32px;font-size:.8rem;border-color:color-mix(in srgb,var(--c) 40%,#fff);color:var(--c)}
 .amdat .amdat-pick.has{background:color-mix(in srgb,var(--c) 10%,#fff)}
 .amdat .amdat-pick.on{background:var(--c);border-color:var(--c);color:#fff}
+
+/* ---------- Library: the marks of an assignment that was given ---------- */
+.status .marks-stat dd{display:flex;flex-direction:column;gap:1px}
+.status .marks-stat small{font-weight:500}
+.status .to-mark{color:#9a5b00;font-weight:600}
+.marks-list{margin:2px 0 8px;font-size:.9rem}
+.marks-list summary{cursor:pointer;color:var(--cp-green-dark);font-weight:600;padding:4px 0}
+.marks-list ul{list-style:none;margin:4px 0 0;padding:0;max-height:220px;overflow:auto;border-top:1px solid var(--cp-line)}
+.marks-list li{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px dashed var(--cp-line)}
+.marks-list li b{color:var(--cp-ink)}.marks-list li b.auto{color:var(--cp-sub);font-weight:600}
+.status div{background:#f3f6f4}.status .marks-stat{grid-column:1/-1;background:var(--cp-green-soft)}

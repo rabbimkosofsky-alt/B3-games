@@ -1,6 +1,6 @@
 // Library: the teacher's folders and subfolders, assignment thumbnails with status, and the way into student work.
 import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS} from "../ui.mjs";
-import {folderChildren, folderPath, relativeTime, SOURCE_KINDS} from "../model.mjs";
+import {folderChildren, folderPath, relativeTime, SOURCE_KINDS, STATUS_LABELS as STATUS_WORDS} from "../model.mjs";
 
 export function folderOptions(folders, selected, {none = "Library (no folder)"} = {}) {
   const out = [`<option value="">${esc(none)}</option>`];
@@ -40,7 +40,10 @@ export default async function library(ctx, root) {
             <div><dt>Given</dt><dd>${card.given ? `Yes${card.timesGiven > 1 ? ` (${card.timesGiven}×)` : ""}` : "Not yet"}</dd></div>
             <div><dt>Completed</dt><dd>${card.given ? `${card.completed} of ${card.total}` : "—"}</dd></div>
             <div><dt>Last assigned</dt><dd>${card.lastAssigned ? relativeTime(card.lastAssigned) : "—"}</dd></div>
+            ${card.given ? `<div class="marks-stat"><dt>Marks</dt><dd><span>${card.marks.average != null ? `Average <b>${card.marks.average}</b>` : "None yet"}</span><small>${card.marks.marked} marked${card.marks.toMark ? ` · <span class="to-mark">${card.marks.toMark} to mark</span>` : ""}</small></dd></div>` : ""}
           </dl>
+          ${card.given && card.marks.rows.length ? `<details class="marks-list"><summary>Marks (${card.marks.counted} of ${card.marks.rows.length})</summary><ul>${card.marks.rows.slice().sort((x, y) => (x.name ?? "").localeCompare(y.name ?? "", undefined, {numeric: true})).map(r => `
+            <li><span>${esc(r.name)}</span>${r.mark != null ? `<b>${esc(r.mark)}</b>` : r.auto != null ? `<b class="auto" title="Automatic score: not marked yet">${r.auto}%</b>` : `<span class="muted">${esc(STATUS_WORDS[r.status] ?? "")}</span>`}</li>`).join("")}</ul></details>` : ""}
           <div class="row wrap">
             ${card.given ? (givens.length > 1
               ? `<select class="small" data-act="view-work" aria-label="View student work"><option value="">View student work…</option>${givens.map(g => `<option value="${esc(g.id)}">${esc(g.class_id.replace("demo-", ""))} · ${relativeTime(g.assigned_at)}</option>`).join("")}</select>`
