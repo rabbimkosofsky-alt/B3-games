@@ -998,7 +998,9 @@
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
     // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
-    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer})};
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+      // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
+      simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
       const tick=()=>{

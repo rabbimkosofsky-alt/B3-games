@@ -74,6 +74,8 @@ async function dropAndReturn(boy: Page, teacher: Page, offlineMs: number, label:
     return s;
   };
   await boy.context().setOffline(true);
+  // A real outage ends his direct connection to the teacher (the browser's offline mode alone does not), so end it here too.
+  await boy.evaluate(() => (window as any).ClassPointerConn?.simulateDrop());
   const offlineEnd = Date.now() + offlineMs;
   while (Date.now() < offlineEnd) { await sample('offline'); await boy.waitForTimeout(500); }
   const back = Date.now();
@@ -103,12 +105,14 @@ test('a boy who drops for a few seconds is back in the lesson within seconds', a
   expect(took).toBeLessThan(BACK_WITHIN_MS);
 });
 
-test('a boy who drops for 40 seconds is back in the lesson within seconds of the internet returning', async ({ browser }) => {
-  const teacher = await newPage(browser);
-  const boy = await newPage(browser);
-  await openTeacherClassroom(teacher);
-  await signInStudent(boy, studentAccounts[1]);
-  await boy.waitForFunction(() => (window as any).ClassPointerConn?.state().admitted === true, null, { timeout: 120000 });
-  const took = await dropAndReturn(boy, teacher, 40000, 'long-drop');
-  expect(took).toBeLessThan(BACK_WITHIN_MS);
-});
+for (const [seconds, who] of [[40, 1], [100, 0]] as const) {
+  test(`a boy who drops for ${seconds} seconds is back in the lesson within seconds of the internet returning`, async ({ browser }) => {
+    const teacher = await newPage(browser);
+    const boy = await newPage(browser);
+    await openTeacherClassroom(teacher);
+    await signInStudent(boy, studentAccounts[who]);
+    await boy.waitForFunction(() => (window as any).ClassPointerConn?.state().admitted === true, null, { timeout: 120000 });
+    const took = await dropAndReturn(boy, teacher, seconds * 1000, `drop-${seconds}s`);
+    expect(took).toBeLessThan(BACK_WITHIN_MS);
+  });
+}
