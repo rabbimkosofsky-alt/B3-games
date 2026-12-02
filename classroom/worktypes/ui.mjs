@@ -4,7 +4,7 @@ import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur} from "../texts.mjs";
 import {wordsMarkup} from "../text-view.mjs";
-import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
+import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, optionalCat, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
   graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList} from "./core.mjs";
 
 // ---------- tagging session: one item at a time paints spans on a word container ----------
@@ -357,12 +357,16 @@ const EDIT = {
   },
   select(item, st) {
     const qs = item.config.questions;
-    return {html: `<ol class="qlist">${qs.map((q, i) => { const n = (item.key.spans ?? []).filter(s => s.cat === q.id).reduce((t, s) => t + s.words.length, 0);
-      return `<li><span class="dot" style="--c:${QUESTION_COLORS[i % QUESTION_COLORS.length]}">${i + 1}</span><input data-q="${esc(q.id)}" value="${esc(q.prompt)}" placeholder="Question ${i + 1}" aria-label="Question ${i + 1}">
-        <button type="button" class="btn small cat-chip" data-cat="${esc(q.id)}" style="--c:${QUESTION_COLORS[i % QUESTION_COLORS.length]}">Mark answer${n ? ` (${n} words)` : ""}</button>
+    const count = cat => (item.key.spans ?? []).filter(s => s.cat === cat).reduce((t, s) => t + s.words.length, 0);
+    return {html: `<ol class="qlist">${qs.map((q, i) => { const n = count(q.id), o = count(optionalCat(q.id)), c = QUESTION_COLORS[i % QUESTION_COLORS.length];
+      return `<li><span class="dot" style="--c:${c}">${i + 1}</span><input data-q="${esc(q.id)}" value="${esc(q.prompt)}" placeholder="Question ${i + 1}" aria-label="Question ${i + 1}">
+        <button type="button" class="btn small cat-chip" data-cat="${esc(q.id)}" style="--c:${c}" title="The words that must be chosen">Mark answer${n ? ` (${n} words)` : ""}</button>
+        <button type="button" class="btn small cat-chip opt-chip" data-cat="${esc(optionalCat(q.id))}" style="--c:${c}" title="Words a student may choose or leave out: they never make the answer wrong">Optional words${o ? ` (${o})` : ""}</button>
+        <label class="pill easy" title="One or two words more or less is still right"><input type="checkbox" data-easy="${esc(q.id)}"${q.easy ? " checked" : ""}> Grade easy</label>
         <button type="button" class="btn ghost small" data-delq="${esc(q.id)}" aria-label="Remove question ${i + 1}">✕</button></li>`; }).join("")}</ol>
-      <div class="row wrap"><button type="button" class="btn ghost small" data-addq>＋ Add question</button><button type="button" class="btn ghost small" data-cat="erase">Erase</button></div>${hint}`,
-    keyView: {style: "box", cats: questionCats(item)}};
+      <div class="row wrap"><button type="button" class="btn ghost small" data-addq>＋ Add question</button><button type="button" class="btn ghost small" data-cat="erase">Erase</button></div>
+      <p class="muted small">The answer's words must all be chosen; optional words may be chosen or left out; any other word is wrong. <b>Grade easy</b>: up to 2 words missing or extra is still right.</p>${hint}`,
+    keyView: {style: "box", cats: [...questionCats(item), ...questionCats(item).map(c => ({id: optionalCat(c.id), label: "Optional", color: c.color + "77", badge: "?"}))]}};
   },
   quote(item) {
     const quotes = (item.key.spans ?? []).map((s, i) => ({...s, i})).filter(s => s.cat === "quote");
@@ -459,6 +463,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     const item = itemOf(e.target); if (!item) return;
     const c = e.target.dataset.c;
     if (c) { item.config[c] = e.target.type === "checkbox" ? e.target.checked : e.target.value; save(); if (c === "comment") { item.key.spans = []; redraw(); } return; }
+    if (e.target.dataset.easy) { const q = item.config.questions.find(x => x.id === e.target.dataset.easy); if (q) { q.easy = e.target.checked; save(); } return; }
     if (e.target.dataset.speaker != null) { item.key.spans[+e.target.dataset.speaker].speaker = e.target.value; save(); }
   });
   el.addEventListener("input", e => {
@@ -494,7 +499,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (mv) { const j = i + +mv.dataset.move; [items[i], items[j]] = [items[j], items[i]]; save(); redraw(); return; }
     if (e.target.closest("[data-addq]")) { item.config.questions.push({id: "q" + newId(), prompt: ""}); save(); redraw(); return; }
     const dq = e.target.closest("[data-delq]");
-    if (dq) { item.config.questions = item.config.questions.filter(q => q.id !== dq.dataset.delq); item.key.spans = item.key.spans.filter(s => s.cat !== dq.dataset.delq); save(); redraw(); return; }
+    if (dq) { item.config.questions = item.config.questions.filter(q => q.id !== dq.dataset.delq); item.key.spans = item.key.spans.filter(s => s.cat !== dq.dataset.delq && s.cat !== optionalCat(dq.dataset.delq)); save(); redraw(); return; }
     if (e.target.closest("[data-addrow]")) { item.config.rows.push({label: ""}); item.key.cells.push([{}, {}, {}, {}]); save(); redraw(); return; }
     const dr = e.target.closest("[data-delrow]");
     if (dr) { item.config.rows.splice(+dr.dataset.delrow, 1); item.key.cells.splice(+dr.dataset.delrow, 1); save(); redraw(); return; }
@@ -544,7 +549,11 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const container = ed.inline ? card.querySelector(".rashi-work") : textPage(state);
       if (!container) return toast("Choose a text as the material first.", "error");
       const get = kv.get ?? (k => ({spans: k.spans ?? []})), put = kv.put ?? (v => ({spans: v.spans}));
-      const s = startSession({container, style: kv.style, cats: kv.cats, get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); }});
+      // "Select the words": the buttons count the answer's words and the optional words as they are marked.
+      const counts = () => { if (item.type !== "select") return; const n = cat => (item.key.spans ?? []).filter(x => x.cat === cat).reduce((t, x) => t + x.words.length, 0);
+        for (const b of $$("[data-cat]", card)) { const cat = b.dataset.cat; if (!cat || cat === "erase") continue;
+          const opt = cat.endsWith(":opt"), k = n(cat); b.textContent = opt ? `Optional words${k ? ` (${k})` : ""}` : `Mark answer${k ? ` (${k} words)` : ""}`; } };
+      const s = startSession({container, style: kv.style, cats: kv.cats, get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); counts(); }});
       s.setCat(chip.dataset.cat);
       for (const b of $$("[data-cat]", card)) b.classList.toggle("on", b === chip);
     }

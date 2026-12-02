@@ -57,6 +57,23 @@ function f1(student, key) {
 // Partial credit for one marked part: exact = 1, mostly right = ½, otherwise 0.
 export const spanCredit = (student, key) => { const f = f1(student, key); return f === 1 ? 1 : f >= 0.5 ? 0.5 : 0; };
 
+// "Select the words that answer…": the teacher's words are mandatory; optional words (key spans of `${qid}:opt`)
+// may be chosen or not; any other word is wrong. Right = every mandatory word and nothing wrong. "Grade easy" lets
+// up to 2 mistakes (a mandatory word missing or a wrong word added) still be right. Otherwise mostly right is ½.
+export const optionalCat = qid => qid + ":opt";
+export const EASY_MISTAKES = 2;
+export function selectMistakes(student, mandatory, optional = new Set()) {
+  let wrong = 0, missing = 0;
+  for (const w of student) if (!mandatory.has(w) && !optional.has(w)) wrong++;
+  for (const w of mandatory) if (!student.has(w)) missing++;
+  return {wrong, missing, total: wrong + missing};
+}
+export function selectCredit(student, mandatory, optional = new Set(), easy = false) {
+  const m = selectMistakes(student, mandatory, optional);
+  if (m.total === 0 || (easy && m.total <= EASY_MISTAKES)) return 1;
+  return spanCredit(new Set([...student].filter(w => !optional.has(w))), mandatory) ? 0.5 : 0;
+}
+
 // ---------- typed answers ----------
 export const keywordList = s => (Array.isArray(s) ? s : String(s ?? "").split(/[,\n]/)).map(x => x.trim()).filter(Boolean);
 const norm = s => bare(String(s ?? "").toLowerCase()).replace(/\s+/g, " ").trim();
@@ -144,8 +161,8 @@ export function gradeItem(item, answer = {}) {
     }
     case "select": {
       const parts = (cfg.questions ?? []).map((q, i) => {
-        const k = wordsOf(key.spans, q.id);
-        return {label: `Question ${i + 1}`, earned: k.size ? spanCredit(wordsOf(answer.spans, q.id), k) : 0, possible: k.size ? 1 : 0};
+        const k = wordsOf(key.spans, q.id), opt = wordsOf(key.spans, optionalCat(q.id));
+        return {label: `Question ${i + 1}`, earned: k.size ? selectCredit(wordsOf(answer.spans, q.id), k, opt, q.easy === true) : 0, possible: k.size ? 1 : 0};
       });
       return sum(parts);
     }

@@ -13,7 +13,7 @@ export class AccessError extends Error {}
 // What a template keeps of an item's settings (no passage-specific answers).
 function templateConfig(type, config = {}) {
   const c = structuredClone(config);
-  if (type === "select") c.questions = (c.questions ?? []).map(q => ({id: q.id, prompt: q.prompt}));
+  if (type === "select") c.questions = (c.questions ?? []).map(q => ({id: q.id, prompt: q.prompt, ...(q.easy ? {easy: true} : {})}));
   if (type === "wordbox") c.words = [];
   if (type === "amdat") c.rows = (c.rows ?? []).map(r => ({label: r.label ?? ""}));
   return c;
