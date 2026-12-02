@@ -997,6 +997,8 @@
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
+    // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer})};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
       const tick=()=>{
