@@ -967,7 +967,7 @@
         connPill.style.background='#b45309';connPill.textContent='Weak connection';
       }
       cancelLater(connTick);connTick=null;
-      if(state!=='ok')connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);
+      if(state!=='ok'){connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);connTick?.unref?.()}
       syncWaiting();
     }
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
