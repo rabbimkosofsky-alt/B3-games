@@ -189,7 +189,7 @@ test('each file shows just Open and a ⋯ button; Rename, Move, Add answer boxes
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
   await nav(page, 'pdf').click();
-  const card = cardOf(page, /Chumash .* 000 \[e2e\]/).first();
+  const card = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
   await expect(card).toBeVisible({ timeout: 30000 });
   expect((await card.getByRole('button').allInnerTexts()).map(text => text.trim())).toEqual(['Open', '⋯']);
   const menu = await menuOf(page, card);
@@ -259,12 +259,12 @@ test('folders: make one, move files with the menu and by dragging, search inside
   await shot(page, 'new-empty-folder');
   // Move with the menu.
   await nav(page, 'pdf').click();
-  const first = cardOf(page, /Chumash .* 000 \[e2e\]/).first();
+  const first = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
   const firstName = (await first.locator('.tf-name').innerText()).trim();
   await (await menuOf(page, first)).getByRole('menuitem', { name: 'Move to folder…' }).click();
   await page.locator('dialog.tf-sub').getByRole('button', { name: '📁 Vayera unit [e2e]' }).click();
   // Move by dragging a card onto the folder.
-  const second = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
+  const second = cardOf(page, /Gemara .* 002 \[e2e\]/).first();
   const secondName = (await second.locator('.tf-name').innerText()).trim();
   await second.dragTo(folder);
   await folder.click();
@@ -298,7 +298,7 @@ test('opening a PDF from My files shows it as the lesson and never sends it to t
   await openTeacherClassroom(page);
   await openMyFiles(page);
   await nav(page, 'pdf').click();
-  const card = cardOf(page, /Gemara .* 002 \[e2e\]/).first();
+  const card = cardOf(page, /Navi .* 003 \[e2e\]/).first();
   await expect(card).toBeVisible();
   const sentBefore = await page.evaluate(async () => (await (window as any).FTTSavedWork.worksheets.list()).length);
   await card.getByRole('button', { name: /^Open/ }).click();
@@ -310,7 +310,7 @@ test('opening a PDF from My files shows it as the lesson and never sends it to t
   expect(sentAfter).toBe(sentBefore);
   // And it moves to the front of Recent.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.cp-recent-card').first()).toHaveAttribute('title', /Gemara .* 002 \[e2e\]/, { timeout: 60000 });
+  await expect(page.locator('.cp-recent-card').first()).toHaveAttribute('title', /Navi .* 003 \[e2e\]/, { timeout: 60000 });
 });
 
 test('opening a whiteboard from My files opens the whiteboard; one click on a Recent card opens a file', async ({ browser }) => {
@@ -342,7 +342,7 @@ test('Rename, Add answer boxes and Delete work from the ⋯ menu', async ({ brow
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
   await nav(page, 'pdf').click();
-  const card = cardOf(page, /Navi .* 003 \[e2e\]/).first();
+  const card = cardOf(page, /Halacha .* 004 \[e2e\]/).first();
   await expect(card).toBeVisible();
   await (await menuOf(page, card)).getByRole('menuitem', { name: 'Rename' }).click();
   const box = page.locator('dialog.tf-sub');
@@ -402,7 +402,7 @@ test('Send to class puts a PDF in "Sent to this class"; Stop sharing there remov
   const dialog = await openMyFiles(page);
   await expect(nav(page, 'sent').locator('.tf-nav-count')).toHaveText('0');
   await nav(page, 'pdf').click();
-  const card = cardOf(page, /Halacha .* 004 \[e2e\]/).first();
+  const card = cardOf(page, /Chumash .* 006 \[e2e\]/).first();
   await expect(card).toBeVisible();
   const name = (await card.locator('.tf-name').innerText()).trim();
   await (await menuOf(page, card)).getByRole('menuitem', { name: 'Send to class…' }).click();
