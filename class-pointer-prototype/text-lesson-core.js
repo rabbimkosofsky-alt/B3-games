@@ -182,6 +182,16 @@
       +'.credits{direction:ltr;font:12px system-ui,sans-serif;color:#94a3b8;margin-top:18px}';
   }
 
+  // A part of the text (a page of its own): from word a to word b ('seg:i'), in reading order. partOf gives the words of
+  // segment i between lo and hi that are in the part ([x,y], x>y when none). No part: all of them.
+  const idParts=id=>{const m=/^(\d+):(\d+)$/.exec(String(id||''));return m?[+m[1],+m[2]]:null};
+  function cleanPart(part){const a=idParts(part?.a),b=idParts(part?.b);if(!a||!b)return null;const before=a[0]<b[0]||(a[0]===b[0]&&a[1]<=b[1]);return before?{a:a.join(':'),b:b.join(':')}:{a:b.join(':'),b:a.join(':')}}
+  function partOf(part,seg,lo,hi){
+    const p=cleanPart(part);if(!p)return [lo,hi];
+    const [as,aw]=idParts(p.a),[bs,bw]=idParts(p.b);
+    if(seg<as||seg>bs)return [1,0];
+    return [Math.max(lo,seg===as?aw:lo),Math.min(hi,seg===bs?bw:hi)];
+  }
   function lessonHtml(lesson){
     const t=TRANSLATION[lesson.translation]?lesson.translation:'shown';
     const kind=lesson.kind,splits=lesson.splits||{},fills=lesson.fills||{},look=cleanLook(lesson.look);
@@ -194,19 +204,23 @@
     if(daf&&lesson.layout==='daf'){
       body='';
     }else if(t==='hidden'){
-      body='<p class="flow">'+lesson.segments.map((s,i)=>'<span class="seg">'+num(s)+wordSpans(s,i,0,words(s.he).length-1)+'</span>').join(' ')+'</p>';
+      body='<p class="flow">'+lesson.segments.map((s,i)=>{
+        const n=words(s.he).length,[a,b]=partOf(lesson.part,i,0,n-1);
+        return a>b?'':'<span class="seg">'+(a===0?num(s):'')+wordSpans(s,i,a,b)+'</span>';
+      }).filter(Boolean).join(' ')+'</p>';
     }else{
+      // A page made from part of the text (lesson.part): only the lines with its words; the word ids stay the same.
       body='<table class="grid"><tbody>'+lesson.segments.map((s,i)=>{
-        const rows=textRows(s.he,kind,splits[i]);
-        return rows.map(([a,b],pi)=>'<tr class="'+(pi===0?'first':'')+'" data-seg="'+i+'" data-row="'+pi+'"><td class="he">'+(pi===0?num(s):'')+wordSpans(s,i,a,b)+'</td>'
+        const rows=textRows(s.he,kind,splits[i]).map((r,pi)=>[r,pi]).filter(([[a,b]])=>{const [x,y]=partOf(lesson.part,i,a,b);return x<=y});
+        return rows.map(([[a,b],pi],k)=>'<tr class="'+(k===0?'first':'')+'" data-seg="'+i+'" data-row="'+pi+'"><td class="he">'+(pi===0?num(s):'')+wordSpans(s,i,a,b)+'</td>'
           +(t==='fill'?'<td class="en fill" data-fill="'+i+'.'+pi+'">'+esc(cleanFill(fills[i+'.'+pi]))+'</td>'
-            :pi===0?'<td class="en" rowspan="'+rows.length+'">'+esc(s.en)+'</td>':'')+'</tr>').join('');
+            :k===0?'<td class="en" rowspan="'+rows.length+'">'+esc(s.en)+'</td>':'')+'</tr>').join('');
       }).join('')+'</tbody></table>';
     }
     if(daf)body='<img class="daf" src="'+esc(daf)+'" alt="'+esc(lesson.title)+': the page of the Vilna Shas">'+body;
     const credits=(lesson.credits||[]).map(c=>esc(c.title)+(c.license?' · '+esc(c.license):'')).join('<br>');
     return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>'+lookCss(look,lesson.fontBase)
-      +'</style></head><body><div class="page"><h1>'+esc(lesson.heTitle)+'</h1><p class="sub">'+esc(lesson.title)+'</p>'+body
+      +'</style></head><body><div class="page"><h1>'+esc(lesson.heTitle)+'</h1><p class="sub">'+esc(lesson.title)+(lesson.part&&lesson.partLabel?' · '+esc(lesson.partLabel):'')+'</p>'+body
       +'<p class="credits">'+(daf?'Page: Vilna Shas (Romm, 1880–86), scan from the National Library of Israel, via Sefaria.'+(lesson.layout==='both'?'<br>':''):'')+(daf&&lesson.layout==='daf'?'':'Text from Sefaria: '+credits)+'</p></div></body></html>';
   }
 
@@ -231,7 +245,7 @@
     return out;
   }
 
-  const api={CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={cleanPart,partOf,CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

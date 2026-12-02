@@ -142,3 +142,12 @@
 /* The text on the canvas, while the teacher moves it or makes it wider / narrower */
 .cp-card-outline{position:fixed;z-index:10050;border:3px dashed #2f7d4f;border-radius:20px;background:#2f7d4f14;pointer-events:none}
 .cp-daf-zoom button{min-width:44px;font-size:18px}.cp-daf-zoom button[data-a="daf-whole"]{font-size:14px;flex:1}
+/* Pages: the whole text and the parts made from it */
+.cp-text-pages .cp-pages{display:flex;flex-wrap:wrap;gap:6px}
+.cp-text-pages .cp-page{display:inline-flex}
+.cp-text-pages button{min-height:34px;padding:0 12px;border:1px solid #d6dfd9;border-radius:10px;background:#fff;color:#1d2a23;font:inherit;font-size:13px;cursor:pointer}
+.cp-text-pages button.on{background:#eaf4ee;border-color:#2f7d4f;color:#24603d;font-weight:600}
+.cp-text-pages .cp-page button:first-child{border-radius:10px 0 0 10px}
+.cp-text-pages .cp-page-x{border-left:0!important;border-radius:0 10px 10px 0!important;padding:0 8px!important;color:#66756d!important}
+.cp-text-pages .cp-page-new{width:100%;margin-top:6px;border-style:dashed}
+.cp-text-pages .cp-page-new.on{background:#2f7d4f;color:#fff;border-style:solid}

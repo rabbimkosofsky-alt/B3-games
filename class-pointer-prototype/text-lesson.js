@@ -59,7 +59,7 @@
   function clickable(hit){
     if(!hit||!view.on)return null;
     for(const h of hooks){const n=h.clickable?.(hit);if(n)return n}
-    if(isTeacher){if(splitting&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
+    if(isTeacher){if((splitting||pickPart)&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
     return view.canPick&&hit.word?hit.word:null;
   }
   let down=null;
@@ -145,7 +145,7 @@
     const d=down;down=null;if(!d||!view.on||Math.hypot(event.clientX-d.x,event.clientY-d.y)>=6||!stage()?.contains(event.target))return;
     const hit=at(event),target=clickable(hit);if(!target)return;
     for(const h of hooks)if(h.click?.(hit))return;
-    if(isTeacher){if(splitting&&hit.word)return splitAt(hit.word.dataset.w);if(hit.fill)return editFill(hit.fill,hit)}
+    if(isTeacher){if(pickPart&&hit.word)return pickPartWord(hit.word.dataset.w);if(splitting&&hit.word)return splitAt(hit.word.dataset.w);if(hit.fill)return editFill(hit.fill,hit)}
     else pickWord(target.dataset.w);
   },true);
 
@@ -251,7 +251,7 @@
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
     lesson={key:Math.random().toString(36).slice(2),id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:'text',segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
       look:savedLook(),fontBase:new URL('fonts/',location.href).href};
-    chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];
+    chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];pageMarks.clear();pickPart=null;
     await show();
     notifyLesson();
   }
@@ -284,6 +284,50 @@
       if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();done();const cells=[...(inner()?.querySelectorAll('td.fill[data-fill]')||[])],next=cells[cells.indexOf(td)+(e.shiftKey?-1:1)];if(next){const r2=at({clientX:fr.left+(next.getBoundingClientRect().left+4)*k,clientY:fr.top+(next.getBoundingClientRect().top+4)*k});if(r2)editFill(next,r2)}}
     });
     input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input&&input.isConnected)done()},0));
+  }
+  // ---- pages: part of the text on a page of its own ----
+  // The teacher taps the first and the last word of a part; it becomes a page with just those lines (the same word ids,
+  // so words and questions work there too). Each page keeps its own drawings; the class sees the page the teacher is on.
+  let pickPart=null;const pageMarks=new Map();
+  const pageKey=id=>id||'whole';
+  function paintPick(){
+    const doc=inner();if(!doc)return;
+    if(!doc.getElementById('cp-part-style')){const st=doc.createElement('style');st.id='cp-part-style';st.textContent='.w.cp-part-anchor{outline:3px dashed #2f7d4f;outline-offset:2px;border-radius:5px}';doc.head.appendChild(st)}
+    for(const w of doc.querySelectorAll('.w.cp-part-anchor'))w.classList.remove('cp-part-anchor');
+    if(pickPart?.anchor)doc.querySelector('.w[data-w="'+pickPart.anchor+'"]')?.classList.add('cp-part-anchor');
+  }
+  function pickPartWord(id){
+    if(!pickPart)return;
+    if(!pickPart.anchor){pickPart.anchor=id;paintPick();B.status('Now tap the last word of the part.');return}
+    const part=T.cleanPart({a:pickPart.anchor,b:id});pickPart=null;paintPick();if(!part)return;
+    lesson.pages=lesson.pages||[];
+    const [as]=part.a.split(':').map(Number),[bs]=part.b.split(':').map(Number),na=lesson.segments[as]?.n,nb=lesson.segments[bs]?.n;
+    const label=lesson.kind==='gemara'?'':' · '+(na===nb?T.hebNum(na):T.hebNum(na)+'–'+T.hebNum(nb));
+    const page={id:Math.random().toString(36).slice(2,8),name:'Part '+(lesson.pages.length+1)+label,part};
+    lesson.pages.push(page);
+    void switchPage(page.id);
+  }
+  async function switchPage(id){
+    if(!lesson)return;
+    pageMarks.set(pageKey(lesson.page),(B.highlights?.()||[]).map(m=>({...m})));
+    lesson.page=id&&lesson.pages?.some(p=>p.id===id)?id:null;
+    lesson.part=lesson.page?lesson.pages.find(p=>p.id===lesson.page).part:null;lesson.partLabel=lesson.page?lesson.pages.find(p=>p.id===lesson.page).name:null;
+    await show();
+    const back=pageMarks.get(pageKey(lesson.page));if(back?.length)B.restoreMarks?.(back);
+    renderPanel();B.status(lesson.page?lesson.pages.find(p=>p.id===lesson.page).name+': the class sees this page.':'The whole text.');
+  }
+  function removePage(id){
+    if(!lesson?.pages)return;
+    lesson.pages=lesson.pages.filter(p=>p.id!==id);pageMarks.delete(id);
+    if(lesson.page===id)void switchPage(null);else renderPanel();
+  }
+  function pagesHtml(){
+    if(!lesson)return '';
+    const pages=lesson.pages||[],cur=lesson.page||null;
+    return '<div class="cp-text-place cp-text-pages"><span>Pages</span><div class="cp-pages">'
+      +'<button type="button" data-page="whole" class="'+(cur?'':'on')+'" aria-pressed="'+!cur+'">Whole text</button>'
+      +pages.map(p=>'<span class="cp-page"><button type="button" data-page="'+p.id+'" class="'+(cur===p.id?'on':'')+'" aria-pressed="'+(cur===p.id)+'">'+escapeHtml(p.name)+'</button><button type="button" data-page-del="'+p.id+'" class="cp-page-x" aria-label="Remove '+escapeHtml(p.name)+'">✕</button></span>').join('')
+      +'</div><button type="button" data-a="page-new" class="cp-page-new'+(pickPart?' on':'')+'">'+(pickPart?'Tap the first word, then the last… (press again to stop)':'＋ New page from part of the text')+'</button></div>';
   }
   let fillTimer=null;
   function setFill(key,value){const v=T.cleanFill(value);if(v)lesson.fills[key]=v;else delete lesson.fills[key];view.fills={...lesson.fills};clearTimeout(fillTimer);fillTimer=setTimeout(()=>publish(),150)}
@@ -357,6 +401,7 @@
         +(dafOnly?'':'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(lesson.translation!=='hidden'?' checked':'')+'></label>')
         +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['fill','Fill-in lines']]):'')
         +(shown&&lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
+        +pagesHtml()
         +'<div class="cp-text-gos">'
         // Who may select words is a student permission: it is set in the Permissions panel, beside the other levels.
         +go('words',ICON.users,'Who can select words',escapeHtml(T.POLICIES[perm.policy]==='Selected students'?'Some students':T.POLICIES[perm.policy]||'Nobody')+(perm.turn?' · someone is choosing':'')+' · in Permissions')
@@ -529,6 +574,9 @@
     if(t.dataset.go==='questions'){for(const h of hooks)h.openPanel?.();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
+    if(a==='page-new'){pickPart=pickPart?null:{anchor:null};paintPick();renderPanel();if(pickPart)B.status('Tap the first word of the part, then the last word.');return}
+    if(t.dataset.page){void switchPage(t.dataset.page==='whole'?null:t.dataset.page);return}
+    if(t.dataset.pageDel){removePage(t.dataset.pageDel);return}
     // Zoom the daf: the same buttons as the zoom of the lesson (pdf-mode.js), so every screen follows.
     if(a==='daf-zoom-in'||a==='daf-zoom-out'||a==='daf-whole'){const title=a==='daf-zoom-in'?'Zoom in':a==='daf-zoom-out'?'Zoom out':'Fit the page';[...document.querySelectorAll('#pdfNav button')].find(b=>(b.title||'').startsWith(title))?.click();return}
     if(a==='close'){window.ClassPointerPdf?.close?.();stop();return}

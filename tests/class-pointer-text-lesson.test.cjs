@@ -84,3 +84,16 @@ test('the tzuras hadaf: zoom buttons in the Text panel use the lesson\'s own zoo
   assert.match(js, /data-a="daf-zoom-in"/);
   assert.match(js, /if\(a==='daf-zoom-in'\|\|a==='daf-zoom-out'\|\|a==='daf-whole'\)\{const title=a==='daf-zoom-in'\?'Zoom in':a==='daf-zoom-out'\?'Zoom out':'Fit the page';/);
 });
+
+test('a page from part of the text: just its lines, the same word ids, its name under the title', () => {
+  assert.deepEqual(T.cleanPart({a: '2:3', b: '0:1'}), {a: '0:1', b: '2:3'}, 'either order');
+  assert.equal(T.cleanPart({a: 'x', b: '0:1'}), null);
+  assert.deepEqual(T.partOf({a: '1:2', b: '2:1'}, 0, 0, 5), [1, 0], 'before the part: none');
+  assert.deepEqual(T.partOf({a: '1:2', b: '2:1'}, 1, 0, 5), [2, 5]);
+  assert.deepEqual(T.partOf({a: '1:2', b: '2:1'}, 2, 0, 5), [0, 1]);
+  const L = {title: 'Shemos 4:1–3', heTitle: 'h', kind: 'chumash', translation: 'shown', segments: [{n: 1, he: 'א ב ג', en: 'one'}, {n: 2, he: 'ד ה ו', en: 'two'}, {n: 3, he: 'ז ח', en: 'three'}], part: {a: '1:0', b: '1:2'}, partLabel: 'Part 1 · ב'};
+  const html = T.lessonHtml(L).replace(/<style[\s\S]*?<\/style>/, '');
+  assert.deepEqual(html.match(/data-w="[^"]+"/g), ['data-w="1:0"', 'data-w="1:1"', 'data-w="1:2"']);
+  assert.match(html, /<p class="sub">Shemos 4:1–3 · Part 1 · ב<\/p>/);
+  assert.ok(!/one|three/.test(html) && /two/.test(html), 'only its own translation');
+});
