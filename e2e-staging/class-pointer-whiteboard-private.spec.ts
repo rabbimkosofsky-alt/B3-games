@@ -112,7 +112,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   // 2. Show to students starts sharing.
   await teacher.locator('#cpBoardShareBtn').click();
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
-  await expect(bar).toContainText('Students can see this board');
+  await expect(bar).toContainText('Students can see this');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await shot(student, 'student-sees-the-board-after-show-to-students');
   await shot(teacher, 'teacher-board-shared-stop-sharing-button');

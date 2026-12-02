@@ -148,7 +148,7 @@ test('student: Highlight box on the shared board, yellow by default, seen by the
   await expect(button).toBeVisible({ timeout: 60000 });
   await shot(student, 'student-has-highlight-box-tool');
   await button.click();
-  const hit = overlay.locator('div[style*="crosshair"]').first();
+  const hit = overlay.locator('video').first();
   const hb = (await hit.boundingBox())!;
   await drag(student, { x: hb.x + hb.width * 0.3, y: hb.y + hb.height * 0.4 }, { x: hb.x + hb.width * 0.6, y: hb.y + hb.height * 0.55 });
   await expect.poll(async () => (await marks(teacher)).length, { timeout: 30000 }).toBe(1);
