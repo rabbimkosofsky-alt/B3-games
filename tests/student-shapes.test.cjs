@@ -63,9 +63,9 @@ test('drawing: a triangle has three corners; a filled shape is filled with its c
 
 test('the toolbar makes filled shapes, and a picked shape gets an Outline / Filled choice for its own marks too',()=>{
   assert.match(toolbar,/const kind=st\.tool==='shape'\?shapeKind\(st\.shape\):\{tool:st\.tool,fill:false\},tool=kind\.tool;/);
-  assert.match(toolbar,/\.\.\.\(kind\.fill\?\{fill:true\}:\{\}\)\};/);
+  assert.match(toolbar,/\.\.\.\(kind\.fill\?\{fill:true\}:\{\}\),\.\.\.\(kind\.hl\?\{hl:true\}:\{\}\)\};/);
   assert.match(toolbar,/function pickedItemShape\(s\)\{/);
-  assert.match(toolbar,/if\(!item\|\|!CLOSED\.includes\(item\.tool\)\|\|item\.image\)return null;/,'a picture is not a shape');
+  assert.match(toolbar,/if\(!item\|\|!CLOSED\.includes\(item\.tool\)\|\|item\.image\|\|item\.hl\)return null;/,'a picture is not a shape');
   assert.match(toolbar,/changeItem\(now,item,\{fill:filled\?true:undefined\}\)/);
   // Clicking a filled shape anywhere inside picks it.
   assert.match(toolbar,/if\(inside\|\|s\.fill===true\)return true;/);
