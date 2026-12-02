@@ -59,7 +59,7 @@
   function clickable(hit){
     if(!hit||!view.on)return null;
     for(const h of hooks){const n=h.clickable?.(hit);if(n)return n}
-    if(isTeacher){if(splitting&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
+    if(isTeacher){if(splitting&&hit.word)return hit.word;if((lesson?.translation==='fill'||lesson?.translation==='lines')&&hit.fill&&B.navigating())return hit.fill;return null}
     return view.canPick&&hit.word?hit.word:null;
   }
   let down=null;
@@ -240,6 +240,49 @@
     });
     input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input&&input.isConnected)done()},0));
   }
+  // The translation by line and the blank lines each keep their own lines: switching between them never mixes them.
+  // By line starts with a guess (text-lesson-core.js guessFills) the first time.
+  function useLineStore(from,to){
+    if(from===to||!lesson)return;
+    lesson.fillStores=lesson.fillStores||{};
+    if(from==='fill'||from==='lines')lesson.fillStores[from]=lesson.fills;
+    if(to==='fill'||to==='lines'){
+      lesson.fills=lesson.fillStores[to]||{};
+      if(to==='lines'&&!Object.keys(lesson.fills).length){lesson.fills=T.guessFills(lesson);B.status('A guess for each line: check it. With the ↖ arrow, click a line to change it.')}
+    }
+    view.fills={...lesson.fills};
+  }
+  // From a teichen table in the teacher's PDF: its lines and their translations (read and lined up by the Classroom's
+  // code: classroom/pdf-rows.mjs and classroom/worktypes/reading.mjs alignRows).
+  function pickTeichenPdf(){
+    const input=el('input');input.type='file';input.accept='application/pdf,.pdf';input.hidden=true;document.body.appendChild(input);
+    input.addEventListener('change',()=>{const file=input.files?.[0];input.remove();if(file)void teichenFromPdf(file)});
+    input.click();
+  }
+  async function teichenFromPdf(file){
+    if(!lesson)return;
+    try{
+      B.status('Reading the table in '+file.name+'…');
+      const base=new URL('../classroom/',location.href).href;
+      const [{pdfPages},{alignRows,isTeichenPage}]=await Promise.all([import(base+'pdf-rows.mjs'),import(base+'worktypes/reading.mjs')]);
+      const lib=window.pdfjsLib;if(!lib)throw Error('The PDF reader is not loaded.');
+      // The page that is a table (a worksheet may have a page of questions too), as the Classroom's import finds it.
+      const pages=await pdfPages(file,lib),table=pages.find(p=>isTeichenPage(p));
+      if(!table)throw Error('That PDF has no teichen table (short Hebrew lines with their translation).');
+      const rows=table.filter(r=>r.he);
+      const text={kind:lesson.kind,segments:lesson.segments.map(s=>({he:s.he}))};
+      const al=alignRows(rows.map(r=>({he:r.he,en:r.en})),text,0,lesson.segments.length-1);
+      if(!al.matched)throw Error('None of the table\'s lines matched this text. Is it the same pesukim?');
+      const got=T.teichenToLesson(al.lines,lesson.segments.length);
+      lesson.splits=got.splits;
+      lesson.fillStores=lesson.fillStores||{};lesson.fillStores.lines=got.fills;
+      const before=lesson.translation;lesson.translation='lines';lastShown='lines';
+      if(before==='fill')lesson.fillStores.fill=lesson.fills;
+      lesson.fills=got.fills;view.fills={...got.fills};
+      await show();renderPanel();publish();
+      B.status('From the PDF: '+al.matched+' lines matched'+(al.unmatched?', '+al.unmatched+' did not':'')+'. Check them; click a line to change it.');
+    }catch(error){B.status(error.message||'The PDF could not be read.')}
+  }
   let fillTimer=null;
   function setFill(key,value){const v=T.cleanFill(value);if(v)lesson.fills[key]=v;else delete lesson.fills[key];view.fills={...lesson.fills};clearTimeout(fillTimer);fillTimer=setTimeout(()=>publish(),150)}
   // ---- change the lines ----
@@ -308,8 +351,10 @@
         // Gemara: the text, the page of the Vilna Shas (tzuras hadaf), or the page with the text under it.
         +(lesson.kind==='gemara'&&T.dafImage(lesson.book,lesson.daf)?'<div class="cp-text-place"><span>Show</span>'+seg('cpTextLayout','',lesson.layout||'text','What the class sees',Object.entries(T.LAYOUTS))+'</div>':'')
         +(dafOnly?'':'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(lesson.translation!=='hidden'?' checked':'')+'></label>')
-        +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['fill','Fill-in lines']]):'')
+        +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['lines','By line'],['fill','Fill-in lines']]):'')
         +(shown&&lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
+        // By line: each line has its own translation: a guess to check, or the teacher's own teichen table from a PDF.
+        +(shown&&lesson.translation==='lines'?'<p class="helper">Each line has its own translation: a guess for you to check (with the ↖ arrow, click a line to change it).</p><div class="cp-text-row2"><button type="button" data-a="tr-guess">Guess again</button><button type="button" data-a="tr-pdf">From a teichen PDF…</button></div>':'')
         +'<div class="cp-text-gos">'
         // Who may select words is a student permission: it is set in the Permissions panel, beside the other levels.
         +go('words',ICON.users,'Who can select words',escapeHtml(T.POLICIES[perm.policy]==='Selected students'?'Some students':T.POLICIES[perm.policy]||'Nobody')+(perm.turn?' · someone is choosing':'')+' · in Permissions')
@@ -478,6 +523,8 @@
     if(t.dataset.go==='questions'){for(const h of hooks)h.openPanel?.();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
+    if(a==='tr-guess'){if(Object.keys(lesson.fills).length&&!confirm('Make the guess again? The translations of the lines are replaced.'))return;lesson.fills=T.guessFills(lesson);view.fills={...lesson.fills};void show();renderPanel();B.status('A guess for each line: check it. With the ↖ arrow, click a line to change it.');return}
+    if(a==='tr-pdf'){pickTeichenPdf();return}
     if(a==='close'){window.ClassPointerPdf?.close?.();stop();return}
     if(t.dataset.drill){runDrill(t.dataset.drill);return}
     if(a==='split'){splitting=!splitting;renderPanel();paint();if(splitting)B.status('Change the lines: click a word to start a new line there.');return}
@@ -491,7 +538,9 @@
     if(t.dataset.a==='tr'){lesson.translation=t.value;splitting=false;void show();return}
     // Show translation on / off; when on, the whole translation or blank lines to fill in.
     if(t.dataset.a==='tr-on'||t.name==='cpTextTr'){
+      const before=lesson.translation;
       lesson.translation=t.dataset.a==='tr-on'?(t.checked?(lastShown||'shown'):'hidden'):t.value;
+      useLineStore(before,lesson.translation);
       if(lesson.translation!=='hidden')lastShown=lesson.translation;
       splitting=false;if(panelView==='lines')panelView='main';void show();renderPanel();return;
     }

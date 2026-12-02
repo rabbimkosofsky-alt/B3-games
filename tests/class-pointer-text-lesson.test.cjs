@@ -66,3 +66,20 @@ test('the view: fonts, sizes, background and width are checked, and the same pag
   assert.match(html, /<span class="w" data-w="0:10">כי־<\/span><span class="w" data-w="0:11">דבר<\/span>/, 'words joined by a maqaf are two words');
   assert.equal(T.plainText('בְּרֵאשִׁ֖ית'), 'בראשית');
 });
+
+test('By line: each line has its own translation — a guess cut at natural pauses, or a teichen table from the teacher\'s PDF', () => {
+  const g = T.guessLineTranslations('Adonoy said to Moshe, "Reach out your hand and grasp its tail." He reached out his hand and took hold of it, and it became a rod in his hand.', [3, 2, 3, 4]);
+  assert.equal(g.length, 4, 'one piece per line');
+  assert.equal(g.join(' '), 'Adonoy said to Moshe, "Reach out your hand and grasp its tail." He reached out his hand and took hold of it, and it became a rod in his hand.', 'nothing lost, nothing added');
+  assert.ok(g.every(Boolean), 'no empty line');
+  assert.match(g[2], /,$/, 'a cut at a comma when one is close');
+  assert.deepEqual(T.guessLineTranslations('One line.', [5]), ['One line.']);
+  const lesson = {kind: 'chumash', splits: {}, segments: [{n: 1, he: PASUK, en: 'And Hashem became angry with Moshe, and He said, "Is there not Aharon your brother, the Levi?"'}]};
+  const fills = T.guessFills(lesson);
+  assert.equal(Object.keys(fills).length, T.textRows(PASUK, 'chumash').length, 'every line of the table gets a piece');
+  const got = T.teichenToLesson([{words: ['0:0', '0:1'], given: 'angry'}, {words: ['0:2'], given: 'Hashem'}, {words: ['1:0'], given: 'x'}, {words: ['1:1', '1:2'], given: ''}], 2);
+  assert.deepEqual(got.splits, {0: [2], 1: [1]});
+  assert.deepEqual(got.fills, {'0.0': 'angry', '0.1': 'Hashem', '1.0': 'x'});
+  const html = T.lessonHtml({title: 't', heTitle: 'h', kind: 'chumash', translation: 'lines', segments: [{n: 1, he: PASUK, en: 'x'}], fills: {'0.0': 'Hashem was angry'}});
+  assert.match(html, /<td class="en fill line" data-fill="0\.0">Hashem was angry<\/td>/);
+});
