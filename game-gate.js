@@ -268,9 +268,10 @@
     }
     return false;
   }
-  function showGalleryClassChoices() {
+  // A teacher who opens any tool without a class picks one of their own classes here, then continues into the tool.
+  function showTeacherClassChoices() {
     var ids=galleryAssignedIds();
-    showClosed("Choose your class",ids.length?"Select one of your assigned classes to open Class Gallery.":"No classes are assigned to this teacher.");
+    showClosed("Choose your class",ids.length?"Select one of your classes to open this tool.":"No classes are assigned to this teacher. Open this tool from your Teacher Center.");
     var panel=overlay&&overlay.querySelector("#b3GateMessage");
     if(!panel)return;
     var wrap=document.createElement("div");
@@ -285,6 +286,10 @@
         target.searchParams.set("class",id);
         location.assign(target.href);
       });
+      // Show the class's real name once it loads; the code stays as the fallback if it cannot be read.
+      fetchJson(databaseUrl()+"/b3Games/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/classes/"+encodeURIComponent(id)+"/name.json").then(function(name){
+        if(typeof name==="string"&&name.trim())btn.textContent=name.trim().slice(0,60);
+      }).catch(function(){});
       wrap.appendChild(btn);
     });
     panel.appendChild(wrap);
@@ -638,8 +643,7 @@
     if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
       var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
       if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
-        if(gameId==="class-gallery"){showGalleryClassChoices();return;}
-        showClosed("Choose an assigned class", "Open this tool from your Teacher Center.");return;
+        showTeacherClassChoices();return;
       }
       // Tool grants are checked against the selected class, never another teacher's class.
       var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;
