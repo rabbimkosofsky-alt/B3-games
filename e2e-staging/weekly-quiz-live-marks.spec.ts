@@ -131,7 +131,7 @@ test.afterAll(async () => {
 });
 
 
-const idOf = (name: string) => teacherEval((n) => { const r = (window as any).roster || {}; return Object.keys(r).find(k => r[k] && r[k].name === n) || ''; }, name);
+const idOf = (name: string) => teacher.evaluate(`Object.keys(roster).find(k => roster[k] && roster[k].name === ${JSON.stringify(name)}) || ''`) as Promise<string>;
 const markCell = (name: string) => liveRow(name).locator('td.live-mark');
 let one: { id: string; link: string };
 
