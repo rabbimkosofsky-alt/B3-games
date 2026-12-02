@@ -119,3 +119,9 @@ h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
 .w.wb-focus{background:#fde68a;box-shadow:0 0 0 3px #f59e0b;border-radius:6px;animation:wbGlow 1.6s ease-in-out infinite}
 @keyframes wbGlow{50%{box-shadow:0 0 0 6px #f59e0b55}}
 @media (prefers-reduced-motion:reduce){.w.wb-focus{animation:none}}
+
+/* ---------- Amdat: each column in its own color; "⇠ from the Mishna" picks the box's words on the text ---------- */
+.amdat th.amdat-col{border-bottom:3px solid var(--c)}
+.amdat .amdat-pick{display:block;width:100%;margin-top:4px;min-height:32px;font-size:.8rem;border-color:color-mix(in srgb,var(--c) 40%,#fff);color:var(--c)}
+.amdat .amdat-pick.has{background:color-mix(in srgb,var(--c) 10%,#fff)}
+.amdat .amdat-pick.on{background:var(--c);border-color:var(--c);color:#fff}

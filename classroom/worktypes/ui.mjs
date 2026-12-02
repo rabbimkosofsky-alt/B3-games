@@ -100,6 +100,9 @@ const ERASE = {id: "erase", label: "Erase", color: "#475569"};
 const hint = `<p class="muted small">Tap the first word, then the last word (or drag across them).</p>`;
 const questionCats = item => (item.config?.questions ?? []).map((q, i) => ({id: q.id, label: q.prompt ? `${i + 1}. ${q.prompt}` : `Question ${i + 1}`, color: QUESTION_COLORS[i % QUESTION_COLORS.length], badge: String(i + 1)}));
 const textPage = state => state.content?.page ?? null;
+// Amdat columns on the text: each in its own color, with its Hebrew name on the first word.
+const AMDAT_COLORS = {omer: "#7c3aed", mikre: "#0e7490", din: "#b45309", taam: "#15803d"};
+const AMDAT_CATS = AMDAT_COLS.map(c => ({id: c.id, label: c.he, color: AMDAT_COLORS[c.id], badge: c.he}));
 function rashiItems(state) {
   const t = state.content?.text; if (!t) return [];
   return (t.commentaries.find(c => c.name === "Rashi")?.items ?? []).map((c, i) => ({...c, i})).filter(c => c.segment >= state.content.from && c.segment <= state.content.to);
@@ -371,12 +374,15 @@ const EDIT = {
         <input data-who="${q.i}" value="${esc(q.who ?? "")}" placeholder="name (for mastery)" aria-label="Speaker name"></li>`).join("")}</ul>` : ""}`,
     keyView: {style: "highlight", cats: QUOTE_CATS}};
   },
-  amdat(item) {
-    const rows = item.config.rows;
+  amdat(item, st) {
+    const rows = item.config.rows, hasText = !!textPage(st);
+    // The teacher can take each box's answer from the Mishna: tap its first and last word ("⇠ from the Mishna").
     return {html: `<label>Header <input data-c="header" dir="rtl" value="${esc(item.config.header ?? "")}" placeholder="מסכת שבת פרק א, משנה ה"></label>
-      <div class="table-wrap"><table class="amdat edit" dir="rtl"><thead><tr><th>Row</th>${AMDAT_COLS.map(c => `<th>${c.he}<small dir="ltr">${c.en}</small></th>`).join("")}<th></th></tr></thead>
-      <tbody>${rows.map((r, ri) => `<tr><td><input data-row="${ri}" value="${esc(r.label ?? "")}" placeholder="e.g. בית שמאי" dir="auto"></td>${AMDAT_COLS.map((_, ci) => { const k = item.key.cells?.[ri]?.[ci] ?? {};
-        return `<td><input data-cell="${ri}:${ci}" value="${esc(k.text ?? "")}" placeholder="answer" dir="auto"><input data-kw="${ri}:${ci}" value="${esc(keywordList(k.keywords).join(", "))}" placeholder="keywords" dir="auto"></td>`; }).join("")}
+      ${hasText ? `<p class="muted small">For each box, press <b>⇠ from the Mishna</b> and tap the first and last word of its part. The words show on the Mishna in that box's color.</p>` : ""}
+      <div class="table-wrap"><table class="amdat edit" dir="rtl"><thead><tr><th>Row</th>${AMDAT_COLS.map(c => `<th style="--c:${AMDAT_COLORS[c.id]}" class="amdat-col">${c.he}<small dir="ltr">${c.en}</small></th>`).join("")}<th></th></tr></thead>
+      <tbody>${rows.map((r, ri) => `<tr><td><input data-row="${ri}" value="${esc(r.label ?? "")}" placeholder="e.g. בית שמאי" dir="auto"></td>${AMDAT_COLS.map((c, ci) => { const k = item.key.cells?.[ri]?.[ci] ?? {};
+        return `<td><input data-cell="${ri}:${ci}" value="${esc(k.text ?? "")}" placeholder="answer" dir="auto"><input data-kw="${ri}:${ci}" value="${esc(keywordList(k.keywords).join(", "))}" placeholder="keywords" dir="auto">
+          ${hasText ? `<button type="button" class="btn ghost small amdat-pick${k.words?.length ? " has" : ""}" data-amdat-pick="${ri}:${ci}" style="--c:${AMDAT_COLORS[c.id]}" title="Tap the first and last word in the Mishna">⇠ from the Mishna${k.words?.length ? ` · ${k.words.length} words` : ""}</button>` : ""}</td>`; }).join("")}
         <td><button type="button" class="btn ghost small" data-delrow="${ri}" aria-label="Remove row">✕</button></td></tr>`).join("")}</tbody></table></div>
       <button type="button" class="btn ghost small" data-addrow>＋ Add row</button>`};
   },
@@ -498,6 +504,25 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const c = state.content; if (!c?.text) return;
       const s = suggestTrope(wordList(c.text, c.from, c.to), +item.config.level || 2);
       item.key = {groups: s.groups, stops: s.stops}; save(); toast(`Filled in ${s.stops.length} stops from the trope marks. Adjust them if needed.`); redraw(); return;
+    }
+    const ap = e.target.closest("[data-amdat-pick]");
+    if (ap) {
+      // Amdat: the words of the Mishna for one box. Every box's words show in its column's color while choosing.
+      const container = textPage(state); if (!container) return toast("Choose the Mishna as the material first.", "error");
+      const [ri, ci] = ap.dataset.amdatPick.split(":").map(Number), col = AMDAT_COLS[ci].id;
+      const all = () => ({spans: item.key.cells.flatMap(row => (row ?? []).map((cell, c) => cell?.words?.length ? {cat: AMDAT_COLS[c].id, words: cell.words} : null)).filter(Boolean)});
+      const s = startSession({container, style: "box", cats: AMDAT_CATS, get: all, set: v => {
+        const ws = v.spans.at(-1)?.words ?? [];
+        if (!ws.length) return;
+        const text = ws.map(id => container.querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? "").join(" ").replace(/[֑-ֽ֯׀׃]/g, "").trim();
+        item.key.cells[ri] ??= [{}, {}, {}, {}];
+        item.key.cells[ri][ci] = {...item.key.cells[ri][ci], words: ws, text};
+        save(); setTimeout(() => { endSession(); redraw(); toast(`${AMDAT_COLS[ci].he}: ${text}`); }, 350);
+      }});
+      s.setCat(col);
+      for (const b of $$("[data-amdat-pick]", card)) b.classList.toggle("on", b === ap);
+      container.scrollIntoView({behavior: "smooth", block: "start"});
+      return;
     }
     const chip = e.target.closest("[data-cat]");
     if (chip) {
