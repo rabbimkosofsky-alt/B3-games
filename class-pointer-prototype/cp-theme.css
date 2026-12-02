@@ -109,6 +109,8 @@ body.teacher-view .cp-tabs-row .cp-mode-switch[hidden]{display:none}
 body.teacher-view .cp-tabs-row .cp-mode-btn{min-height:30px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--cp-sub);font:600 13.5px system-ui,"Segoe UI",sans-serif;box-shadow:none}
 body.teacher-view .cp-tabs-row .cp-mode-btn:hover:not(:disabled){background:#f3f6f4;color:var(--cp-ink)}
 body.teacher-view .cp-tabs-row .cp-mode-btn.cp-mode-on,body.teacher-view .cp-tabs-row .cp-mode-btn[aria-pressed="true"]{background:var(--cp-green-soft);color:var(--cp-green-dark)}
+/* A text (Chumash / Mishna / Gemara) is none of the three: nothing is lit while it is open */
+body.teacher-view.cp-text-on .cp-tabs-row .cp-mode-btn.cp-mode-on,body.teacher-view.cp-text-on .cp-tabs-row .cp-mode-btn[aria-pressed="true"]{background:transparent;color:var(--cp-sub)}
 /* Private / Live: a small tag in the top bar */
 body.teacher-view .cp-topbar .cp-board-tag{flex:none;white-space:nowrap}
 
