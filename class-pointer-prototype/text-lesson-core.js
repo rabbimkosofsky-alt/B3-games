@@ -109,7 +109,7 @@
   }
 
   // ---------- the lesson page ----------
-  const TRANSLATION={shown:'Show the translation',lines:'Line by line: each line of the table has its own translation',fill:'Blank lines: I fill in the translation during class',hidden:'Hide the translation'};
+  const TRANSLATION={shown:'Show the translation',fill:'Blank lines: I fill in the translation during class',hidden:'Hide the translation'};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const FILL_MAX=300;
   const cleanFill=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,FILL_MAX);
@@ -167,7 +167,6 @@
       +'.grid{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1px solid #e5e1d5}.grid td{box-sizing:border-box;border:0;border-bottom:1px dashed #e3ded0;padding:10px 20px;vertical-align:middle}.grid tr.first td{border-top:1px solid #e5e1d5}.grid td.he{border-left:1px solid #e5e1d5}.grid td.en[rowspan]{border-bottom:0}'
       +'.he{width:'+L.heShare+'%;font-size:'+L.heSize+'px;line-height:1.55;text-align:right}'
       +'.en{direction:ltr;text-align:left;font-family:'+en.css+';font-size:'+L.enSize+'px;line-height:1.65;color:#34433b;vertical-align:top!important;padding-top:14px!important}'
-      +'.en.fill.line{color:#34433b}'
       +'.en.fill{color:#1d4ed8;vertical-align:middle!important;padding-top:6px!important;min-height:1.4em}.n{font-size:.8em;color:#7c6a46;font-family:'+he.css+',serif}'
       +'.flow{font-size:'+Math.round(L.heSize*1.06)+'px;line-height:2;text-align:justify;margin:0}.w{border-radius:5px;padding:0 1px}'
       +'.daf{display:block;width:100%;height:auto;margin:0 auto 22px;border-radius:6px;box-shadow:0 0 0 1px #e5e1d5}'
@@ -191,7 +190,7 @@
       body='<table class="grid"><tbody>'+lesson.segments.map((s,i)=>{
         const rows=textRows(s.he,kind,splits[i]);
         return rows.map(([a,b],pi)=>'<tr class="'+(pi===0?'first':'')+'" data-seg="'+i+'" data-row="'+pi+'"><td class="he">'+(pi===0?num(s):'')+wordSpans(s,i,a,b)+'</td>'
-          +(t==='fill'||t==='lines'?'<td class="en fill'+(t==='lines'?' line':'')+'" data-fill="'+i+'.'+pi+'">'+esc(cleanFill(fills[i+'.'+pi]))+'</td>'
+          +(t==='fill'?'<td class="en fill" data-fill="'+i+'.'+pi+'">'+esc(cleanFill(fills[i+'.'+pi]))+'</td>'
             :pi===0?'<td class="en" rowspan="'+rows.length+'">'+esc(s.en)+'</td>':'')+'</tr>').join('');
       }).join('')+'</tbody></table>';
     }
@@ -223,53 +222,7 @@
     return out;
   }
 
-  // ---------- the translation by line ----------
-  // A first guess (a rule, not AI: an AI guess needs a server): the pasuk's translation is cut into as many pieces as
-  // the Hebrew has lines, in proportion to the lines' words, each cut moved to the nearest natural pause (a comma,
-  // "and", "that"…) when there is one close by. The teacher checks it and changes any line.
-  const PAUSE_AFTER=/[,;:.!?”"’)—–]$/;
-  const PAUSE_BEFORE=/^(and|that|to|for|because|saying|when|who|which|but|so|then|from|with|in|on|of|before|after|like|as)$/i;
-  function guessLineTranslations(en,counts){
-    const ws=String(en??'').replace(/\s+/g,' ').trim().split(' ').filter(Boolean),n=counts.length;
-    if(n<=1||!ws.length)return n?[ws.join(' '),...Array(Math.max(0,n-1)).fill('')]:[];
-    const total=counts.reduce((a,b)=>a+b,0)||n;
-    const score=i=>(PAUSE_AFTER.test(ws[i-1])?3:0)+(PAUSE_BEFORE.test(ws[i].replace(/^[“"‘(]/,''))?2:0);
-    const cuts=[];let cum=0;
-    for(let k=0;k<n-1;k++){
-      cum+=counts[k];
-      const target=Math.round(cum/total*ws.length),lo=Math.max((cuts.at(-1)??0)+1,1),hi=ws.length-(n-1-k);
-      let best=Math.min(hi,Math.max(lo,target)),bestScore=-1;
-      for(let i=Math.max(lo,target-3);i<=Math.min(hi,target+3);i++){const sc=score(i)*10-Math.abs(i-target)*4;if(score(i)>0&&sc>bestScore){best=i;bestScore=sc}}
-      cuts.push(best);
-    }
-    const out=[];let at=0;for(const c of [...cuts,ws.length]){out.push(ws.slice(at,c).join(' '));at=c}
-    return out;
-  }
-  // The guess for every line of the lesson: {"seg.row": text}.
-  function guessFills(lesson){
-    const out={};
-    (lesson?.segments||[]).forEach((s,i)=>{
-      const rows=textRows(s.he,lesson.kind,lesson.splits?.[i]);
-      guessLineTranslations(s.en,rows.map(([a,b])=>b-a+1)).forEach((t,r)=>{const v=cleanFill(t);if(v)out[i+'.'+r]=v});
-    });
-    return out;
-  }
-  // A teichen table read from the teacher's PDF, lined up with the text (the Classroom's alignRows: [{words:["seg:i"], given}])
-  // → the lines (where each row starts) and each line's translation.
-  function teichenToLesson(lines,segCount){
-    const splits={},fills={},rowOf={};
-    for(const line of lines||[]){
-      const ids=(line.words||[]).filter(id=>/^\d+:\d+$/.test(id));if(!ids.length)continue;
-      const [s,w]=ids[0].split(':').map(Number);if(s>=segCount)continue;
-      if(w>0)(splits[s]=splits[s]||[]).push(w);
-      rowOf[s]=(rowOf[s]??-1)+1;
-      const v=cleanFill(line.given);if(v)fills[s+'.'+rowOf[s]]=v;
-    }
-    for(const s of Object.keys(splits))splits[s]=[...new Set(splits[s])].sort((a,b)=>a-b);
-    return {splits,fills};
-  }
-
-  const api={guessLineTranslations,guessFills,teichenToLesson,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

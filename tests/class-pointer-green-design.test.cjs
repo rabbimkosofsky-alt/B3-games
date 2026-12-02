@@ -52,7 +52,7 @@ test('the lesson is a card on a dotted canvas; Cream is the new default backgrou
 
 test('the Text panel: Change / Close text, a translation switch, and rows that open their own page', () => {
   const js = read('class-pointer-prototype/text-lesson.js');
-  for (const piece of [`data-a="change"`, `data-a="close"`, `role="switch" data-a="tr-on"`, `[['shown','Full text'],['lines','By line'],['fill','Fill-in lines']]`,
+  for (const piece of [`data-a="change"`, `data-a="close"`, `role="switch" data-a="tr-on"`, `[['shown','Full text'],['fill','Fill-in lines']]`,
     `go('words',ICON.users,'Who can select words'`, `go('lines',ICON.scissors,'Change the lines','Split or join lines')`,
     `go('drills',ICON.star,'Drills for this perek'`, `go('look',ICON.sliders,'Look &amp; feel','Font, size, background')`])
     assert.ok(js.includes(piece), piece);
