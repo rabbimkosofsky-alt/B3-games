@@ -69,7 +69,9 @@ const confirmBox = (page: Page) => page.locator('dialog[aria-label="Please confi
 // ---------- Seeding and cleaning (in the page, as the fictional teacher) ----------
 async function seed(page: Page) {
   return page.evaluate(async ({ pdfCount, boardCount, tag }) => {
-    const w = window as any, fb = w.firebase, uid = fb.auth().currentUser.uid;
+    const w = window as any, fb = w.firebase;
+    await w.ClassPointerDashboard.ready;
+    const uid = fb.auth().currentUser.uid;
     const topics = ['Chumash', 'Mishnayos', 'Gemara', 'Navi', 'Halacha', 'Dikduk'];
     const parshas = ['Bereishis', 'Noach', 'Lech Lecha', 'Vayera', 'Chayei Sarah', 'Toldos', 'Vayetzei', 'Vayishlach'];
     const hues = [210, 15, 140, 275, 45, 340];
@@ -107,7 +109,9 @@ async function seed(page: Page) {
 }
 async function cleanup(page: Page) {
   return page.evaluate(async tag => {
-    const w = window as any, fb = w.firebase, uid = fb.auth().currentUser.uid;
+    const w = window as any, fb = w.firebase;
+    await w.ClassPointerDashboard.ready;
+    const uid = fb.auth().currentUser.uid;
     let removed = 0;
     const sheets = await w.FTTSavedWork.worksheets.list().catch(() => []);
     for (const sheet of sheets) if (String(sheet.name).endsWith(tag) || /\[e2e\]/.test(sheet.name)) { await w.FTTSavedWork.worksheets.remove(sheet.id).catch(() => undefined); }
