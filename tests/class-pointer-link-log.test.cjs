@@ -171,6 +171,12 @@ test('function: invalid records are refused, and one address cannot write withou
   assert.equal((await f.post(good, '10.8.8.8')).statusCode, 200, 'another address is unaffected');
 });
 
+test('function: the live allowed-origins list is exactly what the live function has today (checked against the live function before this change)', () => {
+  assert.match(source, /cors:\['https:\/\/sols\.tools','https:\/\/www\.sols\.tools','https:\/\/simchacohen1\.github\.io'\],/);
+  assert.equal((source.match(/cors:/g) || []).length, 1);
+  assert.doesNotMatch(source, /fun-torah-tools-staging/, 'the live build never carries staging origins');
+});
+
 test('function: the log action is handled before any lesson or passcode check, and other actions still need a lesson', async () => {
   const f = fixture();
   assert.equal((await f.post({ action: 'joinIssue', studentId: 'avi', pin: '1', classId: 'et', room: 'class-pointer-12345678-1234-1234-1234-123456789abc', peerId: 'student-peer-0001' })).statusCode, 403);
