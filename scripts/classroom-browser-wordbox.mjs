@@ -1,0 +1,50 @@
+// Classroom: the wordbox opens in the middle of the screen, bigger and centered, with its word lit up in the text.
+// Run (with a local server on 8001): node scripts/classroom-browser-wordbox.mjs [base]
+import {chromium} from "playwright-core";
+const browser = await chromium.launch({channel: "chrome"});
+const page = await (await browser.newContext({viewport: {width: 1440, height: 900}})).newPage();
+const errs = []; page.on("pageerror", e => errs.push(e.message));
+const check = (ok, msg) => console.log((ok ? "ok   " : "FAIL ") + msg);
+const base = process.argv[2] ?? "http://localhost:8001/classroom/";
+await page.goto(base + "index.html"); await page.waitForSelector("#viewer");
+await page.evaluate(() => { localStorage.clear(); }); await page.reload(); await page.waitForSelector("#viewer");
+const as = async (who, hash) => { await page.selectOption("#viewer", who); await page.waitForTimeout(500); await page.evaluate(h => location.hash = h, hash); await page.waitForTimeout(1400); };
+await as("student-gimmel-01", "#/home");
+await page.click("a:has-text('creation (work types)')"); await page.waitForTimeout(2200);
+const card = page.locator(".wb-card").first();
+check(await card.isVisible() && /Not started/.test(await card.textContent()), "the wordbox is a small card: " + (await card.textContent()).replace(/\s+/g, " ").trim());
+check(!(await page.$(".wb-pop")), "nothing pops up until he starts it");
+await card.locator("[data-open]").click();
+await page.waitForSelector(".wb-pop");
+await page.waitForTimeout(700);
+const g = await page.evaluate(() => { const p = document.querySelector(".wb-pop").getBoundingClientRect(), one = document.querySelector(".wb-pop .wb-1"), inp = document.querySelector(".wb-pop .wb-4 input");
+  return {cx: Math.round(p.left + p.width / 2), cy: Math.round(p.top + p.height / 2), vw: innerWidth, vh: innerHeight, word: parseFloat(getComputedStyle(one).fontSize), wordAlign: getComputedStyle(one).justifyContent, inputAlign: getComputedStyle(inp).textAlign, tile: parseFloat(getComputedStyle(document.querySelector(".wb-pop .wb-tiles .tile")).fontSize)}; });
+check(Math.abs(g.cx - g.vw / 2) < 4 && Math.abs(g.cy - g.vh / 2) < 4, `it opens in the middle of the screen (${g.cx},${g.cy} of ${g.vw}x${g.vh})`);
+check(g.word >= 40 && g.tile >= 24, `bigger letters: the word ${g.word}px, the letter tiles ${g.tile}px`);
+check(g.wordAlign === "center" && g.inputAlign === "center", "everything is centered");
+const lit = await page.evaluate(() => { const w = document.querySelector('#sheet .w.wb-focus'); if (!w) return null; const r = w.getBoundingClientRect(), win = document.getElementById("sheet-window").getBoundingClientRect(); return {id: w.dataset.w, text: w.textContent, inView: r.top >= win.top && r.bottom <= win.bottom}; });
+check(lit && lit.id === "0:6" && lit.inView, "the word lights up in the text and is in view: " + JSON.stringify(lit));
+await page.screenshot({path: "classroom-wordbox-open.png"});
+// Do part of it: put two letters in the first box, write a meaning.
+await page.click(".wb-pop .wb-slot[data-slot='0']");
+const firstTwo = await page.$$eval(".wb-pop .wb-tiles .tile", t => t.slice(0, 2).map(x => x.dataset.t));
+await page.click(".wb-pop .wb-tiles .tile >> nth=0"); await page.click(".wb-pop .wb-tiles .tile >> nth=0");
+await page.fill(".wb-pop [data-meaning='0']", "the");
+await page.fill(".wb-pop [data-whole]", "the earth");
+check((await page.textContent(".wb-pop .wb-slot[data-slot='0']")).trim().length >= 2, "letters go into the box: " + firstTwo.join(""));
+await page.click(".wb-pop [data-close]");
+await page.waitForTimeout(400);
+check(!(await page.$(".wb-pop")) && !(await page.$("#sheet .w.wb-focus")), "Done closes it and the word is no longer lit");
+check(/of \d+ filled in/.test(await page.textContent(".wb-card")) && /Go on with it/.test(await page.textContent(".wb-card")), "the card shows how far he got: " + (await page.textContent(".wb-card .wb-card-state")).trim());
+// Escape also closes it; the work is kept after a reload.
+await page.click(".wb-card [data-open]"); await page.waitForSelector(".wb-pop");
+await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+check(!(await page.$(".wb-pop")), "Escape closes it");
+await page.waitForTimeout(1500);
+await page.reload(); await page.waitForSelector(".wb-card", {timeout: 15000});
+check(/filled in/.test(await page.textContent(".wb-card")), "his work is kept (after reloading the page)");
+await page.click(".wb-card [data-open]"); await page.waitForSelector(".wb-pop");
+check(await page.inputValue(".wb-pop [data-whole]") === "the earth", "and is there when he opens it again");
+await page.screenshot({path: "classroom-wordbox-again.png"});
+console.log(errs.join("\n"));
+await browser.close();

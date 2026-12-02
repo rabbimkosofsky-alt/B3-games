@@ -17,15 +17,18 @@ export default async function workTypeSteps(t, page) {
     await page.click(`${item("i-quote")} [data-cat=narration]`); await word("2:4"); await word("2:4");
     check(await page.locator("#sheet .w.tg-highlight").count() === 5, "five words highlighted");
     await shot(page, "31-student-quote");
-    const wb = `${item("i-wb")} .wordbox`;
+    // The wordbox opens in the middle of the screen (its word lit up in the text); Done puts it back.
+    await page.click(`${item("i-wb")} .wb-card [data-open]`);
+    const wb = ".wb-pop .wordbox";
     await page.click(`${wb} [data-slot="0"]`); await page.click(`${wb} .wb-tiles [data-t="הָ"]`);
     await page.click(`${wb} [data-slot="1"]`);
     for (const l of ["אָ", "רֶ", "ץ"]) await page.click(`${wb} .wb-tiles [data-t="${l}"]`);
     await page.fill(`${wb} [data-meaning="0"]`, "the"); await page.fill(`${wb} [data-meaning="1"]`, "earth"); await page.fill(`${wb} [data-whole]`, "the earth");
+    check(await page.locator("#sheet .w.wb-focus").count() === 1, "the wordbox's word is lit up in the text");
+    await shot(page, "32-student-wordbox");
+    await page.click(".wb-pop [data-close]");
     await page.fill(`${item("i-typed")} textarea`, "To show that Hashem made everything.");
     await page.waitForTimeout(900);
-    await page.locator(item("i-wb")).scrollIntoViewIfNeeded();
-    await shot(page, "32-student-wordbox");
     await page.click("#turn-in");
     await page.waitForSelector(".banner:has-text('Turned in')");
   });

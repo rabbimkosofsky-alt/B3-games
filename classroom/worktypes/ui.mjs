@@ -184,8 +184,27 @@ const VIEW = {
     const boxes = item.config?.words ?? [];
     const ans = ctx.answer.boxes ?? {};
     const active = {};
-    const html = () => boxes.map((b, bi) => {
-      const a = ans[b.word] ?? {}, parts = a.parts ?? Array.from({length: b.count}, () => []);
+    // Each wordbox is a small card in the list. Doing it opens it in the middle of the screen, bigger, with its word lit
+    // up in the text (and the text scrolled to it). Done or Escape puts it back.
+    let open = null;
+    const partsOf = b => ans[b.word]?.parts ?? Array.from({length: b.count}, () => []);
+    const progress = b => {
+      const a = ans[b.word] ?? {}, p = partsOf(b);
+      const filled = p.filter(x => x.length).length + (a.meanings ?? []).filter(m => String(m ?? "").trim()).length + (String(a.whole ?? "").trim() ? 1 : 0);
+      return {filled, total: b.count * 2 + 1};
+    };
+    const cardHtml = b => {
+      const {filled, total} = progress(b);
+      return `<div class="wb-card" data-card="${esc(b.word)}"><span class="wb-card-word" dir="rtl" lang="he">${esc(b.text)}</span>
+        <span class="wb-card-state">${filled ? `${filled} of ${total} filled in` : "Not started"}</span>
+        <button type="button" class="btn small" data-open="${esc(b.word)}">${ctx.editable ? (filled ? "Go on with it" : "Do the wordbox") : "Open"}</button></div>`;
+    };
+    const popHtml = () => {
+      const bi = boxes.findIndex(b => b.word === open); if (bi < 0) return "";
+      return `<div class="wb-pop" role="dialog" aria-label="Wordbox for ${esc(boxes[bi].text)}">${boxHtml(boxes[bi], bi)}<div class="wb-pop-foot"><button type="button" class="btn primary" data-close>Done</button></div></div>`;
+    };
+    const boxHtml = (b, bi) => {
+      const a = ans[b.word] ?? {}, parts = partsOf(b);
       const used = new Set(parts.flat().map(t => t.id ?? t));
       const tiles = wordboxTiles(b.text, b.extra ?? 3, bi + 7);
       const keyBox = ctx.reviewing ? item.key?.boxes?.find(k => k.word === b.word) : null;
@@ -197,23 +216,47 @@ const VIEW = {
         <div class="wb-row wb-4"><input data-whole dir="auto" value="${esc(a.whole ?? "")}" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word" ${ctx.editable ? "" : "disabled"}></div>
         ${keyBox ? `<p class="key" dir="rtl">${esc(keyBox.parts.join(" | "))} — ${esc(keyBox.meanings.join(" | "))} — ${esc(keyBox.whole)}</p>` : ""}
       </div>`;
-    }).join("");
-    return {html: `<p class="muted small">Tap a box in the second row, then tap letters to put them in it. Tap a letter in a box to take it out.</p><div class="wordboxes">${html()}</div>`, mount(el) {
-      const wrap = el.querySelector(".wordboxes");
+    };
+    const html = () => boxes.map(cardHtml).join("");
+    return {html: `<p class="muted small">Open a wordbox: tap a box in the second row, then tap letters to put them in it. Tap a letter in a box to take it out.</p><div class="wordboxes">${html()}</div><div class="wb-layer"></div>`, mount(el) {
+      const wrap = el.querySelector(".wordboxes"), layer = el.querySelector(".wb-layer");
+      // The open wordbox goes on the page itself: the questions column is a layer of its own, under the text window.
+      document.querySelectorAll("body > .wb-layer").forEach(old => { if (!old.childElementCount) old.remove(); });
+      document.body.appendChild(layer);
+      const textWord = word => document.querySelector(`#sheet .w[data-w="${CSS.escape(word)}"]`);
+      const light = (word, on) => {
+        const w = word && textWord(word); if (!w) return;
+        w.classList.toggle("wb-focus", on);
+        if (on) w.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"});
+      };
+      const drawPop = () => { layer.innerHTML = popHtml(); };
+      const openBox = word => { if (open) light(open, false); open = word; drawPop(); light(word, true); layer.querySelector(".wb-slot, input")?.focus(); };
+      const closeBox = () => {
+        if (!open) return;
+        const was = open; light(open, false); open = null; layer.innerHTML = ""; wrap.innerHTML = html();
+        wrap.querySelector(`[data-open="${CSS.escape(was)}"]`)?.focus();
+      };
       const write = (word, patch) => { ans[word] = {...(ans[word] ?? {}), ...patch}; ctx.save({...ctx.answer, boxes: {...ans}}); };
-      wrap.addEventListener("click", e => {
+      wrap.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openBox(b.dataset.open); });
+      const onKey = e => { if (!el.isConnected) { document.removeEventListener("keydown", onKey); layer.remove(); return; } if (e.key === "Escape" && open) closeBox(); };
+      // When the page moves on (another assignment, another page), the open wordbox goes with it.
+      const gone = new MutationObserver(() => { if (!el.isConnected) { gone.disconnect(); if (open) light(open, false); layer.remove(); } });
+      gone.observe(document.body, {childList: true, subtree: true});
+      document.addEventListener("keydown", onKey);
+      layer.addEventListener("click", e => {
+        if (e.target.closest("[data-close]")) { closeBox(); return; }
         if (!ctx.editable) return;
         const box = e.target.closest("[data-box]"); if (!box) return;
         const word = box.dataset.box, b = boxes.find(x => x.word === word);
-        const parts = (ans[word]?.parts ?? Array.from({length: b.count}, () => [])).map(p => [...p]);
+        const parts = partsOf(b).map(p => [...p]);
         const tile = e.target.closest("[data-tile]"), back = e.target.closest("[data-back]"), slot = e.target.closest("[data-slot]");
         if (back) { for (const p of parts) { const i = p.findIndex(t => t.id === back.dataset.back); if (i >= 0) p.splice(i, 1); } write(word, {parts}); }
         else if (tile) { parts[active[word] ?? 0].push({id: tile.dataset.tile, t: tile.dataset.t}); write(word, {parts}); }
         else if (slot) active[word] = +slot.dataset.slot;
         else return;
-        wrap.innerHTML = html();
+        drawPop();
       });
-      wrap.addEventListener("input", e => {
+      layer.addEventListener("input", e => {
         const box = e.target.closest("[data-box]"); if (!box) return;
         const word = box.dataset.box, a = ans[word] ?? {};
         if (e.target.dataset.meaning != null) { const m = [...(a.meanings ?? [])]; m[+e.target.dataset.meaning] = e.target.value; write(word, {meanings: m}); }
