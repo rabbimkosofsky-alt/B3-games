@@ -49,6 +49,7 @@
 .tf-seg button{border:0!important;border-radius:0!important;min-height:36px!important}
 .tf-seg button[aria-pressed=true]{background:#234ea8!important;color:#fff}
 .tf-status{margin:0;padding:6px 16px;min-height:22px;font-weight:700;color:#234ea8;font-size:14px}
+.tf-warn{margin:0;padding:6px 16px;font-weight:700;font-size:14px;color:#8a1c1c}.tf-warn[hidden]{display:none}
 .tf-hint{margin:0 16px 6px;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid #f1d27a;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tf-scroll{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px;position:relative}
 .tf-scroll.drop::after{content:'Drop PDFs here to add them to My files';position:absolute;inset:6px;display:flex;align-items:center;justify-content:center;border:3px dashed #234ea8;border-radius:14px;background:#e8f0ffdd;font:800 22px system-ui,sans-serif;color:#234ea8;pointer-events:none}
@@ -538,7 +539,7 @@
     smaller.setAttribute('aria-label','Smaller thumbnails: see more files');bigger.setAttribute('aria-label','Bigger thumbnails');zoom.append(smaller,bigger);
     bar.append(els.title,h('span','tf-spacer'),sortLabel,seg,zoom);
     els.status=h('p','tf-status');els.status.setAttribute('role','status');els.status.setAttribute('aria-live','polite');
-    els.warn=h('p','tf-status');els.warn.style.color='#8a1c1c';els.warn.hidden=true;
+    els.warn=h('p','tf-warn');els.warn.hidden=true;
     els.hint=h('div','tf-hint');els.hintText=h('span');
     els.hintAction=btn('⬆ Upload a PDF and add answer boxes',()=>{close();LIB().chooseWorksheet()},'main');
     els.hint.append(els.hintText,els.hintAction);els.hint.hidden=true;
