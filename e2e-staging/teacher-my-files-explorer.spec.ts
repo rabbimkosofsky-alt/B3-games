@@ -436,6 +436,7 @@ test('Send to class puts a PDF in "Sent to this class"; Stop sharing there remov
   await expect(dialog.locator('.tf-empty')).toContainText('Nothing sent to this class yet');
   // The original is still in My files.
   await nav(page, 'pdf').click();
+  await find(page, 'Chumash 006');
   await expect(cardOf(page, name)).toHaveCount(1);
 });
 
