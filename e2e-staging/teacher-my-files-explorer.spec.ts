@@ -64,6 +64,8 @@ async function menuOf(page: Page, card: Locator) {
   await card.getByRole('button', { name: /More actions/ }).click();
   return files(page).locator('.tf-menu');
 }
+// Hundreds of files are paged, so a file is found the way a teacher finds it: by typing a few words of its name.
+const find = async (page: Page, words: string) => { await files(page).getByPlaceholder('Search all my files').fill(words); };
 const confirmBox = (page: Page) => page.locator('dialog[aria-label="Please confirm"]');
 
 // ---------- Seeding and cleaning (in the page, as the fictional teacher) ----------
@@ -189,6 +191,7 @@ test('each file shows just Open and a ⋯ button; Rename, Move, Add answer boxes
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
   await nav(page, 'pdf').click();
+  await find(page, 'Mishnayos 001');
   const card = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
   await expect(card).toBeVisible({ timeout: 30000 });
   expect((await card.getByRole('button').allInnerTexts()).map(text => text.trim())).toEqual(['Open', '⋯']);
@@ -259,11 +262,13 @@ test('folders: make one, move files with the menu and by dragging, search inside
   await shot(page, 'new-empty-folder');
   // Move with the menu.
   await nav(page, 'pdf').click();
+  await find(page, 'Mishnayos 001');
   const first = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
   const firstName = (await first.locator('.tf-name').innerText()).trim();
   await (await menuOf(page, first)).getByRole('menuitem', { name: 'Move to folder…' }).click();
   await page.locator('dialog.tf-sub').getByRole('button', { name: '📁 Vayera unit [e2e]' }).click();
   // Move by dragging a card onto the folder.
+  await find(page, 'Gemara 002');
   const second = cardOf(page, /Gemara .* 002 \[e2e\]/).first();
   const secondName = (await second.locator('.tf-name').innerText()).trim();
   await second.dragTo(folder);
@@ -298,6 +303,7 @@ test('opening a PDF from My files shows it as the lesson and never sends it to t
   await openTeacherClassroom(page);
   await openMyFiles(page);
   await nav(page, 'pdf').click();
+  await find(page, 'Navi 003');
   const card = cardOf(page, /Navi .* 003 \[e2e\]/).first();
   await expect(card).toBeVisible();
   const sentBefore = await page.evaluate(async () => (await (window as any).FTTSavedWork.worksheets.list()).length);
@@ -318,6 +324,7 @@ test('opening a whiteboard from My files opens the whiteboard; one click on a Re
   await openTeacherClassroom(page);
   await openMyFiles(page);
   await nav(page, 'whiteboard').click();
+  await find(page, 'board 004');
   const card = cardOf(page, /board 004 \[e2e\]/).first();
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: /^Open/ }).click();
@@ -342,12 +349,14 @@ test('Rename, Add answer boxes and Delete work from the ⋯ menu', async ({ brow
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
   await nav(page, 'pdf').click();
+  await find(page, 'Halacha 004');
   const card = cardOf(page, /Halacha .* 004 \[e2e\]/).first();
   await expect(card).toBeVisible();
   await (await menuOf(page, card)).getByRole('menuitem', { name: 'Rename' }).click();
   const box = page.locator('dialog.tf-sub');
   await box.getByLabel('New name').fill('Renamed by test [e2e]');
   await box.getByRole('button', { name: 'OK' }).click();
+  await find(page, 'Renamed by test');
   await expect(cardOf(page, 'Renamed by test [e2e]')).toHaveCount(1, { timeout: 30000 });
   await shot(page, 'renamed-file');
   // Add answer boxes: My files closes and the box editor opens on this PDF.
@@ -361,6 +370,7 @@ test('Rename, Add answer boxes and Delete work from the ⋯ menu', async ({ brow
   // Delete (asks first).
   await openMyFiles(page);
   await nav(page, 'pdf').click();
+  await find(page, 'Renamed by test');
   const again = cardOf(page, 'Renamed by test [e2e]');
   await (await menuOf(page, again)).getByRole('menuitem', { name: 'Delete' }).click();
   await shot(page, 'delete-asks-first');
@@ -402,6 +412,7 @@ test('Send to class puts a PDF in "Sent to this class"; Stop sharing there remov
   const dialog = await openMyFiles(page);
   await expect(nav(page, 'sent').locator('.tf-nav-count')).toHaveText('0');
   await nav(page, 'pdf').click();
+  await find(page, 'Chumash 006');
   const card = cardOf(page, /Chumash .* 006 \[e2e\]/).first();
   await expect(card).toBeVisible();
   const name = (await card.locator('.tf-name').innerText()).trim();
