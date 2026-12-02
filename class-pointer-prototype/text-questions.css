@@ -1,0 +1,87 @@
+/* Questions on the text (text-questions.js). The teacher's card uses the Text panel's look (text-lesson.css). */
+
+/* ---------- the teacher's card in the side dock ---------- */
+.cp-q-panel .cp-text-head{gap:8px}
+.cp-q-panel .cp-q-x{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:10px;background:none;color:#66756d;font-size:15px;cursor:pointer}
+.cp-q-panel .cp-q-x:hover{background:#f3f6f4}
+.cp-q-panel.collapsed .cp-text-body{display:none}
+.cp-q-panel h3{margin:14px 0 8px;font-size:15px}
+.cp-q-panel h4{margin:10px 0 4px;font-size:13px;color:#66756d;font-weight:600}
+.cp-q-panel textarea,.cp-q-panel input[data-q]:not([type=checkbox]){box-sizing:border-box;width:100%;margin:8px 0 4px;padding:8px 10px;border:1px solid #d6dfd9;border-radius:10px;font:inherit;font-size:14px;resize:vertical}
+.cp-q-panel .cp-q-pair{display:flex;gap:8px}.cp-q-panel .cp-q-pair input{margin:4px 0;min-width:0}
+.cp-q-panel button{font:inherit}
+.cp-q-panel .cp-q-ask{width:100%;min-height:40px;margin-top:8px;border:0;border-radius:12px;background:#2f7d4f;color:#fff;font-weight:600;cursor:pointer}
+.cp-q-panel .cp-q-ask:hover{background:#24603d}
+.cp-q-panel .cp-q-compose>button:not(.cp-q-ask),.cp-q-tools button,.cp-q-row button{min-height:32px;padding:0 12px;border:1px solid #d6dfd9;border-radius:10px;background:#fff;color:#1d2a23;font-size:13px;cursor:pointer}
+.cp-q-panel .cp-q-compose>button.on,.cp-q-tools button.on,.cp-q-row button.on{background:#eaf4ee;border-color:#2f7d4f;color:#24603d}
+.cp-q-panel .cp-q-link{border:0;background:none;padding:0;color:#24603d;text-decoration:underline;cursor:pointer;font-size:inherit}
+.cp-q-error{color:#b42318;font-size:13px;margin:6px 0 0}
+.cp-q-quote{margin:6px 0;padding:6px 10px;border-radius:10px;background:#f3f6f4;font-size:18px;line-height:1.5;font-family:'Frank Ruhl Libre','Times New Roman',serif}
+/* the questions asked: their own scrolling list, so the teacher moves around in them while the lesson stays put */
+.cp-q-list{display:flex;flex-direction:column;gap:10px;margin-top:12px;max-height:min(62vh,640px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.cp-q-item{border:1px solid #e2e8e4;border-radius:14px;padding:10px 12px;background:#fff}
+.cp-q-item.closed{background:#f8faf9;opacity:.85}
+.cp-q-item header{display:flex;align-items:center;gap:8px}
+.cp-q-num{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font:700 13px system-ui,sans-serif}
+.cp-q-kind{font-size:12px;color:#66756d;text-transform:uppercase;letter-spacing:.06em}
+.cp-q-prompt{margin:6px 0;font-weight:600}
+.cp-q-key{margin:4px 0;font-size:13px;color:#24603d}
+.cp-q-tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.cp-q-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed #e2e8e4;font-size:13px}
+.cp-q-row .cp-dot{flex:none;width:10px;height:10px;border-radius:50%}
+.cp-q-name{flex:none;max-width:38%;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-q-a{flex:1;min-width:0;overflow-wrap:anywhere}
+.cp-q-none{color:#94a39a;font-style:italic}
+.cp-q-ok{color:#15803d;font-weight:700}.cp-q-no{color:#b42318;font-weight:700}
+.cp-q-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.cp-q-chips button{padding:2px;border:2px solid transparent;border-radius:99px;background:none;cursor:pointer}
+.cp-q-chips button.on{border-color:#1d2a23}
+.cp-q-chip{display:inline-block;padding:2px 9px;border-radius:99px;font:600 13px system-ui,sans-serif;direction:rtl;white-space:nowrap}
+
+/* ---------- a student's screen: the text and the questions side by side or one above the other ---------- */
+.cp-q-wrap.cp-q-on{display:flex;gap:0;margin-top:10px;align-items:stretch}
+.cp-q-wrap.cp-q-on>#stage{margin-top:0;aspect-ratio:auto;min-width:0;min-height:0}
+.cp-q-wrap.cp-q-side>#stage{flex:1 1 auto}
+.cp-q-wrap.cp-q-below{flex-direction:column}
+.cp-q-wrap.cp-q-below>#stage{flex:none;width:100%}
+.cp-q-pane{display:flex;min-width:0;min-height:0;background:#f7faf8;border:1px solid #dce4ef;border-radius:16px;font-family:system-ui,"Segoe UI",sans-serif;color:#172033}
+.cp-q-side>.cp-q-pane{flex:0 0 var(--cp-q-w,360px);flex-direction:row}
+.cp-q-below>.cp-q-pane{flex:1 1 0;flex-direction:column}
+.cp-q-bar{flex:none;display:grid;place-items:center;touch-action:none}
+.cp-q-side .cp-q-bar{width:16px;cursor:col-resize}.cp-q-below .cp-q-bar{height:16px;cursor:row-resize}
+.cp-q-bar span{border-radius:99px;background:#b6c4d3}
+.cp-q-side .cp-q-bar span{width:5px;height:56px}.cp-q-below .cp-q-bar span{width:56px;height:5px}
+.cp-q-bar:hover span,.cp-q-bar:focus-visible span{background:#2563eb}
+.cp-q-bar:focus-visible{outline:2px solid #2563eb;outline-offset:-2px;border-radius:8px}
+/* the questions scroll on their own: the student moves around in the text and in the questions at the same time */
+.cp-q-scroll{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 14px 16px 4px;scrollbar-gutter:stable}
+.cp-q-below .cp-q-scroll{padding:0 14px 14px}
+.cp-q-scroll h2{margin:8px 0 10px;font-size:18px}
+.cp-q-cards{display:flex;flex-direction:column;gap:10px}
+.cp-q-card{border:1px solid #dce4ef;border-left:5px solid var(--qc,#2563eb);border-radius:12px;background:#fff;padding:10px 12px}
+.cp-q-card.closed{opacity:.75}
+.cp-q-card header{display:flex;align-items:flex-start;gap:8px}
+.cp-q-card .cp-q-prompt{margin:1px 0 0;font-size:16px;line-height:1.35}
+.cp-q-card .cp-q-tools button,.cp-q-card .cp-q-parts button{min-height:34px;padding:0 12px;border:1px solid #c9d5e3;border-radius:10px;background:#fff;color:#172033;font:inherit;font-size:14px;cursor:pointer}
+.cp-q-card .cp-q-tools button.on{background:var(--qc,#2563eb);border-color:var(--qc,#2563eb);color:#fff}
+.cp-q-mine{margin:8px 0 2px;font-size:19px;font-family:'Frank Ruhl Libre','Times New Roman',serif;color:var(--qc,#1d4ed8)}
+.cp-q-choices{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.cp-q-choices label{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #dce4ef;border-radius:10px;cursor:pointer;font-size:16px}
+.cp-q-choices label.right{border-color:#16a34a;background:#f0fdf4}.cp-q-choices label.wrong{border-color:#dc2626;background:#fef2f2}
+.cp-q-card textarea{box-sizing:border-box;width:100%;margin-top:8px;padding:8px;border:1px solid #c9d5e3;border-radius:10px;font:inherit;font-size:15px;resize:vertical}
+.cp-q-help,.cp-q-closed{margin:6px 0;font-size:13px;color:#5b6b7d}
+.cp-q-parts{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.cp-q-parts li{display:flex;align-items:center;gap:6px;font-size:15px}
+.cp-q-parts li button{min-height:26px!important;padding:0 8px!important;margin-inline-start:auto}
+@media (max-width:760px){
+  .cp-q-wrap.cp-q-side{flex-direction:column}
+  .cp-q-wrap.cp-q-side>#stage{flex:0 0 55%;width:100%}
+  .cp-q-side>.cp-q-pane{flex:1 1 0;flex-direction:column}
+  .cp-q-side .cp-q-bar{display:none}
+}
+/* full screen: the questions stay on screen beside or below the lesson */
+body.lesson-expanded .cp-q-wrap.cp-q-on>.cp-q-pane{position:fixed;z-index:10001;border-radius:0;border-width:0 0 0 1px}
+body.lesson-expanded .cp-q-wrap.cp-q-side>.cp-q-pane{top:0;right:0;bottom:0;width:var(--cp-q-w,360px)}
+body.lesson-expanded .cp-q-wrap.cp-q-side>#stage.lesson-fullscreen{right:var(--cp-q-w,360px)!important;width:auto!important}
+body.lesson-expanded .cp-q-wrap.cp-q-below>.cp-q-pane{left:0;right:0;bottom:0;height:40vh;border-width:1px 0 0}
+body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!important;height:auto!important}

@@ -49,7 +49,7 @@
   // Words on the lesson are drawn 2.4 times their mark size; line spacing has to count that too.
   const TEXT_SCALE=2.4;
   let selectedId=null,edit=null,erasePid=null,inlineEdit=null;
-  let layoutOpts={spread:false,rtl:true,shift:false},zoom=1,W=0,H=0,loadToken=0,strokes=[],draft=null,dragId=null,transfer=null,pendingView=null;
+  let layoutOpts={spread:false,rtl:true,shift:false},zoom=1,W=0,H=0,loadToken=0,strokes=[],draft=null,dragId=null,transfer=null,pendingView=null,ownScroll=false;
   let renderTimer=0,viewTimer=0,lastViewSent=0,frame=0,quietUntil=0;
 
   function el(tag,id,cls,text){const node=document.createElement(tag);if(id)node.id=id;if(cls)node.className=cls;if(text!=null)node.textContent=text;return node}
@@ -823,7 +823,7 @@
   new ResizeObserver(()=>{
     if(notReady())return;
     // keep the same place in the PDF when the lesson area changes size
-    const keep=isTeacher?currentView():pendingView||currentView();
+    const keep=isTeacher||ownScroll?currentView():pendingView||currentView();
     applyView({zoom,top:keep.top,left:keep.left});
   }).observe(scroller);
 
@@ -1612,7 +1612,7 @@
     }else if(message.type==='pdf-view'){
       const view=P.cleanView(message);if(!view||typeof message.id!=='string')return true;
       pendingView={...view,id:message.id};
-      if(lay&&docId===message.id)applyView(view);
+      if(lay&&docId===message.id&&!ownScroll)applyView(view);
     }else if(message.type==='pdf-close'){studentReset()}
     return true;
   }
@@ -2624,7 +2624,12 @@
     if(ok&&s.shared)shareBoard(true);
     return ok;
   }
+  // Questions on the text (text-questions.js): while the teacher lets them, each student scrolls the lesson on his own;
+  // catchUp() brings him back to where the teacher is.
+  function catchUp(){if(!isTeacher&&pendingView&&lay&&docId===pendingView.id)applyView(pendingView)}
+  function setOwnScroll(on){if(isTeacher)return;on=!!on;if(on===ownScroll)return;ownScroll=on;scroller.classList.toggle('follow',!on);if(!on)catchUp()}
   window.ClassPointerPdf={
+    setOwnScroll,catchUp,ownScroll:()=>ownScroll,
     parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,

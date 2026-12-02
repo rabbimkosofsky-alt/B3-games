@@ -1,0 +1,407 @@
+/* Questions on the text, made by the teacher during class (rules: text-questions-core.js).
+   Teacher: a "Questions for the class" card in the side dock: ask (Select the words, Who said it to whom, Typed answer,
+   Shakla v'tarya for Gemara), see every answer as it comes in, mark and show the answer, show a student's answer on the board.
+   Where the questions appear for students (beside or below the text) and whether they follow the teacher's scrolling
+   are the teacher's choice.
+   Students: the questions in their own window beside or below the text. The text and the questions scroll separately,
+   so a student moves around in both at the same time. Words are chosen on the text: tap the first word, then the last.
+   The teacher is authoritative: every answer is checked on receipt (text-questions-core.js). */
+(function(){
+  'use strict';
+  const B=window.ClassPointerBridge,Q=window.ClassPointerQuestionsCore,TX=window.ClassPointerText;
+  if(!B||!Q||!TX)return;
+  const isTeacher=!!B.isTeacher;
+  const $=id=>document.getElementById(id);
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const keyOf=m=>m?.studentId?String(m.studentId):m?.name?'name:'+String(m.name).toLocaleLowerCase():null;
+  const noTrope=w=>String(w).replace(/[֑-ֽ֯׀]/g,'');
+  // The words of the page on this screen (teacher and student both have the page).
+  function wordsText(ids,max=16){
+    const doc=TX.inner();if(!doc||!ids?.length)return '';
+    const list=ids.map(id=>doc.querySelector('.w[data-w="'+id+'"]')?.textContent||'').filter(Boolean).map(noTrope);
+    return list.length>max?list.slice(0,max-3).join(' ')+' … '+list.slice(-2).join(' '):list.join(' ');
+  }
+  const partStyle=p=>'background:'+p.color+';color:'+p.text;
+
+  // ---------- painting on the page (both screens) ----------
+  let marks=[]; // [{ids, color, kind:'sel'|'key'|'quote'|'anchor'|'board'|'part', label?, text?}]
+  const STYLE='.cp-q-m{border-radius:5px}'
+    +'.cp-q-m.cp-q-sel{background-image:linear-gradient(color-mix(in srgb,var(--qc) 22%,transparent),color-mix(in srgb,var(--qc) 22%,transparent));box-shadow:inset 0 -3px 0 var(--qc)}'
+    +'.cp-q-m.cp-q-board{background-image:linear-gradient(color-mix(in srgb,var(--qc) 28%,transparent),color-mix(in srgb,var(--qc) 28%,transparent))}'
+    +'.cp-q-m.cp-q-key{outline:3px solid #16a34a;outline-offset:1px}'
+    +'.cp-q-m.cp-q-quote{text-decoration:underline 3px var(--qc);text-underline-offset:7px}'
+    +'.cp-q-m.cp-q-anchor{outline:2px dashed var(--qc);outline-offset:2px}'
+    +'.cp-q-m.cp-q-part{background-image:linear-gradient(color-mix(in srgb,var(--qc) 30%,transparent),color-mix(in srgb,var(--qc) 30%,transparent))}'
+    +'.cp-q-tag{display:inline-block;font:600 12px system-ui,"Segoe UI",sans-serif;padding:1px 7px;border-radius:99px;margin:0 2px;vertical-align:middle;direction:rtl}';
+  function paintDoc(doc){
+    if(!doc.getElementById('cp-q-style')){const st=doc.createElement('style');st.id='cp-q-style';st.textContent=STYLE;doc.head.appendChild(st)}
+    for(const t of doc.querySelectorAll('.cp-q-tag'))t.remove();
+    for(const w of doc.querySelectorAll('.cp-q-m')){w.className=w.className.replace(/\bcp-q-\S+/g,'').trim();w.style.removeProperty('--qc')}
+    const tagged=new Set(); // one name per part, also when the same part shows twice (his own answer and the board)
+    for(const m of marks){
+      m.ids.forEach((id,i)=>{
+        const w=doc.querySelector('.w[data-w="'+id+'"]');if(!w)return;
+        w.classList.add('cp-q-m','cp-q-'+m.kind);w.style.setProperty('--qc',m.color);
+        if(i===0&&m.label&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag';tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';w.before(tag)}
+      });
+    }
+  }
+  const repaint=()=>TX.paint();
+  // Range picking on the page: tap the first word, then the last.
+  let anchor=null;
+  function rangeTap(id,done){
+    if(!anchor){anchor=id;refreshMarks();repaint();return}
+    const a=anchor;anchor=null;done(a,id);
+  }
+
+  TX.hook({
+    clickable(hit){return hit?.word&&picking()?hit.word:null},
+    click(hit){if(!hit?.word||!picking())return false;pickWord(hit.word.dataset.w);return true},
+    paint(doc){paintDoc(doc)},
+    fromTeacher(m){return fromTeacher(m)},
+    fromStudent(member,m){return fromStudent(member,m)},
+    studentJoined(member){if(T.lesson)setTimeout(()=>sendTo(member),600)},
+    lessonChanged(info){lessonChanged(info)},
+    viewChanged(){if(!isTeacher)syncStudentPane()},
+    panelRow(go){if(!isTeacher||!T.lesson)return '';const open=T.questions.filter(q=>q.open).length;
+      return go('questions',ICON_Q,'Questions for the class',T.questions.length?open+' open · '+T.questions.length+' asked':'Ask as you go: words, who said it, typed')},
+    openPanel(){openCard()}
+  });
+  const ICON_Q='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/><path d="M10 9.2a2 2 0 113 1.7c-.6.4-1 .8-1 1.6M12 14.5h.01"/></svg>';
+  function picking(){return isTeacher?!!T.mode&&B.navigating?.()!==false:!!S.mode}
+  function pickWord(id){
+    if(isTeacher){
+      const m=T.mode;
+      if(m.type==='quote')return rangeTap(id,(a,b)=>{T.draftQuote=Q.rangeIds(T.order,a,b);T.mode=null;renderComposer();refreshMarks();repaint()});
+      const q=T.questions.find(x=>x.id===m.qid);if(!q)return;
+      if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,T.order,a,b);changed()});
+      if(q.kind==='flow')return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,T.order,a,b,m.cat);changed()});
+      return;
+    }
+    const q=S.questions.find(x=>x.id===S.mode.qid);if(!q||!q.open){S.mode=null;return}
+    const order=TX.pageOrder();
+    if(q.kind==='select')rangeTap(id,(a,b)=>answer(q,Q.toggleRange(S.mine[q.id]||[],order,a,b)));
+    if(q.kind==='flow')rangeTap(id,(a,b)=>answer(q,Q.markSpan(S.mine[q.id]||[],order,a,b,S.mode.cat)));
+  }
+  function refreshMarks(){
+    marks=[];
+    const add=(ids,color,kind,extra)=>{if(ids?.length)marks.push({ids,color,kind,...extra})};
+    const parts=(spans,kind)=>(spans||[]).forEach(s=>{const p=Q.PART[s.cat];if(p)add(s.ids,p.color,kind||'part',{label:p.he,tagStyle:partStyle(p)})});
+    if(isTeacher){
+      if(!T.lesson)return;
+      for(const q of T.questions){
+        if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
+        if(q.kind==='select'&&(q.shown||T.mode?.qid===q.id))add(q.key,'#16a34a','key');
+        if(q.kind==='flow'&&(q.shown||T.mode?.qid===q.id))parts(q.key);
+      }
+      if(T.draftQuote.length)add(T.draftQuote,'#2563eb','quote');
+      for(const b of T.board)add(b.ids,b.color,'board'),parts(b.spans);
+    }else{
+      for(const q of S.questions){
+        if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
+        if(q.kind==='select'){add(S.mine[q.id],q.color,'sel');if(q.shown)add(q.key,'#16a34a','key')}
+        if(q.kind==='flow'){parts(S.mine[q.id]);if(q.shown)(q.key||[]).forEach(s=>add(s.ids,'#16a34a','key'))}
+      }
+      for(const b of S.board)add(b.ids,b.color,'board'),parts(b.spans);
+    }
+    if(anchor)add([anchor],isTeacher?'#2563eb':(S.questions.find(q=>q.id===S.mode?.qid)?.color||'#2563eb'),'anchor');
+  }
+
+  // ---------- teacher ----------
+  const T={lesson:null,order:[],questions:[],answers:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[]};
+  // answers: qid -> Map(studentKey -> {answer, name, color})
+  function lessonChanged(info){
+    if(!isTeacher)return;
+    if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
+    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),board:[],mode:null,draftQuote:[],past:[]});anchor=null;
+    if(!info){$('cpQPanel')?.remove();publish();return}
+    if($('cpQPanel'))renderCard();
+    TX.refresh?.();publish();
+  }
+  const students=()=>[...B.members().values()].filter(m=>m.admitted);
+  function messageFor(member){
+    const key=keyOf(member),mine={};
+    for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer}
+    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.map(Q.forStudents):[],mine,layout:T.layout,follow:T.follow,board:T.board};
+  }
+  function sendTo(member){try{B.send(member.connection,messageFor(member))}catch{}}
+  let pubTimer=null;
+  function publish(){clearTimeout(pubTimer);pubTimer=setTimeout(()=>{for(const m of students())sendTo(m)},60)}
+  function changed(){refreshMarks();repaint();renderList();publish();refreshRow()}
+  function refreshRow(){const row=document.querySelector('#cpTextPanel [data-go="questions"] small');if(row){const open=T.questions.filter(q=>q.open).length;row.textContent=T.questions.length?open+' open · '+T.questions.length+' asked':'Ask as you go: words, who said it, typed'}}
+  function fromStudent(member,m){
+    if(!isTeacher||m.type!=='text-q-answer')return true;
+    if(!T.lesson||m.lessonId!==T.lesson.key)return true;
+    const q=T.questions.find(x=>x.id===m.qid),key=keyOf(member);if(!q||!key)return true;
+    const a=Q.cleanAnswer(q,m.answer,new Set(T.order));
+    if(a===undefined){sendTo(member);return true}
+    if(!T.answers.has(q.id))T.answers.set(q.id,new Map());
+    const empty=Array.isArray(a)?!a.length:!a;
+    if(empty)T.answers.get(q.id).delete(key);else T.answers.get(q.id).set(key,{answer:a,name:member.name||'',color:member.color||'#2563eb'});
+    // A student's answer that is on the board follows his changes.
+    for(const b of T.board)if(b.key===key&&b.qid===q.id){if(q.kind==='select')b.ids=empty?[]:a;else b.spans=empty?[]:a}
+    renderList();if(T.board.some(b=>b.key===key))changed();
+    return true;
+  }
+  // The card in the side dock.
+  function openCard(){
+    let card=$('cpQPanel');
+    if(!card){card=buildCard()}
+    card.classList.remove('collapsed');card.hidden=false;
+    card.scrollIntoView?.({block:'nearest'});card.querySelector('[data-q-kind]:checked, textarea')?.focus?.();
+  }
+  function buildCard(){
+    const card=el('aside','cp-text-panel cp-q-panel');card.id='cpQPanel';card.setAttribute('aria-label','Questions for the class');
+    card.innerHTML='<div class="cp-text-head"><span class="cp-text-badge">'+ICON_Q+'</span><span class="cp-text-titles"><strong>Questions for the class</strong><small class="cp-q-sub"></small></span>'
+      +'<button type="button" class="cp-text-fold" data-q="fold" aria-label="Fold the questions">'+'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+      +'<button type="button" class="cp-q-x" data-q="hide" aria-label="Close the questions card">✕</button></div>'
+      +'<div class="cp-text-body"><div class="cp-q-settings"></div><div class="cp-q-compose"></div><div class="cp-q-list" aria-live="polite"></div></div>';
+    ($('cpDock')||document.body).appendChild(card);
+    card.addEventListener('click',onCardClick);card.addEventListener('change',onCardChange);card.addEventListener('input',onCardInput);
+    renderCard();window.ClassPointerDock?.sync?.();
+    return card;
+  }
+  function renderCard(){renderSettings();renderComposer();renderList()}
+  function seg(name,cur,choices,label){return '<div class="cp-seg" role="radiogroup" aria-label="'+esc(label)+'">'+choices.map(([k,v])=>'<label><input type="radio" name="'+name+'" value="'+k+'"'+(cur===k?' checked':'')+'><span>'+esc(v)+'</span></label>').join('')+'</div>'}
+  function renderSettings(){
+    const box=$('cpQPanel')?.querySelector('.cp-q-settings');if(!box)return;
+    box.innerHTML='<div class="cp-text-place"><span>Where students see the questions</span>'+seg('cpQLayout',T.layout,Object.entries(Q.LAYOUTS),'Where students see the questions')+'</div>'
+      +'<label class="cp-switch-row"><span>Students follow my scrolling</span><input type="checkbox" role="switch" data-q="follow"'+(T.follow?' checked':'')+'></label>'
+      +(T.follow?'<p class="helper">Turn it off to let each boy move around the text on his own while he answers.</p>'
+        :'<p class="helper">Each boy scrolls the text on his own. <button type="button" class="cp-q-link" data-q="catchup">Bring everyone to where I am</button></p>');
+  }
+  function renderComposer(){
+    const box=$('cpQPanel')?.querySelector('.cp-q-compose');if(!box||!T.lesson)return;
+    const kinds=Object.entries(Q.KINDS).filter(([k])=>k!=='flow'||T.lesson.kind==='gemara');
+    if(!kinds.some(([k])=>k===T.kind))T.kind='select';
+    const keepPrompt=box.querySelector('textarea[data-q="prompt"]')?.value||'',keepWho=box.querySelector('[data-q="who"]')?.value||'',keepTo=box.querySelector('[data-q="to"]')?.value||'';
+    let h='<h3>Ask a question</h3>'+seg('cpQKind',T.kind,kinds,'Kind of question');
+    if(T.kind==='select')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Which words show that Moshe was afraid?" aria-label="The question"></textarea><p class="helper">Each boy taps the first and the last word of the answer on the text.</p>';
+    if(T.kind==='typed')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Why did Moshe hide his face?" aria-label="The question"></textarea><input data-q="model" maxlength="600" placeholder="Your answer (only you see it until you show it)" aria-label="Your answer">';
+    if(T.kind==='who'){
+      const quote=T.draftQuote.length?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(T.draftQuote))+'”</p>':'';
+      h+='<p class="helper">1. Choose what was said: tap its first and last word on the text (with the ↖ arrow).</p>'
+        +'<button type="button" data-q="pick-quote" class="'+(T.mode?.type==='quote'?'on':'')+'">'+(T.mode?.type==='quote'?'Tap the first word, then the last…':T.draftQuote.length?'Choose other words':'Choose the words on the text')+'</button>'+quote
+        +'<p class="helper">2. Who said it, and to whom?</p><div class="cp-q-pair"><input data-q="who" list="cpQPeople" maxlength="30" placeholder="Who said it" aria-label="Who said it" dir="auto"><input data-q="to" list="cpQPeople" maxlength="30" placeholder="To whom" aria-label="To whom" dir="auto"></div>'
+        +'<datalist id="cpQPeople">'+[...new Set([...T.past.flatMap(p=>[p.who,p.toWhom]),...(Q.PEOPLE[T.lesson.kind]||[])])].map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
+        +'<p class="helper">The boys choose from four answers: the right one, the other way round, and two others.</p>';
+    }
+    if(T.kind==='flow')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark each part of the sugya with its shape." aria-label="The question"></textarea><p class="helper">Each boy picks a shape (פתיחה, קושיה, תשובה…) and taps the first and last word of that part. After asking, you can mark the answer yourself.</p>';
+    h+='<p class="cp-q-error" role="alert" hidden></p><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>';
+    box.innerHTML=h;
+    const p=box.querySelector('textarea[data-q="prompt"]');if(p)p.value=keepPrompt;
+    const w=box.querySelector('[data-q="who"]');if(w){w.value=keepWho;box.querySelector('[data-q="to"]').value=keepTo}
+  }
+  function answerText(q,a){
+    if(a==null)return '';
+    if(q.kind==='select')return wordsText(a);
+    if(q.kind==='flow')return a.map(s=>Q.PART[s.cat]?.he+': '+wordsText(s.ids,6)).join(' · ');
+    return String(a);
+  }
+  function renderList(){
+    const card=$('cpQPanel');if(!card)return;
+    const sub=card.querySelector('.cp-q-sub'),list=card.querySelector('.cp-q-list');
+    const open=T.questions.filter(q=>q.open).length;
+    sub.textContent=T.questions.length?open+' open · '+T.questions.length+' asked':'Nothing asked yet';
+    const roster=students();
+    list.innerHTML=T.questions.slice().reverse().map(q=>{
+      const n=T.questions.indexOf(q)+1,answers=T.answers.get(q.id)||new Map(),marking=T.mode?.qid===q.id;
+      let body='<div class="cp-q-ans">'+(roster.length?roster.map(m=>{
+        const key=keyOf(m),a=answers.get(key),ok=a?Q.check(q,a.answer):null,onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
+        return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
+          +'<span class="cp-q-a"'+(q.kind==='typed'?'':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +(ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
+          +((q.kind==='select'||q.kind==='flow')&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
+      const right=q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
+        :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
+        :q.kind==='flow'?'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' parts':'No answer marked yet.')+'</p>':'';
+      const chips=marking&&q.kind==='flow'?'<div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'';
+      return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span></header>'
+        +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
+        +right
+        +'<div class="cp-q-tools">'
+        +((q.kind==='select'||q.kind==='flow')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+        +(q.kind!=='typed'||q.key?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
+        +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
+        +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
+        +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
+        +(marking&&q.kind==='flow'?'<p class="helper">Pick a shape, then tap the first and last word of that part.</p>'+chips:'')
+        +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
+    }).join('');
+  }
+  function onCardClick(event){
+    const t=event.target.closest('button');if(!t)return;
+    const what=t.dataset.q,q=T.questions.find(x=>x.id===t.dataset.qid);
+    if(what==='fold'){$('cpQPanel').classList.toggle('collapsed');return}
+    if(what==='hide'){$('cpQPanel').hidden=true;window.ClassPointerDock?.sync?.();return}
+    if(what==='catchup'){for(const m of students())try{B.send(m.connection,{type:'text-q-catchup'})}catch{};B.status('Everyone is back where you are.');return}
+    if(what==='pick-quote'){T.mode=T.mode?.type==='quote'?null:{type:'quote'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
+    if(what==='ask')return ask();
+    if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
+    if(!q)return;
+    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
+    if(what==='show'){q.shown=!q.shown;changed();return}
+    if(what==='open'){q.open=!q.open;if(!q.open&&T.mode?.qid===q.id)T.mode=null;changed();return}
+    if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
+    if(what==='board'){
+      const key=t.dataset.key,i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
+      if(i>=0)T.board.splice(i,1);
+      else{const a=T.answers.get(q.id)?.get(key);if(a){T.board.push({key,qid:q.id,name:a.name,color:q.kind==='select'?a.color:'#2563eb',ids:q.kind==='select'?a.answer:[],spans:q.kind==='flow'?a.answer:[]});if(T.board.length>8)T.board.shift()}}
+      changed();
+    }
+  }
+  function onCardChange(event){
+    const t=event.target;
+    if(t.name==='cpQLayout'){T.layout=t.value;publish();return}
+    if(t.dataset.q==='follow'){T.follow=t.checked;renderSettings();publish();return}
+    if(t.name==='cpQKind'){T.kind=t.value;if(T.mode?.type==='quote')T.mode=null;renderComposer();refreshMarks();repaint()}
+  }
+  function onCardInput(){}
+  function ask(){
+    const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
+    const v=sel=>box.querySelector(sel)?.value||'';
+    const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]')};
+    const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
+    if(!q){err.textContent=T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
+    if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
+    T.questions.push(q);
+    if(q.kind==='who'){T.past.push({who:q.who,toWhom:q.toWhom});T.draftQuote=[]}
+    if(T.mode?.type==='quote')T.mode=null;
+    box.querySelectorAll('textarea,input').forEach(i=>{i.value=''});
+    renderComposer();changed();
+    B.status('Question '+T.questions.length+' is on the boys’ screens.');
+  }
+
+  // ---------- student ----------
+  const S={questions:[],mine:{},layout:'side',follow:true,board:[],lessonId:null,mode:null};
+  function fromTeacher(m){
+    if(isTeacher)return false;
+    if(m.type==='text-q-catchup'){window.ClassPointerPdf?.catchUp?.();return true}
+    const st=Q.cleanStudentState(m);if(!st)return true;
+    if(st.lessonId!==S.lessonId){S.mode=null;anchor=null}
+    Object.assign(S,{questions:st.questions,mine:st.mine,layout:st.layout,follow:st.follow,board:st.board,lessonId:st.lessonId});
+    if(S.mode&&!S.questions.some(q=>q.id===S.mode.qid&&q.open))S.mode=null;
+    syncStudentPane();refreshMarks();repaint();
+    return true;
+  }
+  let sendTimers={};
+  function answer(q,a){
+    S.mine[q.id]=a;refreshMarks();repaint();renderStudentCard(q);
+    clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:a}),q.kind==='typed'?500:60);
+  }
+  function pane(){
+    let p=$('cpQuestions');
+    if(!p){
+      p=el('section','cp-q-pane');p.id='cpQuestions';p.setAttribute('aria-label','Questions');
+      p.innerHTML='<div class="cp-q-bar" role="separator" tabindex="0" aria-label="Drag to give the text or the questions more room"><span></span></div><div class="cp-q-scroll"><h2>Questions</h2><div class="cp-q-cards"></div></div>';
+      p.addEventListener('click',onPaneClick);p.addEventListener('change',onPaneChange);p.addEventListener('input',onPaneInput);
+      for(const type of ['pointerdown','pointerup','pointermove','wheel','keydown'])p.addEventListener(type,e=>{if(!e.target.closest('.cp-q-bar'))e.stopPropagation()});
+      dragBar(p.querySelector('.cp-q-bar'));
+    }
+    return p;
+  }
+  const PREF='cpQSplit';
+  let split=(()=>{try{return JSON.parse(localStorage.getItem(PREF))||{}}catch{return {}}})();
+  function saveSplit(){try{localStorage.setItem(PREF,JSON.stringify(split))}catch{}}
+  function dragBar(bar){
+    let drag=null;
+    bar.addEventListener('pointerdown',e=>{const wrap=bar.closest('.cp-q-wrap');if(!wrap)return;drag={id:e.pointerId,r:wrap.getBoundingClientRect()};bar.setPointerCapture(e.pointerId);e.preventDefault()});
+    bar.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
+      if(S.layout==='side')split.side=Math.round(Math.min(640,Math.max(260,drag.r.right-e.clientX)));
+      else split.below=Math.min(.8,Math.max(.2,(e.clientY-drag.r.top)/drag.r.height));
+      layoutPane()});
+    const end=()=>{if(drag){drag=null;saveSplit();window.dispatchEvent(new Event('resize'))}};
+    bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+    bar.addEventListener('keydown',e=>{
+      const d=['ArrowLeft','ArrowUp'].includes(e.key)?1:['ArrowRight','ArrowDown'].includes(e.key)?-1:0;if(!d)return;e.preventDefault();
+      if(S.layout==='side')split.side=Math.min(640,Math.max(260,(split.side||360)+d*20));else split.below=Math.min(.8,Math.max(.2,(split.below||.55)-d*.05));
+      saveSplit();layoutPane();window.dispatchEvent(new Event('resize'));
+    });
+  }
+  let stageHeight='';
+  function syncStudentPane(){
+    const stage=$('stage');if(!stage)return;
+    const show=S.questions.length>0&&TX.isOn();
+    let wrap=stage.parentElement?.classList.contains('cp-q-wrap')?stage.parentElement:null;
+    if(!show){
+      if(wrap){wrap.classList.remove('cp-q-on','cp-q-side','cp-q-below');$('cpQuestions')&&($('cpQuestions').hidden=true);if(stageHeight!==null){stage.style.height=stageHeight;stageHeight=null}window.dispatchEvent(new Event('resize'))}
+      window.ClassPointerPdf?.setOwnScroll?.(false);S.mode=null;
+      return;
+    }
+    if(!wrap){wrap=el('div','cp-q-wrap');stage.before(wrap);wrap.append(stage,pane())}
+    const p=pane();if(p.parentElement!==wrap)wrap.append(p);
+    const was=wrap.className;
+    if(stageHeight===null||stageHeight==='')stageHeight=stage.style.height||'';
+    wrap.classList.add('cp-q-on');wrap.classList.toggle('cp-q-side',S.layout==='side');wrap.classList.toggle('cp-q-below',S.layout==='below');
+    p.hidden=false;
+    layoutPane();renderStudentCards();
+    window.ClassPointerPdf?.setOwnScroll?.(!S.follow);
+    if(wrap.className!==was){window.dispatchEvent(new Event('resize'));if(!was.includes('cp-q-on'))wrap.scrollIntoView?.({block:'start',behavior:'smooth'})}
+  }
+  function layoutPane(){
+    const stage=$('stage'),wrap=stage?.parentElement;if(!wrap?.classList.contains('cp-q-wrap'))return;
+    const full=document.body.classList.contains('lesson-expanded');
+    wrap.style.setProperty('--cp-q-w',(split.side||360)+'px');
+    // The text and the questions together fill one screen (as in the Classroom app's split windows).
+    const h=Math.max(480,innerHeight-24);
+    if(full){wrap.style.height='';stage.style.height=''}
+    else if(S.layout==='below'){wrap.style.height=h+'px';stage.style.height=Math.round((h-18)*(split.below||.55))+'px'}
+    else{wrap.style.height=h+'px';stage.style.height=h+'px'}
+    window.dispatchEvent(new Event('resize'));
+  }
+  let lastH=0;addEventListener('resize',()=>{if(!isTeacher&&$('cpQuestions')&&!$('cpQuestions').hidden&&innerHeight!==lastH){lastH=innerHeight;layoutPane()}});
+  function renderStudentCards(){
+    const box=pane().querySelector('.cp-q-cards');
+    const ids=S.questions.map(q=>q.id).join(',');
+    if(box.dataset.ids!==ids){box.dataset.ids=ids;box.innerHTML=S.questions.map(q=>'<article class="cp-q-card" data-qid="'+q.id+'"></article>').join('')}
+    S.questions.forEach(renderStudentCard);
+  }
+  function renderStudentCard(q){
+    const card=pane().querySelector('.cp-q-card[data-qid="'+q.id+'"]');if(!card)return;
+    const n=S.questions.indexOf(q)+1,a=S.mine[q.id],marking=S.mode?.qid===q.id;
+    const focus=document.activeElement&&card.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA';
+    if(focus&&q.kind==='typed')return; // keep typing undisturbed
+    let h='<header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><strong class="cp-q-prompt">'+esc(q.prompt)+'</strong></header>';
+    if(!q.open)h+='<p class="cp-q-closed">Your teacher closed this question.</p>';
+    if(q.kind==='select'){
+      h+=(a?.length?'<p class="cp-q-mine" dir="rtl" lang="he">'+esc(wordsText(a))+'</p>':'')
+        +(q.open?'<div class="cp-q-tools"><button type="button" data-a="mark" class="'+(marking?'on':'')+'">'+(marking?'Tap the first word, then the last…':a?.length?'Choose more words':'Answer on the text')+'</button>'+(a?.length?'<button type="button" data-a="clear">Clear</button>':'')+'</div>':'');
+      if(q.shown)h+='<p class="cp-q-key">The answer is outlined in green on the text.'+(a?.length?(Q.check(q,a)?' <b class="cp-q-ok">✓ You got it.</b>':''):'')+'</p>';
+    }
+    if(q.kind==='who'){
+      h+='<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p><div class="cp-q-choices">'
+        +q.choices.map(c=>'<label class="'+(q.shown&&q.key===c?'right':q.shown&&a===c?'wrong':'')+'"><input type="radio" name="cpQ'+q.id+'" value="'+esc(c)+'"'+(a===c?' checked':'')+(q.open?'':' disabled')+'><span dir="auto">'+esc(c)+'</span></label>').join('')+'</div>'
+        +(q.shown?'<p class="cp-q-key">'+(a===q.key?'<b class="cp-q-ok">✓ Right.</b> ':'')+'The answer: <b dir="auto">'+esc(q.key)+'</b></p>':'');
+    }
+    if(q.kind==='typed'){
+      h+='<textarea rows="3" maxlength="600" data-a="typed" aria-label="Your answer"'+(q.open?'':' disabled')+'>'+esc(a||'')+'</textarea>'
+        +(q.shown&&q.key?'<p class="cp-q-key">Your teacher’s answer: '+esc(q.key)+'</p>':'');
+    }
+    if(q.kind==='flow'){
+      const cat=S.mode?.qid===q.id?S.mode.cat:null;
+      h+=(q.open?'<p class="cp-q-help">Pick a shape, then tap the first and last word of that part of the sugya.</p><div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-a="cat" data-cat="'+p.id+'" class="'+(cat===p.id?'on':'')+'" title="'+esc(p.label)+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'')
+        +((a||[]).length?'<ul class="cp-q-parts">'+a.map((s,i)=>{const p=Q.PART[s.cat];return '<li><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span> <span dir="rtl" lang="he">'+esc(wordsText(s.ids,6))+'</span>'+(q.open?'<button type="button" data-a="unpart" data-i="'+i+'" aria-label="Take off this part">✕</button>':'')+'</li>'}).join('')+'</ul>':'')
+        +(q.shown?'<p class="cp-q-key">Your teacher’s marking is outlined in green on the text.'+(Q.check(q,a||[])?' <b class="cp-q-ok">✓ All right.</b>':'')+'</p>':'');
+    }
+    card.innerHTML=h;card.classList.toggle('closed',!q.open);card.style.setProperty('--qc',q.color);
+  }
+  function onPaneClick(event){
+    const t=event.target.closest('button');if(!t)return;
+    const card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
+    if(t.dataset.a==='mark'){S.mode=S.mode?.qid===q.id?null:{qid:q.id};anchor=null;refreshMarks();repaint();renderStudentCards();return}
+    if(t.dataset.a==='clear'){S.mode=null;anchor=null;answer(q,[]);renderStudentCards();return}
+    if(t.dataset.a==='cat'){S.mode={qid:q.id,cat:t.dataset.cat};anchor=null;refreshMarks();repaint();renderStudentCards();return}
+    if(t.dataset.a==='unpart'){const list=(S.mine[q.id]||[]).slice();list.splice(+t.dataset.i,1);answer(q,list);return}
+  }
+  function onPaneChange(event){
+    const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
+    if(q.kind==='who'&&t.type==='radio')answer(q,t.value);
+  }
+  function onPaneInput(event){
+    const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
+    if(q.kind==='typed'&&t.dataset.a==='typed'){S.mine[q.id]=t.value;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:t.value}),500)}
+  }
+  // Full screen on a student's screen: keep the questions on screen beside or below the lesson.
+  new MutationObserver(()=>{if(!isTeacher&&S.questions.length)layoutPane()}).observe(document.body,{attributes:true,attributeFilter:['class']});
+})();

@@ -18,6 +18,9 @@
 
   // ---------- shared: paint the lesson page (words in each student's color, filled-in translations) ----------
   let view={id:null,on:false,fills:{},words:[],canPick:false,turn:false};
+  // Other parts that work on the text (text-questions.js: questions the teacher makes during class) hook in here:
+  // {clickable(hit), click(hit), paint(doc), fromTeacher(message), fromStudent(member,message), studentJoined(member), lessonChanged(info)}.
+  const hooks=[];
   function paint(){
     // While the page is being made again (new lines, new view) it may not have a head yet: paint once it is there.
     const doc=inner();if(!doc||!doc.head||!doc.body||!view.on)return;
@@ -34,6 +37,7 @@
     }
     for(const td of doc.querySelectorAll('td.fill[data-fill]'))if(td!==editingCell)td.textContent=view.fills[td.dataset.fill]||'';
     doc.body.classList.toggle('cp-splitting',isTeacher&&splitting);
+    for(const h of hooks)try{h.paint?.(doc)}catch(error){console.error(error)}
   }
   const hexA=(hex,a)=>{const m=/^#([0-9a-f]{6})$/i.exec(hex||'');if(!m)return 'rgba(250,204,21,'+a+')';const n=parseInt(m[1],16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')'};
   // The lesson page is re-made by pdf-mode.js when it opens or a student joins: paint again when its frame appears.
@@ -54,6 +58,7 @@
   function setHover(node){if(hovered!==node){hovered?.classList.remove('cp-hover');hovered=node;hovered?.classList.add('cp-hover')}const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor=node?'pointer':''}
   function clickable(hit){
     if(!hit||!view.on)return null;
+    for(const h of hooks){const n=h.clickable?.(hit);if(n)return n}
     if(isTeacher){if(splitting&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
     return view.canPick&&hit.word?hit.word:null;
   }
@@ -97,6 +102,7 @@
   document.addEventListener('pointerup',event=>{
     const d=down;down=null;if(!d||!view.on||Math.hypot(event.clientX-d.x,event.clientY-d.y)>=6||!stage()?.contains(event.target))return;
     const hit=at(event),target=clickable(hit);if(!target)return;
+    for(const h of hooks)if(h.click?.(hit))return;
     if(isTeacher){if(splitting&&hit.word)return splitAt(hit.word.dataset.w);if(hit.fill)return editFill(hit.fill,hit)}
     else pickWord(target.dataset.w);
   },true);
@@ -111,13 +117,14 @@
     B.sendTeacher({type:'text-words',id:view.id,ids:[...mine]});
   }
   function fromTeacher(message){
+    if(typeof message?.type==='string'&&message.type.startsWith('text-q-')){if(!isTeacher)for(const h of hooks)if(h.fromTeacher?.(message))break;return true}
     if(!message||message.type!=='text-state')return false;
     if(isTeacher)return true;
     view={id:message.id||null,on:message.on===true,fills:T.cleanFills(message.fills),canPick:message.canPick===true,turn:message.turn===true,
       words:(Array.isArray(message.words)?message.words:[]).filter(w=>w&&Array.isArray(w.ids)).map(w=>({ids:w.ids.map(String).slice(0,T.LIMITS.wordsPerStudent),color:String(w.color||''),name:String(w.name||'').slice(0,40),mine:w.mine===true}))};
     mine=new Set(view.words.find(w=>w.mine)?.ids||[]);
     if(!view.canPick)setHover(null);
-    showStudentNote();paint();return true;
+    showStudentNote();paint();for(const h of hooks)h.viewChanged?.(view);return true;
   }
   function showStudentNote(){
     let note=$('cpTextNote');
@@ -144,7 +151,9 @@
     document.addEventListener('classpointer:roster',()=>{if(lesson)renderPanel()});
     setInterval(()=>{if(lesson&&view.on&&!frame())stop()},1500);
   }
-  function stop(){lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;panelView='main';chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();$('cpWordsPerm')?.remove();document.body.classList.remove('cp-text-on');window.ClassPointerDock?.sync?.();setHover(null);publish(true)}
+  function notifyLesson(){const info=lessonInfo();for(const h of hooks)try{h.lessonChanged?.(info)}catch(error){console.error(error)}}
+  function lessonInfo(){return lesson?{key:lesson.key,kind:lesson.kind,title:lesson.title,heTitle:lesson.heTitle,segments:lesson.segments,order:T.allIds?T.allIds(lesson):lesson.segments.flatMap((s,i)=>T.words(s.he).map((_,k)=>T.wordId(i,k)))}:null}
+  function stop(){const had=!!lesson;lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;panelView='main';chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();$('cpWordsPerm')?.remove();document.body.classList.remove('cp-text-on');window.ClassPointerDock?.sync?.();setHover(null);publish(true);if(had)notifyLesson()}
   async function fetchVersion(ref,lang,titles){
     let last=null;
     for(const title of titles){
@@ -198,10 +207,11 @@
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
-    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:'text',segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
+    lesson={key:Math.random().toString(36).slice(2),id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:'text',segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
       look:savedLook(),fontBase:new URL('fonts/',location.href).href};
     chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];
     await show();
+    notifyLesson();
   }
   // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
   let shownId=null;
@@ -242,6 +252,7 @@
   }
   // ---- choosing words ----
   function fromStudent(member,message){
+    if(typeof message?.type==='string'&&message.type.startsWith('text-q-')){for(const h of hooks)if(h.fromStudent?.(member,message))break;return true}
     if(message?.type!=='text-words')return false;
     if(!lesson||!view.on||message.id!==lesson.id)return true;
     const key=keyOf(member);
@@ -264,7 +275,7 @@
     for(const m of students())publishTo(m);
     if(!off){view.words=lesson?wordsList(null):[];view.fills={...(lesson?.fills||{})};paint()}
   }
-  function studentJoined(member){if(lesson&&view.on)setTimeout(()=>publishTo(member),400)}
+  function studentJoined(member){if(lesson&&view.on)setTimeout(()=>publishTo(member),400);for(const h of hooks)h.studentJoined?.(member)}
   // ---- the Text panel ----
   function renderPanel(){
     document.body.classList.toggle('cp-text-on',!!lesson);
@@ -306,6 +317,7 @@
         +(sets?go('drills',ICON.star,'Drills for this perek','Practice games · '+D.count(sets))
           // The drills and questions (from the B5 WT class site) are only for the perakim that class learned: say so, rather than hide the row.
           :lesson.kind==='chumash'&&D?'<div class="cp-text-go cp-text-go-off" role="note"><span class="cp-text-go-ico">'+ICON.star+'</span><span class="cp-text-go-t"><strong>Drills and questions</strong><small>Not ready for this perek yet. Ready: '+escapeHtml(drillsReady())+'.</small></span></div>':'')
+        +hooks.map(h=>h.panelRow?.(go)||'').join('')
         +go('look',ICON.sliders,'Look &amp; feel','Font, size, background')
         +(taitchQueue.length?'<div class="cp-text-row2"><button type="button" class="on" data-drill="taitch:next">Next meaning ('+taitchQueue.length+' left)</button><button type="button" data-drill="taitch:rest">All</button></div>':'')
         +'</div>';
@@ -463,6 +475,7 @@
     const a=t.dataset.a;
     if(a==='fold'){p?.classList.toggle('collapsed');renderPanel();return}
     if(t.dataset.go==='words'){openWords();return}
+    if(t.dataset.go==='questions'){for(const h of hooks)h.openPanel?.();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
     if(a==='close'){window.ClassPointerPdf?.close?.();stop();return}
@@ -489,5 +502,9 @@
     if(t.dataset.sel){const s=new Set(perm.selected);t.checked?s.add(t.dataset.sel):s.delete(t.dataset.sel);perm.selected=[...s];publish();renderPanel()}
   }
 
-  window.ClassPointerText={fromTeacher,fromStudent,studentJoined,active:()=>!!(lesson&&view.on)||view.on};
+  // Word ids of the page on this screen, in reading order (a student has no lesson object, only the page).
+  const pageOrder=()=>[...(inner()?.querySelectorAll('.w[data-w]')||[])].map(w=>w.dataset.w);
+  window.ClassPointerText={fromTeacher,fromStudent,studentJoined,active:()=>!!(lesson&&view.on)||view.on,
+    hook(h){hooks.push(h)},lessonInfo:()=>isTeacher?lessonInfo():null,isOn:()=>!!view.on,pageId:()=>view.id,pageOrder,inner,paint,send:msg=>B.sendTeacher(msg),
+    refresh:()=>{if(lesson)renderPanel()}};
 })();

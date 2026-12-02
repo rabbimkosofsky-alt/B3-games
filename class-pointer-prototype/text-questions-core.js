@@ -1,0 +1,136 @@
+/* Questions on the text, made by the teacher during class (rules only; the screens are text-questions.js).
+   The kinds come from the Classroom app's work types (school-classroom, worktypes/core.mjs and advanced.mjs):
+   - select: a question; each student selects the words that answer it (taps the first and the last word).
+   - who:    "Who said it, and to whom?" The teacher picks the quote on the text and the two people; students choose.
+   - typed:  a question; each student types an answer.
+   - flow:   shakla v'tarya (Gemara): students mark each part of the sugya with its Gemara Brura shape.
+   The teacher's screen is authoritative: everything a student sends is checked here before it is kept. */
+(function(root,factory){
+  const api=factory();
+  root.ClassPointerQuestionsCore=api;
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis,function(){
+  'use strict';
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya'};
+  // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
+  const SUGYA_PARTS=[
+    {id:'opening',he:'פתיחה',label:'Opening',color:'#111827',text:'#fff'},
+    {id:'completion',he:'השלמה',label:'Completion',color:'#d4a017',text:'#111'},
+    {id:'clarify',he:'שאלת בירור',label:'Question: clarifying',color:'#7e22ce',text:'#fff'},
+    {id:'difficulty',he:'קושיה',label:'Question: difficulty',color:'#1d4ed8',text:'#fff'},
+    {id:'contradiction',he:'סתירה',label:'Question: contradiction',color:'#9333ea',text:'#fff'},
+    {id:'explain',he:'תשובה מבארת',label:'Answer: explaining',color:'#166534',text:'#fff'},
+    {id:'ukimta',he:'אוקימתא',label:'Answer: אוקימתא',color:'#86efac',text:'#111'},
+    {id:'support',he:'סיוע',label:'Support',color:'#2563eb',text:'#fff'},
+    {id:'conclusion',he:'מסקנה',label:'Conclusion',color:'#ea580c',text:'#fff'}
+  ];
+  const PART=Object.fromEntries(SUGYA_PARTS.map(p=>[p.id,p]));
+  // One color per question (as in the Classroom app's "select the words" questions).
+  const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
+  const LAYOUTS={side:'Beside the text',below:'Below the text'};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30};
+  const PEOPLE={chumash:['ה׳','מֹשֶׁה','אַהֲרֹן','פַּרְעֹה','בְּנֵי יִשְׂרָאֵל','אַבְרָהָם','יַעֲקֹב','יוֹסֵף'],mishna:['תַּנָּא קַמָּא','רַבִּי מֵאִיר','רַבִּי יְהוּדָה','חֲכָמִים'],gemara:['אַבַּיֵי','רָבָא','רַב','שְׁמוּאֵל','רַבִּי יוֹחָנָן']};
+
+  const line=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
+  const idOk=id=>/^\d{1,4}:\d{1,4}$/.test(String(id));
+  const cleanIds=(list,known)=>Array.isArray(list)?[...new Set(list.map(String).filter(id=>idOk(id)&&(!known||known.has(id))))].slice(0,LIMITS.words):[];
+  // The words from a to b (either order) in reading order. order: every word id of the text in reading order.
+  function rangeIds(order,a,b){
+    const i=order.indexOf(a),j=order.indexOf(b);if(i<0||j<0)return [];
+    return order.slice(Math.min(i,j),Math.max(i,j)+1);
+  }
+  // Add the words a..b to a set of ids, or take them out when they were all in it already (tap again to undo).
+  function toggleRange(ids,order,a,b){
+    const range=rangeIds(order,a,b),set=new Set(ids||[]);
+    if(range.length&&range.every(id=>set.has(id)))range.forEach(id=>set.delete(id));else range.forEach(id=>set.add(id));
+    return order.filter(id=>set.has(id));
+  }
+  function shuffled(list,rnd=Math.random){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+  // "Who said it, and to whom?" choices: the right one, the other way round, then other pairs (earlier questions, then
+  // people who often speak in this kind of text). Four at most.
+  function whoChoices(who,toWhom,{kind='chumash',past=[],rnd}={}){
+    who=line(who,LIMITS.name);toWhom=line(toWhom,LIMITS.name);
+    if(!who||!toWhom||who===toWhom)return null;
+    const pair=(a,b)=>line(a+' to '+b,LIMITS.choice),right=pair(who,toWhom),wrong=[pair(toWhom,who)];
+    const add=c=>{if(wrong.length<3&&c!==right&&!wrong.includes(c))wrong.push(c)};
+    for(const p of past)if(p&&p.who&&p.toWhom&&p.who!==p.toWhom)add(pair(p.who,p.toWhom));
+    const people=[...new Set([...past.flatMap(p=>[p?.who,p?.toWhom]),...(PEOPLE[kind]||PEOPLE.chumash)].map(p=>line(p,LIMITS.name)).filter(p=>p&&p!==who&&p!==toWhom))];
+    for(const p of people){add(pair(who,p));add(pair(p,toWhom))}
+    return {choices:shuffled([right,...wrong],rnd),right};
+  }
+  // A new question from the teacher's form. Returns null when something needed is missing.
+  // n: how many questions there were before (for its color). order: the lesson's word ids (checks the quote).
+  function makeQuestion(kind,data,{n=0,order=[],textKind='chumash',past=[],rnd}={}){
+    if(!KINDS[kind])return null;
+    if(kind==='flow'&&textKind!=='gemara')return null;
+    const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
+    const prompt=line(data?.prompt,LIMITS.prompt);
+    if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
+    if(kind==='flow')return {id,kind,prompt:prompt||'Mark each part of the sugya with its shape.',color,open:true,shown:false,key:[]};
+    const quote=cleanIds(data?.quote,new Set(order));if(!quote.length)return null;
+    const c=whoChoices(data?.who,data?.toWhom,{kind:textKind,past,rnd});if(!c)return null;
+    return {id,kind,prompt:prompt||'Who said it, and to whom?',color,open:true,shown:false,quote,choices:c.choices,key:c.right,who:line(data.who,LIMITS.name),toWhom:line(data.toWhom,LIMITS.name)};
+  }
+  // What students get: no answer until the teacher shows it.
+  function forStudents(q){
+    const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,open:q.open,shown:q.shown};
+    if(q.kind==='who'){out.quote=q.quote;out.choices=q.choices}
+    if(q.shown)out.key=q.key;
+    return out;
+  }
+  // A student's answer, checked against the question. Returns the clean answer, or undefined when it is not allowed.
+  function cleanAnswer(q,answer,known){
+    if(!q||!q.open)return undefined;
+    if(q.kind==='select')return cleanIds(answer,known);
+    if(q.kind==='typed')return line(answer,LIMITS.typed);
+    if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
+    if(q.kind==='flow')return cleanSpans(answer,known);
+    return undefined;
+  }
+  // Shakla v'tarya marks: [{cat, ids}], one part per word (a later mark takes the word over).
+  function cleanSpans(spans,known){
+    if(!Array.isArray(spans))return [];
+    const taken=new Set(),out=[];
+    for(let i=spans.length-1;i>=0;i--){
+      const s=spans[i];if(!s||!PART[s.cat])continue;
+      const ids=cleanIds(s.ids,known).filter(id=>!taken.has(id));if(!ids.length)continue;
+      ids.forEach(id=>taken.add(id));out.unshift({cat:s.cat,ids});
+    }
+    return out.slice(-LIMITS.spans);
+  }
+  // Mark a part: the words a..b become cat (taken out of any other part); the same words again with the same cat erase them.
+  function markSpan(spans,order,a,b,cat){
+    const range=rangeIds(order,a,b);if(!range.length)return spans||[];
+    const same=(spans||[]).some(s=>s.cat===cat&&range.every(id=>s.ids.includes(id)));
+    const out=(spans||[]).map(s=>({cat:s.cat,ids:s.ids.filter(id=>!range.includes(id))})).filter(s=>s.ids.length);
+    if(!same&&PART[cat])out.push({cat,ids:range});
+    return out;
+  }
+  // Right / wrong when the teacher gave an answer (select: the same words; who: the right pair; flow: every marked word
+  // has the teacher's part). null: nothing to compare with (typed, or no answer yet).
+  function check(q,answer){
+    if(answer==null)return null;
+    if(q.kind==='who')return answer===q.key;
+    if(q.kind==='select'){if(!q.key?.length)return null;const a=new Set(answer);return a.size===q.key.length&&q.key.every(id=>a.has(id))}
+    if(q.kind==='flow'){
+      if(!q.key?.length||!answer.length)return null;
+      const key=new Map(q.key.flatMap(s=>s.ids.map(id=>[id,s.cat])));
+      return answer.every(s=>s.ids.every(id=>key.get(id)===s.cat))&&[...key.keys()].every(id=>answer.some(s=>s.ids.includes(id)));
+    }
+    return null;
+  }
+  // What students may send and the teacher shows: checks a whole state message on a student's screen.
+  function cleanStudentState(m){
+    if(!m||m.type!=='text-q-state')return null;
+    const qs=(Array.isArray(m.questions)?m.questions:[]).slice(0,LIMITS.questions).filter(q=>q&&typeof q.id==='string'&&q.id.length<=12&&KINDS[q.kind]).map(q=>{
+      const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
+      if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):q.kind==='flow'?cleanSpans(q.key):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      return out;
+    });
+    const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[]},a);if(c!==undefined)mine[q.id]=c}}
+    const shownWords=(Array.isArray(m.board)?m.board:[]).slice(0,8).map(b=>({name:line(b?.name,40),color:/^#[0-9a-f]{6}$/i.test(b?.color||'')?b.color:'#2563eb',ids:cleanIds(b?.ids),spans:cleanSpans(b?.spans)}));
+    return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
+  }
+  return {KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+});
