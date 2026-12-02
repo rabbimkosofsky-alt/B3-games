@@ -9,6 +9,7 @@ const student = { b3StudentRole: 'student', b3StudentId: 'student_a', b3ClassId:
 const T0 = 1700000000000;
 function fixture(launchExtra) {
   const data = {
+    'b3Quiz/classes/alpha/settings/studentAssignments/student_a/q1': { kind: 'anytime', classId: 'alpha', assignedAt: 1 },
     'b3Games/students/student_a/profile': { name: 'Synthetic Student', classId: 'alpha' },
     'b3Games/students/student_a/memberships': { alpha: { workspaceId: 'b3-2026', classId: 'alpha', active: true } },
     'b3Games/workspaces/b3-2026/classes/alpha': { active: true, toolGrants: { 'weekly-quiz': true }, members: { student_a: { active: true } } },
@@ -26,14 +27,18 @@ function fixture(launchExtra) {
   const write = (path, value) => { const parts = walk(path), key = parts.pop(); let parent = data; for (const p of parts) parent = parent[p] || (parent[p] = {}); if (parent === data) { data[key] = structuredClone(value); return; } parent[key] = structuredClone(value); };
   // The flat keys above hold nested data; keep reads/writes simple by addressing launch fields through the launch object.
   const launchPath = 'b3Quiz/classes/alpha/launches/q1';
-  const get = async path => { if (path.startsWith(launchPath + '/')) { let v = data[launchPath]; for (const p of path.slice(launchPath.length + 1).split('/')) v = v && v[p]; return v === undefined ? null : structuredClone(v); } if (Object.prototype.hasOwnProperty.call(data, path)) return structuredClone(data[path]);
+  const entryPath = 'b3Quiz/classes/alpha/settings/studentAssignments/student_a/q1';
+  const get = async path => {
+    if (path.startsWith(entryPath + '/')) { let v = data[entryPath]; for (const p of path.slice(entryPath.length + 1).split('/')) v = v && v[p]; return v === undefined ? null : structuredClone(v); } if (path.startsWith(launchPath + '/')) { let v = data[launchPath]; for (const p of path.slice(launchPath.length + 1).split('/')) v = v && v[p]; return v === undefined ? null : structuredClone(v); } if (Object.prototype.hasOwnProperty.call(data, path)) return structuredClone(data[path]);
     const prefix = path + '/', kids = Object.entries(data).filter(([k]) => k.startsWith(prefix));
     if (kids.length) { const out = {}; for (const [k, v] of kids) { const rest = k.slice(prefix.length).split('/'); let n = out; while (rest.length > 1) { const part = rest.shift(); n = n[part] || (n[part] = {}); } n[rest[0]] = structuredClone(v); } return out; }
     return read(path); };
-  const set = async (path, value) => { if (path.startsWith(launchPath + '/')) { const parts = path.slice(launchPath.length + 1).split('/'), key = parts.pop(); let n = data[launchPath]; for (const p of parts) n = n[p] || (n[p] = {}); n[key] = structuredClone(value); } else data[path] = structuredClone(value); };
+  const set = async (path, value) => {
+    if (path.startsWith(entryPath + '/')) { const parts = path.slice(entryPath.length + 1).split('/'), key = parts.pop(); let n = data[entryPath]; for (const p of parts) n = n[p] || (n[p] = {}); n[key] = structuredClone(value); return; } if (path.startsWith(launchPath + '/')) { const parts = path.slice(launchPath.length + 1).split('/'), key = parts.pop(); let n = data[launchPath]; for (const p of parts) n = n[p] || (n[p] = {}); n[key] = structuredClone(value); } else data[path] = structuredClone(value); };
   const tx = async (path, update) => { const cur = await get(path), next = update(cur); if (next === undefined) return { committed: false }; await set(path, next); return { committed: true }; };
   return { data, get, set, tx };
 }
+const entryOf = fx => fx.data['b3Quiz/classes/alpha/settings/studentAssignments/student_a/q1'];
 const act = (fx, body, now = T0 + 1000) => weeklyQuizStudentAction({ ...fx, decoded: student, body, now });
 
 test('settings default to today\'s behaviour and are clamped', () => {
@@ -109,11 +114,12 @@ test('self-paced timer starts on his first look (start) and runs per boy', async
 test('presence: opening the quiz leaves a note for the teacher, at most once a minute, and never after he finished', async () => {
   const fx = fixture();
   await act(fx, { action: 'launch', launchId: 'q1' }, T0 + 1000);
-  assert.equal(fx.data['b3Quiz/classes/alpha/launches/q1'].presence.student_a, T0 + 1000);
+  assert.equal(entryOf(fx).lastSeen, T0 + 1000);
   await act(fx, { action: 'launch', launchId: 'q1' }, T0 + 5000);
-  assert.equal(fx.data['b3Quiz/classes/alpha/launches/q1'].presence.student_a, T0 + 1000); // throttled
+  assert.equal(entryOf(fx).lastSeen, T0 + 1000); // throttled
   await act(fx, { action: 'launch', launchId: 'q1' }, T0 + 60000);
-  assert.equal(fx.data['b3Quiz/classes/alpha/launches/q1'].presence.student_a, T0 + 60000);
+  assert.equal(entryOf(fx).lastSeen, T0 + 60000);
+  assert.equal(fx.data['b3Quiz/classes/alpha/launches/q1'].presence, undefined);   // never written into the launch itself
 });
 
 test('staging copy of the student function matches the live one apart from the class lookup', () => {

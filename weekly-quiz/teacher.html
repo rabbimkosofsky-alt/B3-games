@@ -1222,7 +1222,7 @@ function attachQuizListeners(){
     renderLaunchHistory();renderResults();renderStudentProgress();
   });
   db.ref(QROOT+'/settings/activeLaunchByClass').on('value',snap=>{activeLaunchByClass=snap.val()||{};if(typeof syncLive==='function')syncLive();renderLaunchHistory();});
-  db.ref(QROOT+'/settings/studentAssignments').on('value',snap=>{studentAssignmentQueue=snap.val()||{};renderPendingAssignments();renderResults();});
+  db.ref(QROOT+'/settings/studentAssignments').on('value',snap=>{studentAssignmentQueue=snap.val()||{};renderPendingAssignments();renderResults();if(typeof renderLiveGrid==='function')renderLiveGrid();});
   db.ref(QROOT+'/settings/studentActiveLaunch').on('value',snap=>{legacyStudentPointers=snap.val()||{};renderPendingAssignments();});
 }
 

@@ -136,7 +136,7 @@ async function studentAssignments({student,get}){
     const answered=Object.values(responses||{}).filter(Boolean).length;
     return {
       id,source,
-      launch:safeLaunch(id,launch,student.studentId,{completed:!!completion}),
+      launch:safeLaunch(id,{...launch,timers:{[student.studentId]:(queue&&queue[id]&&queue[id].timers)||{}}},student.studentId,{completed:!!completion}),
       completion:safeCompletion(launch,completion),
       answered,
       status:completion?'completed':(answered?'in-progress':'not-started')
@@ -197,7 +197,12 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
   }
   if(action==='assignments')return studentAssignments({student,get});
   if(!validKey(launchId))fail(400,'Invalid quiz launch.');
-  const launch=await get(`${student.root}/launches/${launchId}`);
+  const rawLaunch=await get(`${student.root}/launches/${launchId}`);
+  // Per-boy notes (last seen, self-paced timer starts) live in his own assignment entry, NOT in the launch: the teacher's page
+  // re-downloads the whole launches tree whenever it changes, so a write per boy per minute there would be costly.
+  const entryPath=`${student.root}/settings/studentAssignments/${student.studentId}/${launchId}`;
+  const entry=rawLaunch?await get(entryPath):null;
+  const launch=rawLaunch&&entry&&typeof entry==='object'?{...rawLaunch,timers:{[student.studentId]:entry.timers||{}}}:rawLaunch;
   // A finished quiz stays reviewable even if its assignment was later revoked.
   if(!assignedTo(launch,student.studentId,student.classId,{allowRevoked:action==='review'}))fail(403,'This quiz is not assigned to your class.');
   if(action==='launch'){
@@ -206,8 +211,8 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       get(`${student.root}/completions/${launchId}/${student.studentId}`)
     ]);
     // "Who is in the quiz right now" for the teacher's live table: a small note, at most once a minute per boy.
-    if(typeof set==='function'&&launch.started===true&&!launch.endedAt&&!completion&&now-(Number(launch.presence?.[student.studentId])||0)>PRESENCE_EVERY_MS){
-      try{await set(`${student.root}/launches/${launchId}/presence/${student.studentId}`,now);}catch(e){/* presence is a nicety; never block the quiz */}
+    if(typeof set==='function'&&launch.started===true&&!launch.endedAt&&!completion&&entry&&typeof entry==='object'&&now-(Number(entry.lastSeen)||0)>PRESENCE_EVERY_MS){
+      try{await set(`${entryPath}/lastSeen`,now);}catch(e){/* presence is a nicety; never block the quiz */}
     }
     return {launch:safeLaunch(launchId,launch,student.studentId,{completed:!!completion,now}),responses:safeResponses(launch,responses,{completed:!!completion}),completion:safeCompletion(launch,completion)};
   }
@@ -217,7 +222,8 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     const qi=Number(body.questionIndex),total=Array.isArray(launch.quizSnapshot?.questions)?launch.quizSnapshot.questions.length:0;
     if(!Number.isInteger(qi)||qi<0||qi>=total)fail(400,'Choose a valid question.');
     if(!settingsOf(launch).timerSec||settingsOf(launch).pacing==='teacher')return {ok:true,startedAt:null};
-    const path=`${student.root}/launches/${launchId}/timers/${student.studentId}/${qi}`;
+    if(!entry||typeof entry!=='object')return {ok:true,startedAt:null};   // no assignment note to keep the clock in
+    const path=`${entryPath}/timers/${qi}`;
     await tx(path,current=>current===null?now:undefined);
     const startedAt=Number(await get(path))||now;
     return {ok:true,startedAt};
@@ -252,8 +258,8 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     const mayChange=settingsOf(launch).changeAnswers!=='no';
     let changed=false;
     // Self-paced timer: the first answer also starts his clock if he never looked first.
-    if(settingsOf(launch).timerSec&&settingsOf(launch).pacing!=='teacher'&&!timerStart(launch,student.studentId,questionIndex)){
-      await tx(`${student.root}/launches/${launchId}/timers/${student.studentId}/${questionIndex}`,current=>current===null?now:undefined);
+    if(entry&&typeof entry==='object'&&settingsOf(launch).timerSec&&settingsOf(launch).pacing!=='teacher'&&!timerStart(launch,student.studentId,questionIndex)){
+      await tx(`${entryPath}/timers/${questionIndex}`,current=>current===null?now:undefined);
     }
     const result=await tx(`${student.root}/responses/${launchId}/${student.studentId}/${questionIndex}`,current=>{
       if(current===null)return answer;

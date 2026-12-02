@@ -271,7 +271,8 @@ function retakeFor(studentId) { resultsLaunchId = activeLaunchId; launchRetake(s
 
 // A boy is "in the quiz right now" when his page has checked in during the last 90 seconds (it checks in about once a minute).
 function isHereNow(studentId) {
-  const t = Number(liveLaunch && liveLaunch.presence && liveLaunch.presence[studentId]) || 0;
+  // The page of each boy checks in on his own assignment note (settings/studentAssignments), a small tree, never on the launch.
+  const t = Number(((studentAssignmentQueue[studentId] || {})[activeLaunchId] || {}).lastSeen) || 0;
   return !!t && (typeof serverNow === 'function' ? serverNow() : Date.now()) - t < 90000;
 }
 function renderLiveGrid() {
