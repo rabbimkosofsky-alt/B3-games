@@ -90,3 +90,5 @@ h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
 .option strong{margin-top:6px}
 /* ---------- The material window sits on the canvas ---------- */
 .sheet-wrap{background:transparent;padding:0}
+.live-handoff{display:flex;gap:16px;align-items:flex-start;padding:22px;max-width:760px}
+.live-handoff h2{margin:0 0 6px}.live-handoff p{margin:0 0 14px}

@@ -1,5 +1,5 @@
 // Browser walk-through: the translation table (split like a teichen sheet), hover boxes and tool cursors, and bringing
-// the whole class to the live whiteboard. Loaded by classroom-browser-steps-9.mjs.
+// (the old live board's "bring the class to the board" step is gone with that board). Loaded by classroom-browser-steps-9.mjs.
 export default async function tableSteps(t, page) {
   const {as, shot, check, step} = t;
   const rows = p => p.locator("#sheet .tr-grid .he-cell").count();
@@ -48,37 +48,5 @@ export default async function tableSteps(t, page) {
     check(await page.locator("#sheet .tr-grid .seg-tr").count() === 2, "one translation cell per pasuk, beside its rows");
     check(await page.locator("#sheet .tr-grid .seg-tr >> nth=0").getAttribute("rowspan") === String(await page.locator('#sheet .tr-grid tr[data-seg="13"]').count()), "spans the pasuk's rows");
     await shot(page, "100-table-shown");
-  });
-
-  await step("live: the teacher brings every student to the board; they stay there until let go or the class ends", async () => {
-    await as(page, "teacher-a", "#/live");
-    if (await page.$("#end")) await page.click("#end");
-    await page.waitForSelector("#start");
-    await page.selectOption("#start select[name=class]", "demo-gimmel");
-    check(await page.isChecked("#start input[name=locked]"), "bring everyone is on by default");
-    const stu = await page.context().newPage();
-    try {
-      await stu.setViewportSize({width: 390, height: 844});
-      await as(stu, "student-gimmel-02", "#/home");
-      await page.click("#start button.primary");
-      await page.waitForSelector("#lock");
-      await stu.waitForFunction(() => location.hash.startsWith("#/live") && document.querySelector("#sheet"), null, {timeout: 6000});
-      check((await stu.textContent("#live-status")).includes("keeping the class"), "the student sees he is kept on the board");
-      await stu.evaluate(() => { location.hash = "#/home"; });
-      await stu.waitForTimeout(600);
-      check(stu.url().includes("#/live"), "going elsewhere brings him back");
-      await shot(stu, "101-live-locked-phone");
-      // Let them go: the student may leave; bring them back: he is brought back.
-      await page.click("#lock");
-      await stu.waitForFunction(() => !document.body.classList.contains("live-locked"), null, {timeout: 6000});
-      await stu.evaluate(() => { location.hash = "#/home"; });
-      await stu.waitForTimeout(600);
-      check(stu.url().includes("#/home"), "free to leave once let go");
-      await page.click("#lock");
-      await stu.waitForFunction(() => location.hash.startsWith("#/live"), null, {timeout: 6000});
-      // Ending the class sends him home.
-      await page.click("#end");
-      await stu.waitForFunction(() => location.hash.startsWith("#/home") && !document.body.classList.contains("live-locked"), null, {timeout: 6000});
-    } finally { await stu.close(); }
   });
 }

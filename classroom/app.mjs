@@ -98,7 +98,9 @@ function renderNav() {
   const r = ctx.viewer.role;
   const links = r === "student" ? [["home", "My work"], ["live", "Live class"]]
     : [["home", "Home"], ["library", "Library"], ...(r === "teacher" ? [["assign", "Assign"], ["live", "Live whiteboard"], ["whiteboard", "Whiteboard"]] : []), ["texts", "Texts"], ["templates", "Templates"], ...(r === "teacher" ? [["import", "Import"]] : []), ...(ctx.extraNav?.(r) ?? [])];
-  $("#cr-nav").innerHTML = links.map(([h, label]) => `<a href="#/${h}" data-nav="${h}">${esc(label)}</a>`).join("");
+  // The live whiteboard is Class Pointer: its tab opens it (views/live.mjs explains it to anyone who lands on #/live).
+  const LIVE = r === "student" ? "../class-pointer-prototype/classroom.html?dashboard=student" : "../class-pointer-prototype/classroom.html?dashboard=teacher";
+  $("#cr-nav").innerHTML = links.map(([h, label]) => h === "live" ? `<a href="${LIVE}" data-nav="live" data-live-open>${esc(label)}</a>` : `<a href="#/${h}" data-nav="${h}">${esc(label)}</a>`).join("");
 }
 
 async function render() {
