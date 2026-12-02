@@ -415,6 +415,7 @@ function init(){
   const id=b.id||b.dataset.source;
   if(id&&id!=='shareScreen'&&LABELS[id])lastDoc=LABELS[id];
  },true);
+ document.addEventListener('pointer-file-opened',e=>{if(e.detail?.kind==='pdf')lastDoc='PDF'});
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
  stopBtn.addEventListener('click',()=>{

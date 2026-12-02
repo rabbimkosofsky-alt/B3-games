@@ -155,6 +155,8 @@
         ok=!!await window.ClassPointerPdf.openFile(new File([blob],item.name+'.pdf',{type:'application/pdf'}));
       }
       if(ok){
+        // The "Live: …" label on the lesson screen follows what was opened (a whiteboard names itself through its own button).
+        if(item.source!=='board'&&item.source!=='starter')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
         if(item.source==='board'||item.source==='pdf'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
         say('');return true;
       }
