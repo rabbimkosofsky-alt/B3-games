@@ -103,6 +103,10 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
   expect((await boy.locator('#fttClassLinkStatus').innerText().catch(() => '')).trim()).not.toMatch(/peerjs|port|443|server|service|network|error/i);
   await shot(boy, 'boy-blocked-red-with-reason');
+  // The failure log: closing the page sends the record of this problem (reason + how long). Checked afterwards in the staging database.
+  const logPost = boy.waitForRequest(r => r.method() === 'POST' && /classPointerShareAuth/.test(r.url()) && /"action":"linkLog"/.test(r.postData() || ''), { timeout: 20000 }).catch(() => null);
+  await boy.close({ runBeforeUnload: true }).catch(() => undefined);
+  console.log('LINKLOG POST SEEN:', !!(await logPost));
   console.log('RED SIGN TEXT:', text);
 });
 
