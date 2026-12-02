@@ -20,7 +20,8 @@ function credit(label, t) {
 export function creditsHtml(t, tr) {
   return `<ul class="credits" dir="ltr" lang="en">${credit("Hebrew", {...t.hebrew, name: t.hebrew.versionTitle})}${tr ? credit("Translation", tr) : ""}${t.commentaries.map(c => credit(c.name, {...c, name: `${c.name} (${c.versionTitle})`})).join("")}</ul>`;
 }
-const wordsHtml = (he, seg) => words(he).map((w, i) => `<span class="w" data-w="${wordId(seg, i)}">${esc(w)}</span>`).join('<span class="sp"> </span>');
+// A word ending in a maqaf is joined to the next one with no space (two words, printed as one).
+const wordsHtml = (he, seg) => { const list = words(he); return list.map((w, i) => `<span class="w" data-w="${wordId(seg, i)}">${esc(w)}</span>` + (i < list.length - 1 ? (/־$/.test(w) ? '<span class="sp"></span>' : '<span class="sp"> </span>') : "")).join(""); };
 export const wordsMarkup = wordsHtml;
 const commentHtml = items => items.map(c => { const d = splitDibur(c.he); return `<p class="cmt" data-seg="${c.segment}">${d.dibur ? `<b>${esc(d.dibur)}</b> ` : ""}${esc(d.rest)}</p>`; }).join("");
 

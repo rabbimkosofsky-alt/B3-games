@@ -1,7 +1,7 @@
 // Gemara flowchart, matching pictures / translations, and mastery practice in the browser.
 import {esc, $, $$, attempt, toast} from "../ui.mjs";
 import {workSections, reviewPanels} from "../views/work.mjs";
-import {words, wordList} from "../texts.mjs";
+import {words, joinWords, wordList} from "../texts.mjs";
 import {extraTypes, extraDefaults, extraEditors, extraViews, syncHooks, spanView, startSession, endSession} from "./ui.mjs";
 import {TYPES} from "./core.mjs";
 import {FLOW, FLOW_BY_ID, guessFlowchart, syncConfig, gradeFlowchart, shuffle, hash} from "./advanced.mjs";
@@ -42,7 +42,7 @@ extraEditors.flowchart = (item, state) => {
       <p class="muted small">Pick a shape, then tap the first and last word of that part in the Gemara.</p>
       ${spans.length ? `<ol class="flow-parts">${spans.map((s, i) => `<li><span class="shape mini shape-${FLOW_BY_ID[s.cat]?.shape}" style="--c:${FLOW_BY_ID[s.cat]?.color}"></span> ${esc(FLOW_BY_ID[s.cat]?.label ?? s.cat)}
         <input data-label="${i}" value="${esc(s.label ?? "")}" placeholder="label, e.g. PART ${i + 1}" aria-label="Label for part ${i + 1}"> <small dir="rtl" lang="he">${esc(s.words.map(textOf(state)).join(" ").slice(0, 60))}…</small></li>`).join("")}</ol>
-        ${diagram({shapes: spans, sugya: item.config.sugya}, s => `<span dir="rtl">${esc(s.words.map(textOf(state)).join(" "))}</span>`)}` : ""}`,
+        ${diagram({shapes: spans, sugya: item.config.sugya}, s => `<span dir="rtl">${esc(joinWords(s.words.map(textOf(state))))}</span>`)}` : ""}`,
     keyView: {style: "flow", cats: FLOW_CATS},
     mount(el, {save, redraw}) {
       el.querySelector("[data-guess]")?.addEventListener("click", () => {

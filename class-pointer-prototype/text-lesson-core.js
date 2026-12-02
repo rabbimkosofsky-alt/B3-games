@@ -71,7 +71,9 @@
   }
 
   // ---------- words and rows ----------
-  const words=text=>String(text??'').split(/\s+/).filter(Boolean);
+  // Words joined by a maqaf (־) are two words: the maqaf stays on the first; joinWords puts them back without a space.
+  const words=text=>String(text??'').split(/\s+/).flatMap(t=>t.split(/(?<=־)/)).filter(Boolean);
+  const joinWords=list=>list.reduce((out,w,i)=>out+(i&&!/־$/.test(list[i-1])?' ':'')+w,'');
   const wordId=(seg,i)=>seg+':'+i;
   // Where a row ends: Chumash at the main dividing trope; Mishna and Gemara at punctuation. [[first,last],...]
   const MAIN_STOPS=/[֑֒֓֔֕]/,MINOR_STOPS=/[֖֗]/,PUNCT=/[.,:;?!׃]["'”’)\]]*$/;
@@ -176,7 +178,8 @@
     const kind=lesson.kind,splits=lesson.splits||{},fills=lesson.fills||{},look=cleanLook(lesson.look);
     const num=s=>kind==='gemara'?'':'<b class="n">'+esc(hebNum(s.n))+'</b> ';
     const shown=w=>look.plain?plainText(w):w;
-    const wordSpans=(s,i,a,b)=>words(s.he).slice(a,b+1).map((w,k)=>'<span class="w" data-w="'+wordId(i,a+k)+'">'+esc(shown(w))+'</span>').join(' ');
+    // A word ending in a maqaf is joined to the next one with no space (they are two words, printed as one).
+    const wordSpans=(s,i,a,b)=>{const list=words(s.he).slice(a,b+1);return list.map((w,k)=>'<span class="w" data-w="'+wordId(i,a+k)+'">'+esc(shown(w))+'</span>'+(k<list.length-1&&!/־$/.test(w)?' ':'')).join('')};
     const daf=lesson.kind==='gemara'&&LAYOUTS[lesson.layout]&&lesson.layout!=='text'?dafImage(lesson.book,lesson.daf):null;
     let body;
     if(daf&&lesson.layout==='daf'){
@@ -219,7 +222,7 @@
     return out;
   }
 
-  const api={LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

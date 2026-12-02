@@ -56,7 +56,7 @@ export function fictionalSeed(now = Date.now()) {
           config: {questions: [{id: "q1", prompt: "What did Hashem create in the first pasuk?"}, {id: "q2", prompt: "What did Hashem say?"}]},
           key: {spans: [{cat: "q1", words: ["0:3", "0:4", "0:5", "0:6"]}, {cat: "q2", words: ["2:2", "2:3"]}]}},
         {id: "i-quote", type: "quote", prompt: "Mark the quote and the narration in pasuk 3.", config: {mode: "highlight", icons: true},
-          key: {spans: [{cat: "narration", words: ["2:0", "2:1"]}, {cat: "quote", words: ["2:2", "2:3"], speaker: "man", who: "Hashem"}, {cat: "narration", words: ["2:4"]}]}},
+          key: {spans: [{cat: "narration", words: ["2:0", "2:1"]}, {cat: "quote", words: ["2:2", "2:3"], speaker: "man", who: "Hashem"}, {cat: "narration", words: ["2:4", "2:5"]}]}},
         {id: "i-wb", type: "wordbox", prompt: "Fill in the wordbox.", config: {words: [{word: "0:6", text: "הָאָרֶץ", count: 2, extra: 3}]},
           key: {boxes: [{word: "0:6", text: "הָאָרֶץ", parts: ["הָ", "אָרֶץ"], meanings: ["the", "earth"], whole: "the earth", suggested: false}]}},
         {id: "i-typed", type: "typed", prompt: "Why do you think the Torah begins with the creation of the world?", config: {}, key: {answer: "", keywords: ""}}
@@ -72,10 +72,10 @@ export function fictionalSeed(now = Date.now()) {
       source: {kind: "text", text_id: "bereishis-1", from: 0, to: 2, translation_id: "default", show_translation: false, name: "Bereishis 1"},
       items: [{id: "i-pics", type: "match_pictures", prompt: "Match each word to its picture.",
         // Student-facing config: words in text order, options shuffled with ids that do not reveal the pairs.
-        config: {words: [{word: "0:4", text: "הַשָּׁמַיִם"}, {word: "0:6", text: "הָאָרֶץ"}, {word: "1:11", text: "הַמָּיִם"}, {word: "2:3", text: "אוֹר"}],
+        config: {words: [{word: "0:4", text: "הַשָּׁמַיִם"}, {word: "0:6", text: "הָאָרֶץ"}, {word: "1:13", text: "הַמָּיִם"}, {word: "2:3", text: "אוֹר"}],
           options: [{id: "o-k3", label: "💧"}, {id: "o-q1", label: "☁️"}, {id: "o-z9", label: "💡"}, {id: "o-m4", label: "🌍"}]},
         key: {pairs: [{word: "0:4", text: "הַשָּׁמַיִם", option: "o-q1", label: "☁️"}, {word: "0:6", text: "הָאָרֶץ", option: "o-m4", label: "🌍"},
-          {word: "1:11", text: "הַמָּיִם", option: "o-k3", label: "💧"}, {word: "2:3", text: "אוֹר", option: "o-z9", label: "💡"}]}}],
+          {word: "1:13", text: "הַמָּיִם", option: "o-k3", label: "💧"}, {word: "2:3", text: "אוֹר", option: "o-z9", label: "💡"}]}}],
       created_at: at(-2), updated_at: at(-2)},
     {...base, id: "as-activities", teacher_id: "teacher-a", folder_id: "f-chumash", title: "Creation and the Avos (activities)", source: {kind: "none"}, token_value: 5,
       instructions: "Four short activities. Use ↑ ↓ to move events, and tap an item and then its column.",

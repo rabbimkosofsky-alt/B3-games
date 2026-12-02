@@ -27,21 +27,23 @@ test("finds the pesukim on a worksheet from its letters, even when the PDF break
 });
 
 test("a teichen table lines up with the pesukim: the teacher's own split, translations given, pasuk numbers skipped", () => {
-  const ws = words(shemos4.segments[13].he);
+  // A printed worksheet has the pieces of the pasuk as printed: words joined by a maqaf are one piece there.
+  const ws = shemos4.segments[13].he.split(/\s+/).filter(Boolean);
   const split = [2, 1, 1, 4, 1, 3, 1, 2, 1, 1, 2];
   let at = 0;
   const rows = split.map((n, r) => { const row = {he: (r === 0 ? "יד " : "") + ws.slice(at, at + n).join(" "), en: r === 0 ? "angry" : r === 8 ? "To greet you" : ""}; at += n; return row; });
   assert.ok(isTeichenPage(rows));
   const al = alignRows(rows, shemos4, 13, 14);
   assert.equal(al.matched, 11); assert.equal(al.unmatched, 0);
-  assert.deepEqual(al.lines.slice(0, 11).map(l => l.words.length), split);
+  const perRow = rows.map(r => words(r.he.replace(/^יד /, "")).length); // a maqaf piece is two words
+  assert.deepEqual(al.lines.slice(0, 11).map(l => l.words.length), perRow);
   assert.equal(al.lines[0].given, "angry"); assert.equal(al.lines[8].given, "To greet you");
   // Pasuk 15 was not in the table: it keeps the usual phrases.
   assert.ok(al.lines.slice(11).every(l => l.words.every(id => id.startsWith("14:"))));
   assert.equal(al.lines.flatMap(l => l.words).length, wordList(shemos4, 13, 14).length, "every word once");
   // Words reversed in each row (some PDFs).
   const backwards = rows.map(r => ({...r, he: [...r.he].reverse().join("")}));
-  assert.deepEqual(alignRows(backwards, shemos4, 13, 14).lines.slice(0, 11).map(l => l.words.length), split);
+  assert.deepEqual(alignRows(backwards, shemos4, 13, 14).lines.slice(0, 11).map(l => l.words.length), perRow);
   assert.equal(isTeichenPage([{he: shemos4.segments[13].he}, {he: shemos4.segments[14].he}, {he: shemos4.segments[15].he}, {he: "a"}, {he: shemos4.segments[16].he}]), false, "a paragraph is not a table");
 });
 
@@ -51,9 +53,10 @@ test("word families: כ family (you, your) and ו / ם families (him, his; them,
   assert.deepEqual(familiesIn("Underline the ו/ם family words"), ["his", "their"]);
   assert.deepEqual(familiesIn("Review the פסוקים with your chavrusa"), []);
   const you = suggestFamilies(ws, ["you"]).map(s => bare(ws.find(w => w.id === s.words[0]).text));
-  assert.deepEqual(you, ["אחיך", "לקראתך", "וראך", "עםפיך", "אתכם", "לך", "יהיהלך", "בידך"]);
+  // Words joined by a maqaf are two words: the mark is on the word with the ending (עִם־פִּיךָ → פִּיךָ).
+  assert.deepEqual(you, ["אחיך", "לקראתך", "וראך", "פיך", "אתכם", "לך", "לך", "בידך"]);
   const his = suggestFamilies(ws, ["his", "their"]).map(s => bare(ws.find(w => w.id === s.words[0]).text));
-  assert.deepEqual(his, ["בלבו", "אליו", "בפיו", "ועםפיהו", "תהיהלו", "תעשהבו"]);
+  assert.deepEqual(his, ["בלבו", "אליו", "בפיו", "פיהו", "לו", "בו"]);
   // Plurals and names that end in ם are not "their".
   const b1 = wordList(read("bereishis-1.json"), 0, 0);
   assert.equal(suggestFamilies(b1, ["their"]).length, 0, "אֱלֹהִים, הַשָּׁמַיִם are not their-words");
@@ -63,7 +66,7 @@ test("who is speaking: Hashem's words in Shemos 4:14–17; the conversation in B
   const ws = wordList(shemos4, 13, 16);
   const sp = suggestSpeech(ws);
   assert.equal(sp.length, 1); assert.equal(sp[0].speaker, "Hashem");
-  assert.deepEqual(span(ws, [sp[0].words[0], sp[0].words.at(-1)]), ["הלא", "אתהאתת"]);
+  assert.deepEqual(span(ws, [sp[0].words[0], sp[0].words.at(-1)]), ["הלא", "האתת"]);
   const b3 = read("bereishis-3.json"), bw = wordList(b3, 8, 13);
   assert.deepEqual(suggestSpeech(bw).map(s => s.speaker), ["Hashem", "Adam", "Hashem", "Adam", "Hashem", "Chava", "Hashem"]);
   const s4 = wordList(shemos4, 0, 3);
@@ -96,7 +99,7 @@ test("smart import: the worksheet's instructions get their kind and a suggested 
   assert.equal(items[3].key.spans.length, 8);
   assert.equal(items[3].config.style, "circle");
   assert.equal(items[5].key.spans.length, 0, "Moshe says nothing in these pesukim");
-  assert.equal(items[6].key.spans[0].words.length, 46);
+  assert.equal(items[6].key.spans[0].words.length, 58, "46 printed pieces: words joined by a maqaf count as two");
   assert.ok([1, 3, 4, 5, 6].every(i => items[i].key.suggested), "marked as suggested for the teacher to check");
 });
 

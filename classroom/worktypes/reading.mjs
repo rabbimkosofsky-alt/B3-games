@@ -100,6 +100,8 @@ export function suggestSpeech(wordItems) {
       // A second name is skipped only when it is the same speaker ("ה׳ אֱלֹהִים"); otherwise it is the first word said.
       if (nameOf(w) && (!speaker || nameOf(w) === speaker)) { speaker ??= nameOf(w); j++; }
       else if (toName(w)) { to = toName(w); j++; }
+      // אֶל־ is its own word (words joined by a maqaf are two words): אֶל־ + a name is "to whom".
+      else if (w === "אל" && j + 1 < wordItems.length && nameOf(full[j + 1])) { to = nameOf(full[j + 1]); j += 2; }
       else if (TO_WHOM.has(w)) j++;
       else break;
     }
@@ -110,6 +112,8 @@ export function suggestSpeech(wordItems) {
     let k0 = i;
     while (k0 - 1 >= (prev ? prev.end ?? prev.from : 0) && wordItems[k0 - 1].seg === wordItems[i].seg) k0--;
     for (let k = k0; k < i; k++) {
+      // "אֶל־ הָאָדָם" (two words): the name is the one spoken to, not the speaker.
+      if (full[k] === "אל" && k + 1 < i && nameOf(full[k + 1])) { to ??= nameOf(full[k + 1]); k++; continue; }
       const n = nameOf(full[k]) ?? (/^ו/.test(full[k]) ? nameOf(full[k].slice(1)) : null);
       if (!speaker && n && full[k] === L[k]) speaker = n;
       if (!to && toName(full[k])) to = toName(full[k]);

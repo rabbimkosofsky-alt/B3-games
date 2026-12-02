@@ -62,6 +62,7 @@ test('the view: fonts, sizes, background and width are checked, and the same pag
   assert.match(html, /\.page\{max-width:672px/);
   assert.match(html, /\.he\{width:60%;font-size:40px/);
   assert.doesNotMatch(html, /[\u05B0-\u05BC\u0591-\u05AF]/, 'without nekudos and trope');
-  assert.match(html, /כי־דבר/, 'the maqaf stays');
+  assert.match(html.replace(/<[^>]+>/g, ''), /כי־דבר/, 'the maqaf stays, with no space after it');
+  assert.match(html, /<span class="w" data-w="0:10">כי־<\/span><span class="w" data-w="0:11">דבר<\/span>/, 'words joined by a maqaf are two words');
   assert.equal(T.plainText('בְּרֵאשִׁ֖ית'), 'בראשית');
 });

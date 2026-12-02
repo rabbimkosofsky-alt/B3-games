@@ -19,7 +19,7 @@ const boxes = page => page.evaluate(() => {
   return {sheet: r("#sheet-window"), qs: r("#work-sections"), main: r(".work-main"), work: r(".work"), doc: document.documentElement.scrollHeight, vh: innerHeight};
 });
 // 1. On the side, wide screen
-{ const {ctx, page} = await studentPage(1500); await openWork(page);
+{ const {ctx, page} = await studentPage(1500, 620); await openWork(page);
   const b = await boxes(page);
   check(b.qs.r > b.work.r - 60 && b.qs.l >= b.sheet.r - 2 && Math.abs(b.qs.t - b.sheet.t) < 60, `on the side: the questions are beside the text (text ${b.sheet.l}-${b.sheet.r}, questions ${b.qs.l}-${b.qs.r}, tops ${b.sheet.t}/${b.qs.t})`);
   check(b.qs.ov === "auto" && b.qs.sh > b.qs.ch, `the questions scroll in their own column (${b.qs.ch}px showing of ${b.qs.sh})`);

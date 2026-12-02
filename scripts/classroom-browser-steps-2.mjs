@@ -14,8 +14,8 @@ export default async function workTypeSteps(t, page) {
     await shot(page, "30-student-select");
     await page.click(`${item("i-quote")} [data-cat=narration]`); await word("2:0"); await word("2:1");
     await page.click(`${item("i-quote")} [data-cat=quote]`); await word("2:2"); await word("2:3");
-    await page.click(`${item("i-quote")} [data-cat=narration]`); await word("2:4"); await word("2:4");
-    check(await page.locator("#sheet .w.tg-highlight").count() === 5, "five words highlighted");
+    await page.click(`${item("i-quote")} [data-cat=narration]`); await word("2:4"); await word("2:5"); // וַיְהִי־ אוֹר: two words (maqaf)
+    check(await page.locator("#sheet .w.tg-highlight").count() === 6, "the six words of pasuk 3 highlighted (וַיְהִי־ and אוֹר are two)");
     await shot(page, "31-student-quote");
     // The wordbox opens in the middle of the screen (its word lit up in the text); Done puts it back.
     await page.click(`${item("i-wb")} .wb-card [data-open]`);

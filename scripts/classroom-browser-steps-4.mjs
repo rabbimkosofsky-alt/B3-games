@@ -69,7 +69,7 @@ export default async function advancedSteps(t, page) {
     await as(page, "teacher-a", "#/assign/as-match");
     await page.check("input[name=class][value=demo-gimmel]"); await page.click("#go"); await page.waitForSelector("#recent .recent");
     await t.openAsStudent("match pictures");
-    const pairs = [["0:4", "☁️"], ["0:6", "🌍"], ["1:11", "💧"], ["2:3", "💡"]];
+    const pairs = [["0:4", "☁️"], ["0:6", "🌍"], ["1:13", "💧"], ["2:3", "💡"]];
     for (const [w, pic] of pairs) { await page.click(`.match [data-word="${w}"]`); await page.click(`.match .opt:has-text("${pic}")`); }
     await page.waitForTimeout(900);
     await shot(page, "54-student-match");

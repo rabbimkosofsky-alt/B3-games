@@ -1,6 +1,6 @@
 // Advanced work types (pure): Gemara flowchart, matching pictures / translations, mastery quiz.
 import {extraGraders, wordsOf, catByWord, QUOTE_CATS} from "./core.mjs";
-import {bare, words as splitWords, wordId} from "../texts.mjs";
+import {bare, words as splitWords, joinWords, wordId} from "../texts.mjs";
 
 // Gemara Brura legend (permission to use its shapes and rules is in place, per the scope document).
 export const FLOW = [
@@ -64,7 +64,7 @@ export function syncConfig(item, textOf) {
     const spans = item.key?.spans ?? [];
     const ids = spans.map((_, i) => "c" + hash(item.id + ":" + i + ":" + spans.length).toString(36));
     item.config.shapes = spans.map(s => ({cat: s.cat, label: s.label ?? ""}));
-    item.config.chunks = shuffle(spans.map((s, i) => ({id: ids[i], text: s.words.map(textOf).join(" ")})), hash(item.id) + spans.length);
+    item.config.chunks = shuffle(spans.map((s, i) => ({id: ids[i], text: joinWords(s.words.map(textOf))})), hash(item.id) + spans.length);
     item.key.order = ids;
   }
   if (item.type === "match_pictures" || item.type === "match_translations") {
@@ -102,7 +102,7 @@ export function shuffle(list, seed = 1) {
 // text: the full text (for word spellings). Each question: {id, kind, prompt, he, choices[], answer}.
 export function masteryBank(items, text) {
   const wordText = id => { const [s, w] = id.split(":").map(Number); return splitWords(text?.segments?.[s]?.he)[w] ?? ""; };
-  const phrase = ids => ids.map(wordText).join(" ");
+  const phrase = ids => joinWords(ids.map(wordText));
   const qs = [];
   const meanings = [];
   for (const it of items ?? []) {

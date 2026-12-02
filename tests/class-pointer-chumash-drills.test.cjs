@@ -52,8 +52,8 @@ test('taitch pieces become the lines of the table: the paseq is skipped, the wor
   const item = D.setsFor(DATA, 'shemos', 11).taitch.find(t => t.p === 'ב');
   const plan = D.taitchPlan(PASUK_11_2, item.pairs);
   assert.ok(plan);
-  // Words: 0 דבר־נא 1 באזני 2 העם 3 וישאלו 4 איש 5 ׀ 6 מאת 7 רעהו 8 ואשה 9 מאת 10 רעותה 11 כלי־כסף 12 וכלי 13 זהב
-  assert.deepEqual(plan.splits, [1, 3, 4, 8, 11, 12]);
+  // Words (a maqaf makes two): 0 דבר־ 1 נא 2 באזני 3 העם 4 וישאלו 5 איש 6 ׀ 7 מאת 8 רעהו 9 ואשה 10 מאת 11 רעותה 12 כלי־ 13 כסף 14 וכלי 15 זהב
+  assert.deepEqual(plan.splits, [2, 4, 5, 9, 12, 14]);
   assert.deepEqual(plan.rows.map(r => r.row), [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(plan.rows[0].meaning, item.pairs[0][1]);
   assert.equal(D.taitchPlan(PASUK_11_2, [['בראשית', 'in the beginning']]), null, 'a piece that is not there');

@@ -2,7 +2,7 @@
 import {esc, $, $$, attempt, toast} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
-import {wordList, words, splitDibur} from "../texts.mjs";
+import {wordList, words, joinWords, splitDibur} from "../texts.mjs";
 import {wordsMarkup} from "../text-view.mjs";
 import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
   graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList} from "./core.mjs";
@@ -174,7 +174,7 @@ const VIEW = {
         let tmp = {spans: []};
         const s = startSession({container: textPage(ctx.state), style: "highlight", cats: [{id: "take", label: "Take words", color: "#fde047"}], get: () => tmp, set: v => {
           tmp = v; const ws = v.spans.at(-1)?.words ?? [];
-          const txt = ws.map(id => textPage(ctx.state).querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? "").join(" ");
+          const txt = joinWords(ws.map(id => textPage(ctx.state).querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? ""));
           const ta = el.querySelector(`[data-cell="${target.join(":")}"]`); ta.value = (ta.value ? ta.value + " " : "") + txt; put(target[0], target[1], ta.value);
           el.querySelector("[data-pick-hint]").hidden = true; setTimeout(endSession, 400);
         }});
@@ -514,7 +514,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const s = startSession({container, style: "box", cats: AMDAT_CATS, get: all, set: v => {
         const ws = v.spans.at(-1)?.words ?? [];
         if (!ws.length) return;
-        const text = ws.map(id => container.querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? "").join(" ").replace(/[֑-ֽ֯׀׃]/g, "").trim();
+        const text = joinWords(ws.map(id => container.querySelector(`.w[data-w="${CSS.escape(id)}"]`)?.textContent ?? "")).replace(/[֑-ֽ֯׀׃]/g, "").trim();
         item.key.cells[ri] ??= [{}, {}, {}, {}];
         item.key.cells[ri][ci] = {...item.key.cells[ri][ci], words: ws, text};
         save(); setTimeout(() => { endSession(); redraw(); toast(`${AMDAT_COLS[ci].he}: ${text}`); }, 350);

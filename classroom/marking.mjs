@@ -1,13 +1,14 @@
 // Marking in one place (rules only; the page is views/mark.mjs): every student's answer to each question as one short
 // line, so the teacher can mark a whole class question by question without opening each student's work.
 import {QUOTE_CATS, RASHI_CATS, AMDAT_COLS} from "./worktypes/core.mjs";
+import {joinWords} from "./texts.mjs";
 
 const CATS = Object.fromEntries([...QUOTE_CATS, ...RASHI_CATS].map(c => [c.id, c.label]));
 const clip = (s, n = 160) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 
 // wordText(id) gives the word of the text for a word id ("2:5"). Returns "" when there is nothing to show.
 export function answerSummary(item, answer = {}, wordText = () => "") {
-  const ws = ids => (ids ?? []).map(wordText).filter(Boolean).join(" ");
+  const ws = ids => joinWords((ids ?? []).map(wordText).filter(Boolean));
   const spans = answer.spans ?? [];
   switch (item.type) {
     case "typed": return clip(answer.text);

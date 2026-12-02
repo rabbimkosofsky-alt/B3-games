@@ -3,7 +3,7 @@ import {esc, toast} from "../ui.mjs";
 import {TYPES} from "./core.mjs";
 import {extraTypes, extraDefaults, extraEditors, extraViews, spanView} from "./ui.mjs";
 import {READING_TYPES, MARK_STYLES, MARK_COLORS, autoAnswer, defaultLines, FAMILIES} from "./reading.mjs";
-import {words, parseWordId, hebNum} from "../texts.mjs";
+import {words, joinWords, parseWordId, hebNum} from "../texts.mjs";
 
 Object.assign(extraTypes, READING_TYPES);
 Object.assign(TYPES, READING_TYPES);
@@ -61,7 +61,7 @@ extraEditors.teichen = (item, state) => {
       Tap a Hebrew word to start a new line after it.</p> ${suggestedChip(item)}
     <label class="pill"><input type="checkbox" data-a="keys" ${showKeys.has(item.id) ? "checked" : ""}> Add answers to check</label>
     <table class="teichen edit"><tbody>
-    ${lines.map((l, i) => `<tr><td class="he" dir="rtl" lang="he">${pasukNum(text, l, i, lines)}${lineText(text, l).map((w, k) => `<span class="tw" role="button" tabindex="0" data-a="split:${i}:${k}" title="New line after this word">${esc(w)}</span>`).join(" ")}</td>
+    ${lines.map((l, i) => `<tr><td class="he" dir="rtl" lang="he">${pasukNum(text, l, i, lines)}${lineText(text, l).map((w, k, all) => `<span class="tw" role="button" tabindex="0" data-a="split:${i}:${k}" title="New line after this word">${esc(w)}</span>` + (k < all.length - 1 && !/־$/.test(w) ? " " : "")).join("")}</td>
       <td><input data-f="given:${i}" value="${esc(l.given ?? "")}" placeholder="(blank)" title="Leave blank for students to fill in" dir="auto" aria-label="Given translation, line ${i + 1}">
         ${showKeys.has(item.id) && !l.given ? `<input class="key-in" data-f="key:${i}" value="${esc(item.key?.answers?.[i] ?? "")}" placeholder="answer to check" dir="auto" aria-label="Answer, line ${i + 1}">` : ""}</td>
       <td class="join">${i < lines.length - 1 ? `<button type="button" class="btn ghost small" data-a="join:${i}" title="Join with the next line" aria-label="Join line ${i + 1} with the next">⤓</button>` : ""}</td></tr>`).join("")}</tbody></table>
@@ -100,7 +100,7 @@ extraViews.teichen = (item, ctx) => {
   const text = ctx.state.content?.text;
   if (!text) return {html: `<p class="muted">This needs the pesukim.</p>`};
   const lines = item.config?.lines ?? [], mine = ctx.answer.lines ?? {};
-  return {html: `<div class="table-wrap"><table class="teichen"><tbody>${lines.map((l, i) => `<tr><td class="he" dir="rtl" lang="he">${pasukNum(text, l, i, lines)}${esc(lineText(text, l).join(" "))}</td>
+  return {html: `<div class="table-wrap"><table class="teichen"><tbody>${lines.map((l, i) => `<tr><td class="he" dir="rtl" lang="he">${pasukNum(text, l, i, lines)}${esc(joinWords(lineText(text, l)))}</td>
       <td>${l.given ? `<span class="given" dir="auto">${esc(l.given)}</span>` : `<input data-line="${i}" value="${esc(mine[i] ?? "")}" dir="auto" aria-label="Translation of line ${i + 1}" ${ctx.editable ? "" : "disabled"}>
         ${ctx.reviewing && item.key?.answers?.[i] ? `<small class="key">${esc(item.key.answers[i])}</small>` : ""}`}</td></tr>`).join("")}</tbody></table></div>`,
     mount(el) {

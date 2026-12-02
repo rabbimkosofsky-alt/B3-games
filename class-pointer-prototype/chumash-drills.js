@@ -27,7 +27,8 @@
 
   // ---- taitch pieces → lines of the translation table ----
   // Sefaria's text has nekudos, trope and the Name in full; the class sheets write ה׳ and אֱלֹקִים. Compare the plain letters.
-  const words=text=>String(text??'').split(/\s+/).filter(Boolean);
+  // Words joined by a maqaf (־) are two words, as in the text lessons (text-lesson-core.js).
+  const words=text=>String(text??'').split(/\s+/).flatMap(t=>t.split(/(?<=־)/)).filter(Boolean);
   function norm(w){
     return String(w).replace(/[֑-ֽֿ-ׇ׳״'"׳״,.;:!?]/g,'')
       .replace(/יהוה/g,'ה').replace(/אלה(?=ים|ינו|יך|יכם|יו|י(?:$|־))/g,'אלק');

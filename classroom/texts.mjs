@@ -5,7 +5,10 @@
 export const KIND_LABELS = {chumash: "Chumash", mishna: "Mishnayos", gemara: "Gemara"};
 export const LICENSE_CHOICES = ["My own translation (school use)", "Public Domain", "CC-BY", "CC-BY-SA", "CC-BY-NC", "Used with permission", "Other (describe in source)"];
 
-export const words = text => String(text ?? "").split(/\s+/).filter(Boolean);
+// Words of a Hebrew text. Words joined by a maqaf (־) are two words (וַיְהִי־אוֹר is וַיְהִי־ and אוֹר): the maqaf stays on
+// the first one, and joinWords puts them back together without a space.
+export const words = text => String(text ?? "").split(/\s+/).flatMap(t => t.split(/(?<=־)/)).filter(Boolean);
+export const joinWords = list => list.reduce((out, w, i) => out + (i && !/־$/.test(list[i - 1]) ? " " : "") + w, "");
 export const wordId = (seg, i) => `${seg}:${i}`;
 export function parseWordId(id) { const [s, w] = String(id).split(":").map(Number); return {seg: s, word: w}; }
 
