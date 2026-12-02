@@ -36,13 +36,20 @@
     if(b.kind==='gemara'){
       const m=/^(\d{1,3})([ab])$/.exec(String(choice.daf||'').trim());if(!m)return null;
       const n=Number(m[1]);if(n<b.firstDaf||n>b.lastDaf)return null;
-      return {ref:b.sefaria+' '+n+m[2],title:b.name+' '+n+m[2],heTitle:b.he+' '+hebNum(n)+(m[2]==='a'?'.':':'),kind:b.kind,book:b,first:1};
+      return {ref:b.sefaria+' '+n+m[2],title:b.name+' '+n+m[2],heTitle:b.he+' '+hebNum(n)+(m[2]==='a'?'.':':'),kind:b.kind,book:b,first:1,daf:n+m[2]};
     }
     const c=Number(choice.chapter);if(!Number.isInteger(c)||c<1||c>b.chapters)return null;
     const from=Number(choice.from)||0,to=Number(choice.to)||0;
     const range=from>0?(':'+from+(to>from?'-'+to:'')):'';
     const label=from>0?(':'+from+(to>from?'–'+to:'')):'';
     return {chapter:c,ref:b.sefaria+' '+c+range,title:(b.kind==='mishna'?'Mishnah ':'')+b.name+' '+c+label,heTitle:(b.kind==='mishna'?'משנה ':'')+b.he+' '+hebNum(c),kind:b.kind,book:b,first:from>0?from:1};
+  }
+  // The tzuras hadaf: the Vilna Shas page (Romm, 1880-86; public-domain scans from the National Library of Israel), as Sefaria serves it.
+  const LAYOUTS={text:'Text',daf:'Tzuras hadaf',both:'Both'};
+  function dafImage(bookKey,daf){
+    const b=book(bookKey),m=/^(\d{1,3})([ab])$/.exec(String(daf||''));
+    if(!b||b.kind!=='gemara'||!m||+m[1]<b.firstDaf||+m[1]>b.lastDaf)return null;
+    return 'https://manuscripts.sefaria.org/vilna-romm/'+b.sefaria.replace(/ /g,'_')+'_'+(+m[1])+m[2]+'.jpg';
   }
   const apiUrl=(ref,lang,title)=>'https://www.sefaria.org/api/v3/texts/'+encodeURIComponent(ref)+'?version='+lang+(title?'|'+encodeURIComponent(title):'')+'&return_format=default';
   // Sefaria text (HTML with footnotes) as plain text.
@@ -128,15 +135,15 @@
   // Where a narrower text sits on the page: on the left leaves room to write beside it.
   const ALIGNS={left:'Left',center:'Middle',right:'Right'};
   const BACKGROUNDS={cream:'Cream',white:'Plain white',parchment:'Parchment',color:'A color'};
-  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false,align:'center'};
-  const LOOK_LIMITS={heSize:[20,64],enSize:[12,40],width:[520,1000]};
+  const LOOK_DEFAULT={heFont:'frank',enFont:'system',heSize:34,enSize:22,background:'cream',color:'#fffdf8',width:1000,plain:false,align:'center',heShare:60};
+  const LOOK_LIMITS={heSize:[20,64],enSize:[12,40],width:[520,1000],heShare:[30,80]};
   const clampNum=(v,[lo,hi],d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d};
   function cleanLook(look={}){
     const d=LOOK_DEFAULT;
     return {heFont:HE_FONTS[look.heFont]?look.heFont:d.heFont,enFont:EN_FONTS[look.enFont]?look.enFont:d.enFont,
       heSize:clampNum(look.heSize,LOOK_LIMITS.heSize,d.heSize),enSize:clampNum(look.enSize,LOOK_LIMITS.enSize,d.enSize),
       background:BACKGROUNDS[look.background]?look.background:d.background,color:/^#[0-9a-f]{6}$/i.test(look.color||'')?look.color.toLowerCase():d.color,
-      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true,align:ALIGNS[look.align]?look.align:d.align};
+      width:clampNum(look.width,LOOK_LIMITS.width,d.width),plain:look.plain===true,align:ALIGNS[look.align]?look.align:d.align,heShare:clampNum(look.heShare,LOOK_LIMITS.heShare,d.heShare)};
   }
   // Without nekudos and trope (for STaM, or for reading practice). The maqaf and sof pasuk stay.
   const plainText=he=>String(he).replace(/[֑-ֽֿ-ׂׄ-ׇ]/g,'');
@@ -155,11 +162,12 @@
       +'h1{font-size:'+Math.round(L.heSize*1.1)+'px;margin:0;text-align:center;color:#1f2b25}'
       +'.sub{font:600 15px system-ui,"Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5f6f66;text-align:center;margin:4px 0 26px;direction:ltr}'
       +'.sub::after{content:"";display:block;width:118px;height:3px;margin:14px auto 0;border-radius:2px;background:linear-gradient(90deg,#dde3df 0 44px,transparent 44px 50px,#2f7d4f 50px 68px,transparent 68px 74px,#dde3df 74px)}'
-      +'.grid{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1px solid #e5e1d5}.grid td{border:0;border-bottom:1px dashed #e3ded0;padding:10px 20px;vertical-align:middle}.grid tr.first td{border-top:1px solid #e5e1d5}.grid td.he{border-left:1px solid #e5e1d5}.grid td.en[rowspan]{border-bottom:0}'
-      +'.he{width:56%;font-size:'+L.heSize+'px;line-height:1.55;text-align:right}'
+      +'.grid{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1px solid #e5e1d5}.grid td{box-sizing:border-box;border:0;border-bottom:1px dashed #e3ded0;padding:10px 20px;vertical-align:middle}.grid tr.first td{border-top:1px solid #e5e1d5}.grid td.he{border-left:1px solid #e5e1d5}.grid td.en[rowspan]{border-bottom:0}'
+      +'.he{width:'+L.heShare+'%;font-size:'+L.heSize+'px;line-height:1.55;text-align:right}'
       +'.en{direction:ltr;text-align:left;font-family:'+en.css+';font-size:'+L.enSize+'px;line-height:1.65;color:#34433b;vertical-align:top!important;padding-top:14px!important}'
       +'.en.fill{color:#1d4ed8;vertical-align:middle!important;padding-top:6px!important;min-height:1.4em}.n{font-size:.8em;color:#7c6a46;font-family:'+he.css+',serif}'
       +'.flow{font-size:'+Math.round(L.heSize*1.06)+'px;line-height:2;text-align:justify;margin:0}.w{border-radius:5px;padding:0 1px}'
+      +'.daf{display:block;width:100%;height:auto;margin:0 auto 22px;border-radius:6px;box-shadow:0 0 0 1px #e5e1d5}'
       +'.credits{direction:ltr;font:12px system-ui,sans-serif;color:#94a3b8;margin-top:18px}';
   }
 
@@ -169,8 +177,11 @@
     const num=s=>kind==='gemara'?'':'<b class="n">'+esc(hebNum(s.n))+'</b> ';
     const shown=w=>look.plain?plainText(w):w;
     const wordSpans=(s,i,a,b)=>words(s.he).slice(a,b+1).map((w,k)=>'<span class="w" data-w="'+wordId(i,a+k)+'">'+esc(shown(w))+'</span>').join(' ');
+    const daf=lesson.kind==='gemara'&&LAYOUTS[lesson.layout]&&lesson.layout!=='text'?dafImage(lesson.book,lesson.daf):null;
     let body;
-    if(t==='hidden'){
+    if(daf&&lesson.layout==='daf'){
+      body='';
+    }else if(t==='hidden'){
       body='<p class="flow">'+lesson.segments.map((s,i)=>'<span class="seg">'+num(s)+wordSpans(s,i,0,words(s.he).length-1)+'</span>').join(' ')+'</p>';
     }else{
       body='<table class="grid"><tbody>'+lesson.segments.map((s,i)=>{
@@ -180,10 +191,11 @@
             :pi===0?'<td class="en" rowspan="'+rows.length+'">'+esc(s.en)+'</td>':'')+'</tr>').join('');
       }).join('')+'</tbody></table>';
     }
+    if(daf)body='<img class="daf" src="'+esc(daf)+'" alt="'+esc(lesson.title)+': the page of the Vilna Shas">'+body;
     const credits=(lesson.credits||[]).map(c=>esc(c.title)+(c.license?' · '+esc(c.license):'')).join('<br>');
     return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><style>'+lookCss(look,lesson.fontBase)
       +'</style></head><body><div class="page"><h1>'+esc(lesson.heTitle)+'</h1><p class="sub">'+esc(lesson.title)+'</p>'+body
-      +'<p class="credits">Text from Sefaria: '+credits+'</p></div></body></html>';
+      +'<p class="credits">'+(daf?'Page: Vilna Shas (Romm, 1880–86), scan from the National Library of Israel, via Sefaria.'+(lesson.layout==='both'?'<br>':''):'')+(daf&&lesson.layout==='daf'?'':'Text from Sefaria: '+credits)+'</p></div></body></html>';
   }
 
   // ---------- the Select words permission (its own, beside Pointer / Highlight / Pen) ----------
@@ -207,7 +219,7 @@
     return out;
   }
 
-  const api={ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

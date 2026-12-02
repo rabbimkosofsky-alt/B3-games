@@ -96,3 +96,28 @@ test('Where the text sits: Left / Middle / Right, so a narrower text leaves room
   assert.match(T.lookCss({align: 'right', width: 620}), /\.page\{max-width:532px;margin:0 44px 0 auto;/);
   assert.match(read('class-pointer-prototype/text-lesson.js'), /name="cpTextAlign" data-look="align"/);
 });
+
+test('the line between the Hebrew and the English can be moved (Look & feel, or dragged on the lesson)', () => {
+  assert.equal(T.LOOK_DEFAULT.heShare, 60);
+  assert.equal(T.cleanLook({heShare: 95}).heShare, 80);
+  assert.equal(T.cleanLook({heShare: 10}).heShare, 30);
+  assert.match(T.lookCss({heShare: 40}), /\.he\{width:40%;/);
+  const js = read('class-pointer-prototype/text-lesson.js');
+  assert.match(js, /range\('heShare','Hebrew column',T\.LOOK_LIMITS\.heShare,2,'%'\)/);
+  assert.match(js, /if\(share&&share!==T\.cleanLook\(lesson\.look\)\.heShare\)setLook\('heShare',share\);/, 'a drag sets the same look, so students get it too');
+});
+
+test('Gemara: Text, the tzuras hadaf (the Vilna Shas page), or Both', () => {
+  assert.deepEqual(Object.keys(T.LAYOUTS), ['text', 'daf', 'both']);
+  assert.equal(T.refFor({book: 'bava-metzia', daf: '21b'}).daf, '21b');
+  assert.equal(T.dafImage('bava-metzia', '21b'), 'https://manuscripts.sefaria.org/vilna-romm/Bava_Metzia_21b.jpg');
+  assert.equal(T.dafImage('berachos', '65a'), null, 'past the last daf');
+  assert.equal(T.dafImage('shemos', '2a'), null, 'Gemara only');
+  const lesson = {title: 'Berachos 2a', heTitle: 'ברכות ב.', kind: 'gemara', book: 'berachos', daf: '2a', translation: 'shown', segments: [{he: 'מאימתי', en: 'From when'}], credits: []};
+  assert.doesNotMatch(T.lessonHtml(lesson), /img class="daf"/, 'Text is the default');
+  const daf = T.lessonHtml({...lesson, layout: 'daf'});
+  assert.match(daf, /<img class="daf" src="https:\/\/manuscripts\.sefaria\.org\/vilna-romm\/Berakhot_2a\.jpg"/);
+  assert.doesNotMatch(daf, /class="grid"/);
+  assert.match(daf, /Vilna Shas \(Romm, 1880–86\), scan from the National Library of Israel/);
+  assert.match(T.lessonHtml({...lesson, layout: 'both'}), /img class="daf"[^>]*><table class="grid">/);
+});

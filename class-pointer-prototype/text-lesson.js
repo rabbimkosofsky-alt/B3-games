@@ -51,14 +51,48 @@
   }
   // Hover box and hand cursor, only where a click does something.
   let hovered=null;
-  function setHover(node){if(hovered===node)return;hovered?.classList.remove('cp-hover');hovered=node;hovered?.classList.add('cp-hover');const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor=node?'pointer':''}
+  function setHover(node){if(hovered!==node){hovered?.classList.remove('cp-hover');hovered=node;hovered?.classList.add('cp-hover')}const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor=node?'pointer':''}
   function clickable(hit){
     if(!hit||!view.on)return null;
     if(isTeacher){if(splitting&&hit.word)return hit.word;if(lesson?.translation==='fill'&&hit.fill&&B.navigating())return hit.fill;return null}
     return view.canPick&&hit.word?hit.word:null;
   }
   let down=null;
-  document.addEventListener('pointermove',event=>{if(!view.on||!stage()?.contains(event.target))return setHover(null);setHover(clickable(at(event)))},true);
+  // The line between the Hebrew and the English: the teacher drags it (with the ↖ arrow) to give one side more room.
+  function nearLine(event){
+    if(!isTeacher||!view.on||!lesson||lesson.translation==='hidden'||!B.navigating())return null;
+    const hit=at(event),doc=inner(),grid=doc?.querySelector('.grid'),he=grid?.querySelector('td.he');if(!hit||!he)return null;
+    const g=grid.getBoundingClientRect(),line=he.getBoundingClientRect().left,y=(event.clientY-hit.rect.top)/hit.k,x=(event.clientX-hit.rect.left)/hit.k;
+    if(y<g.top||y>g.bottom||Math.abs(x-line)>8)return null;
+    return {hit,g};
+  }
+  let colDrag=null;
+  function moveColDrag(event){
+    const {hit,g,guide}=colDrag,x=(event.clientX-hit.rect.left)/hit.k;
+    const [lo,hi]=T.LOOK_LIMITS.heShare,share=Math.min(hi,Math.max(lo,Math.round((g.right-x)/g.width*50)*2));
+    colDrag.share=share;
+    guide.style.left=(hit.rect.left+(g.right-g.width*share/100)*hit.k)+'px';
+    guide.dataset.share=share+'% Hebrew';
+  }
+  document.addEventListener('pointerdown',event=>{
+    if(!stage()?.contains(event.target))return;
+    const near=nearLine(event);if(!near)return;
+    event.preventDefault();event.stopImmediatePropagation();down=null;
+    const guide=el('div','cp-col-guide');const top=near.hit.rect.top+near.g.top*near.hit.k;
+    Object.assign(guide.style,{top:top+'px',height:(near.g.height*near.hit.k)+'px'});document.body.appendChild(guide);
+    colDrag={...near,guide,share:null};moveColDrag(event);
+  },true);
+  document.addEventListener('pointermove',event=>{if(colDrag){event.stopImmediatePropagation();moveColDrag(event)}},true);
+  document.addEventListener('pointerup',event=>{
+    if(!colDrag)return;event.stopImmediatePropagation();
+    const {guide,share}=colDrag;colDrag=null;guide.remove();
+    if(share&&share!==T.cleanLook(lesson.look).heShare)setLook('heShare',share);
+  },true);
+  document.addEventListener('pointermove',event=>{
+    if(colDrag)return;if(!view.on||!stage()?.contains(event.target))return setHover(null);
+    if(nearLine(event)){setHover(null);const c=stage()?.querySelector('.pdf-content')||stage();if(c)c.style.cursor='col-resize';return}
+    setHover(clickable(at(event)));
+  },true);
   document.addEventListener('pointerdown',event=>{if(view.on&&stage()?.contains(event.target))down={x:event.clientX,y:event.clientY}},true);
   document.addEventListener('pointerup',event=>{
     const d=down;down=null;if(!d||!view.on||Math.hypot(event.clientX-d.x,event.clientY-d.y)>=6||!stage()?.contains(event.target))return;
@@ -164,7 +198,7 @@
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
-    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
+    lesson={id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:'text',segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
       look:savedLook(),fontBase:new URL('fonts/',location.href).href};
     chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];
     await show();
@@ -235,7 +269,7 @@
     const viewBox=p?.querySelector('.cp-text-look');if(viewBox)lookOpen=viewBox.open;
     // The panel lives in the side dock (cp-dock.js) beside the lesson; without the dock it floats at the right.
     if(!p){p=el('aside','cp-text-panel');p.id='cpTextPanel';p.setAttribute('aria-label','Text lesson');($('cpDock')||document.body).appendChild(p)}
-    const shown=lesson.translation!=='hidden',sets=drillSets();
+    const dafOnly=lesson.kind==='gemara'&&lesson.layout==='daf',shown=lesson.translation!=='hidden'&&!dafOnly,sets=drillSets();
     if((panelView==='lines'&&!shown)||(panelView==='drills'&&!sets))panelView='main';
     const head='<div class="cp-text-head"><span class="cp-text-badge">'+(window.ClassPointerIcons?.aText||ICON.book)+'</span>'
       +'<span class="cp-text-titles"><strong>'+escapeHtml(lesson.title)+'</strong><small>'+escapeHtml(subtitle())+'</small></span>'
@@ -255,9 +289,11 @@
       const seg=(name,value,cur,label,choices)=>'<div class="cp-seg" role="radiogroup" aria-label="'+label+'">'+choices.map(([k,v])=>'<label><input type="radio" name="'+name+'" value="'+k+'"'+(cur===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>';
       const go=(id,icon,titleText,sub)=>'<button type="button" class="cp-text-go" data-go="'+id+'"><span class="cp-text-go-ico">'+icon+'</span><span class="cp-text-go-t"><strong>'+titleText+'</strong><small>'+sub+'</small></span>'+ICON.next+'</button>';
       body='<div class="cp-text-actions"><button type="button" data-a="change">'+ICON.page+'Change text</button><button type="button" data-a="close" class="cp-text-close">'+ICON.square+'Close text</button></div>'
-        +'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(shown?' checked':'')+'></label>'
+        // Gemara: the text, the page of the Vilna Shas (tzuras hadaf), or the page with the text under it.
+        +(lesson.kind==='gemara'&&T.dafImage(lesson.book,lesson.daf)?'<div class="cp-text-place"><span>Show</span>'+seg('cpTextLayout','',lesson.layout||'text','What the class sees',Object.entries(T.LAYOUTS))+'</div>':'')
+        +(dafOnly?'':'<label class="cp-switch-row"><span>Show translation</span><input type="checkbox" role="switch" data-a="tr-on"'+(lesson.translation!=='hidden'?' checked':'')+'></label>')
         +(shown?seg('cpTextTr','',lesson.translation,'How the translation shows',[['shown','Full text'],['fill','Fill-in lines']]):'')
-        +(lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
+        +(shown&&lesson.translation==='fill'?'<p class="helper">With the ↖ arrow, click a blank line to write its translation. The class sees it.</p>':'')
         +'<div class="cp-text-gos">'
         // Who may select words is a student permission: it is set in the Permissions panel, beside the other levels.
         +go('words',ICON.users,'Who can select words',escapeHtml(T.POLICIES[perm.policy]==='Selected students'?'Some students':T.POLICIES[perm.policy]||'Nobody')+(perm.turn?' · someone is choosing':'')+' · in Permissions')
@@ -352,6 +388,8 @@
       +'<label class="cp-text-check"><input type="checkbox" data-look="plain"'+(L.plain?' checked':'')+'> Without nekudos and trope</label>'
       +'<label>English font <select data-look="enFont">'+opts(T.EN_FONTS,L.enFont)+'</select></label>'
       +range('enSize','English size',T.LOOK_LIMITS.enSize,1,'')
+      +range('heShare','Hebrew column',T.LOOK_LIMITS.heShare,2,'%')
+      +'<p class="helper">Or drag the line between the Hebrew and the English on the lesson (with the ↖ arrow).</p>'
       +'<fieldset><legend>Background</legend>'+Object.entries(T.BACKGROUNDS).map(([k,v])=>'<label><input type="radio" name="cpTextBg" data-look="background" value="'+k+'"'+(L.background===k?' checked':'')+'> '+v+(k==='color'?' <input type="color" data-look="color" value="'+L.color+'" aria-label="Background color">':'')+'</label>').join('')+'</fieldset>'
       +'<div class="cp-text-place"><span>Where the text sits</span><div class="cp-seg" role="radiogroup" aria-label="Where the text sits">'+Object.entries(T.ALIGNS).map(([k,v])=>'<label><input type="radio" name="cpTextAlign" data-look="align" value="'+k+'"'+(L.align===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>'
       +'<p class="helper">Make the text narrower and put it on the left: the rest of the board is free to write on.</p></div>'
@@ -432,6 +470,7 @@
       if(lesson.translation!=='hidden')lastShown=lesson.translation;
       splitting=false;if(panelView==='lines')panelView='main';void show();renderPanel();return;
     }
+    if(t.name==='cpTextLayout'){lesson.layout=t.value;splitting=false;if(panelView==='lines')panelView='main';void show();renderPanel();return}
     if(t.dataset.look){setLook(t.dataset.look,t.type==='checkbox'?t.checked:t.value);return}
     if('drillAll' in t.dataset){drillState.whole=t.checked;renderPanel();return}
     if(t.name==='cpWordsPolicy'){perm.policy=t.value;publish();renderPanel();return}

@@ -60,7 +60,7 @@ test('the view: fonts, sizes, background and width are checked, and the same pag
   assert.match(html, /fonts\.googleapis\.com\/css2\?family=Carlito/);
   assert.match(html, /background:#e0f2fe/);
   assert.match(html, /\.page\{max-width:672px/);
-  assert.match(html, /\.he\{width:56%;font-size:40px/);
+  assert.match(html, /\.he\{width:60%;font-size:40px/);
   assert.doesNotMatch(html, /[\u05B0-\u05BC\u0591-\u05AF]/, 'without nekudos and trope');
   assert.match(html, /כי־דבר/, 'the maqaf stays');
   assert.equal(T.plainText('בְּרֵאשִׁ֖ית'), 'בראשית');
