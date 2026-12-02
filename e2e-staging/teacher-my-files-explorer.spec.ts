@@ -450,8 +450,8 @@ test('a board with words is saved by itself and shows in My files named from the
   await page.keyboard.type(words);
   await page.locator('#fttAnnotate .fa-tool[data-tool="select"]').click();
   await expect(page.locator('.ftt-autosave')).toHaveText(/✓ Saved/, { timeout: 90000 });
-  // Stop the whiteboard (it is already saved), and the start screen's My files card shows it.
-  await page.getByRole('button', { name: 'Stop whiteboard' }).first().click();
+  // Close the whiteboard (it is already saved), and the start screen's My files card shows it.
+  await page.locator('#cpStopBtn').click();
   await openMyFiles(page);
   const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const mine = cardOf(page, words + ' · ' + today);
