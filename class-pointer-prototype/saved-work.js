@@ -450,10 +450,11 @@
 
   // A template is never changed: opening it gives a fresh copy on the whiteboard that is not tied to the file, so Save
   // can only make a new file. An ordinary file opens as itself and Save can save over it.
-  async function openBoard(file,ui){
+  // confirm:false skips the "it will replace what is on the whiteboard now" question (used when nothing is on the lesson screen yet).
+  async function openBoard(file,ui,{confirm=true}={}){
     const api=board();
     if(!api.canOpen){ui.say('Open your whiteboard first, then open this file.');return}
-    if(!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
+    if(confirm&&!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
     // A built-in starter template (starter-templates.js) comes from the page itself, not from a stored file.
     const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
     if(file.starter&&!starter){ui.say('This starter template could not be opened.');return}
@@ -668,7 +669,12 @@
   // it is never sent to students' files.
   const quietUi=ui=>({dialog:{close(){},getBoundingClientRect:()=>({bottom:0})},say:text=>ui?.say?.(text),fail:error=>ui?.fail?.(error)});
   // Resolves true only when the whiteboard is now on the lesson screen (not when the teacher said Cancel or it failed).
-  async function openBoardFile(file,ui){let ok=false;const quiet=quietUi(ui);quiet.dialog.close=()=>{ok=true};await openBoard(file,quiet);return ok}
+  async function openBoardFile(file,ui){
+    let ok=false;const quiet=quietUi(ui);quiet.dialog.close=()=>{ok=true};
+    // Nothing on the lesson screen yet (the start screen): there is nothing to replace, so no question. One click opens it.
+    let busy=true;try{busy=!!document.querySelector('#stage.pdf-open')}catch(_){/* ask, to be safe */}
+    await openBoard(file,quiet,{confirm:busy});return ok;
+  }
   async function sendBoardFile(file,ui){return sendFile(file,quietUi(ui))}
 
   // Teacher: look at one student's saved whiteboards and the copies of what the teacher sent them. Read only:
