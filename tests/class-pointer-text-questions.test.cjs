@@ -109,3 +109,12 @@ test('the screens: one card in the side dock; students see the questions beside 
   const lessonJs = read('class-pointer-prototype/text-lesson.js');
   assert.match(lessonJs, /if\(typeof message\?\.type==='string'&&message\.type\.startsWith\('text-q-'\)\)\{if\(!isTeacher\)/, 'students take question state only from the teacher');
 });
+
+test('the teacher marks an open (typed) answer; the student only gets a known mark', () => {
+  assert.deepEqual(Object.keys(Q.MARKS), ['right', 'half', 'wrong']);
+  const st = Q.cleanStudentState({type: 'text-q-state', questions: [{id: 'q1', kind: 'typed', prompt: 'Why?', open: true}], marked: {q1: 'half', q2: 'right', x: 'evil'}});
+  assert.deepEqual(st.marked, {q1: 'half'}, 'only marks of questions he has, and only right / half / wrong');
+  const js = read('class-pointer-prototype/text-questions.js');
+  assert.match(js, /if\(what==='tmark'\)\{/);
+  assert.match(js, /Keep typing undisturbed: only the teacher's mark under the box changes\./);
+});

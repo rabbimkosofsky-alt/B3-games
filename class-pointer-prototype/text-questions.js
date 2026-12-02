@@ -109,21 +109,21 @@
   }
 
   // ---------- teacher ----------
-  const T={lesson:null,order:[],questions:[],answers:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[]};
+  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[]};
   // answers: qid -> Map(studentKey -> {answer, name, color})
   function lessonChanged(info){
     if(!isTeacher)return;
     if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
-    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),board:[],mode:null,draftQuote:[],past:[]});anchor=null;
+    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],past:[]});anchor=null;
     if(!info){$('cpQPanel')?.remove();publish();return}
     if($('cpQPanel'))renderCard();
     TX.refresh?.();publish();
   }
   const students=()=>[...B.members().values()].filter(m=>m.admitted);
   function messageFor(member){
-    const key=keyOf(member),mine={};
-    for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer}
-    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.map(Q.forStudents):[],mine,layout:T.layout,follow:T.follow,board:T.board};
+    const key=keyOf(member),mine={},marked={};
+    for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer;const tm=T.marks.get(q.id)?.get(key);if(tm)marked[q.id]=tm}
+    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.map(Q.forStudents):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
   }
   function sendTo(member){try{B.send(member.connection,messageFor(member))}catch{}}
   let pubTimer=null;
@@ -208,10 +208,13 @@
     list.innerHTML=T.questions.slice().reverse().map(q=>{
       const n=T.questions.indexOf(q)+1,answers=T.answers.get(q.id)||new Map(),marking=T.mode?.qid===q.id;
       let body='<div class="cp-q-ans">'+(roster.length?roster.map(m=>{
-        const key=keyOf(m),a=answers.get(key),ok=a?Q.check(q,a.answer):null,onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
+        const key=keyOf(m),a=answers.get(key),onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
+        // An open answer (typed) is marked by the teacher: ✓ right, ½ partly right, ✗ not right. The student sees it.
+        const tm=q.kind==='typed'?T.marks.get(q.id)?.get(key):null,ok=q.kind==='typed'?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
+        const markBtns=q.kind==='typed'&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
           +'<span class="cp-q-a"'+(q.kind==='typed'?'':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
-          +(ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
+          +(q.kind==='typed'?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||q.kind==='flow')&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
         :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
@@ -243,7 +246,8 @@
     if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
     if(what==='show'){q.shown=!q.shown;changed();return}
     if(what==='open'){q.open=!q.open;if(!q.open&&T.mode?.qid===q.id)T.mode=null;changed();return}
-    if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
+    if(what==='tmark'){const key=t.dataset.key;if(!T.marks.has(q.id))T.marks.set(q.id,new Map());const mk=T.marks.get(q.id);if(mk.get(key)===t.dataset.v)mk.delete(key);else mk.set(key,t.dataset.v);renderList();publish();return}
+    if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.marks.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
     if(what==='board'){
       const key=t.dataset.key,i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
       if(i>=0)T.board.splice(i,1);
@@ -274,13 +278,13 @@
   }
 
   // ---------- student ----------
-  const S={questions:[],mine:{},layout:'side',follow:true,board:[],lessonId:null,mode:null};
+  const S={questions:[],mine:{},marked:{},layout:'side',follow:true,board:[],lessonId:null,mode:null};
   function fromTeacher(m){
     if(isTeacher)return false;
     if(m.type==='text-q-catchup'){window.ClassPointerPdf?.catchUp?.();return true}
     const st=Q.cleanStudentState(m);if(!st)return true;
     if(st.lessonId!==S.lessonId){S.mode=null;anchor=null}
-    Object.assign(S,{questions:st.questions,mine:st.mine,layout:st.layout,follow:st.follow,board:st.board,lessonId:st.lessonId});
+    Object.assign(S,{questions:st.questions,mine:st.mine,marked:st.marked,layout:st.layout,follow:st.follow,board:st.board,lessonId:st.lessonId});
     if(S.mode&&!S.questions.some(q=>q.id===S.mode.qid&&q.open))S.mode=null;
     syncStudentPane();refreshMarks();repaint();
     return true;
@@ -361,7 +365,14 @@
     const card=pane().querySelector('.cp-q-card[data-qid="'+q.id+'"]');if(!card)return;
     const n=S.questions.indexOf(q)+1,a=S.mine[q.id],marking=S.mode?.qid===q.id;
     const focus=document.activeElement&&card.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA';
-    if(focus&&q.kind==='typed')return; // keep typing undisturbed
+    if(focus&&q.kind==='typed'){
+      // Keep typing undisturbed: only the teacher's mark under the box changes.
+      const mk=S.marked[q.id];let p=card.querySelector('.cp-q-tmark');
+      if(!mk){p?.remove();return}
+      if(!p){p=el('p');card.querySelector('textarea')?.after(p)}
+      p.className='cp-q-tmark '+mk;p.textContent='Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[mk];
+      return;
+    }
     let h='<header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><strong class="cp-q-prompt">'+esc(q.prompt)+'</strong></header>';
     if(!q.open)h+='<p class="cp-q-closed">Your teacher closed this question.</p>';
     if(q.kind==='select'){
@@ -376,6 +387,7 @@
     }
     if(q.kind==='typed'){
       h+='<textarea rows="3" maxlength="600" data-a="typed" aria-label="Your answer"'+(q.open?'':' disabled')+'>'+esc(a||'')+'</textarea>'
+        +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'')
         +(q.shown&&q.key?'<p class="cp-q-key">Your teacher’s answer: '+esc(q.key)+'</p>':'');
     }
     if(q.kind==='flow'){

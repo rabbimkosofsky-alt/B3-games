@@ -85,3 +85,16 @@ body.lesson-expanded .cp-q-wrap.cp-q-side>.cp-q-pane{top:0;right:0;bottom:0;widt
 body.lesson-expanded .cp-q-wrap.cp-q-side>#stage.lesson-fullscreen{right:var(--cp-q-w,360px)!important;width:auto!important}
 body.lesson-expanded .cp-q-wrap.cp-q-below>.cp-q-pane{left:0;right:0;bottom:0;height:40vh;border-width:1px 0 0}
 body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!important;height:auto!important}
+/* the teacher marks an open (typed) answer: ✓ right, ½ partly right, ✗ not right */
+.cp-q-tmarks{display:inline-flex;gap:3px;flex:none}
+.cp-q-row .cp-q-tmarks button{min-height:28px;min-width:30px;padding:0 6px;font-weight:700}
+.cp-q-row .cp-q-tmarks button.on.right{background:#dcfce7;border-color:#16a34a;color:#15803d}
+.cp-q-row .cp-q-tmarks button.on.half{background:#fef3c7;border-color:#d97706;color:#92400e}
+.cp-q-row .cp-q-tmarks button.on.wrong{background:#fee2e2;border-color:#dc2626;color:#b42318}
+.cp-q-tmark{margin:8px 0 2px;padding:6px 10px;border-radius:10px;font-weight:600;font-size:14px}
+.cp-q-tmark.right{background:#f0fdf4;color:#15803d}.cp-q-tmark.half{background:#fffbeb;color:#92400e}.cp-q-tmark.wrong{background:#fef2f2;color:#b42318}
+/* a typed answer gets its own line under the name; the marks stay on the right */
+.cp-q-row:has(.cp-q-tmarks){flex-wrap:wrap}
+.cp-q-row:has(.cp-q-tmarks) .cp-q-a{order:3;flex-basis:100%;padding-left:18px;color:#1d2a23}
+.cp-q-row:has(.cp-q-tmarks) .cp-q-tmarks{margin-left:auto}
+.cp-q-row:has(.cp-q-tmarks) .cp-q-name{max-width:none;flex:1}
