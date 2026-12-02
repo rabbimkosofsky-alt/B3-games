@@ -208,7 +208,10 @@ export function gradeAll(items, answers = {}, overrides = {}) {
     const g = gradeItem(item, answers[item.id] ?? {});
     const o = overrides?.[item.id];
     const earned = o != null && o !== "" && Number.isFinite(+o) ? Math.max(0, Math.min(g.possible, +o)) : g.earned;
-    return {id: item.id, type: item.type, ...g, auto: g.earned, earned, overridden: earned !== g.earned};
+    // overridden: the teacher gave the points (even when they are the same as the automatic ones, e.g. 0 for a typed
+    // answer): the question is checked and no longer waits for review.
+    const set = o != null && o !== "" && Number.isFinite(+o);
+    return {id: item.id, type: item.type, ...g, auto: g.earned, earned, overridden: set, changed: earned !== g.earned};
   });
   const earned = per.reduce((t, p) => t + p.earned, 0), possible = per.reduce((t, p) => t + p.possible, 0);
   return {items: per, earned, possible, percent: possible ? Math.round(earned / possible * 100) : null, review: per.some(p => p.review && !p.overridden)};

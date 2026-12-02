@@ -136,3 +136,22 @@ h1 svg.ln{width:26px;height:26px;vertical-align:-4px;color:var(--cp-green-dark)}
 .marks-list li{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px dashed var(--cp-line)}
 .marks-list li b{color:var(--cp-ink)}.marks-list li b.auto{color:var(--cp-sub);font-weight:600}
 .status div{background:#f3f6f4}.status .marks-stat{grid-column:1/-1;background:var(--cp-green-soft)}
+
+/* ---------- Mark by question: one page to mark the whole class ---------- */
+.seg-tabs{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--cp-line);border-radius:14px;background:#f3f6f4}
+.seg-tabs a{padding:7px 14px;border-radius:10px;color:var(--cp-sub);text-decoration:none;font-weight:600;font-size:.92rem}
+.seg-tabs a[aria-selected="true"]{background:#fff;color:var(--cp-ink);box-shadow:0 1px 2px #10281814}
+.mark-q{padding:14px 16px;margin:14px 0}
+.mark-q header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.mark-q header .num{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--cp-green);color:#fff;font-weight:700}
+.mark-q header small{display:block}
+.mark-table{width:100%;border-collapse:collapse}
+.mark-table th,.mark-table td{padding:8px 10px;border-bottom:1px solid var(--cp-line);text-align:start;vertical-align:middle}
+.mark-table thead th{font-size:.75rem;color:var(--cp-sub);text-transform:uppercase;letter-spacing:.04em}
+.mark-table td.ans{max-width:520px;font-size:1rem}
+.mark-table td.ans[dir]{font-family:"SBL Hebrew","Frank Ruhl Libre","Times New Roman",serif;font-size:1.15rem}
+.mark-table tr.needs{background:#fffbeb}
+.mark-table td.pts{white-space:nowrap}.mark-table td.pts input{width:76px;text-align:center}
+.mark-table td.quick{white-space:nowrap}.mark-table td.quick .btn{min-width:38px;padding:0 8px}
+.mark-table [data-mark]{width:90px;text-align:center}
+.mark-totals{border-color:#bcdcc8}

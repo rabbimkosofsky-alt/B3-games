@@ -18,6 +18,7 @@ const routes = {
   whiteboard: () => import("./views/builder.mjs"),
   assign: () => import("./views/assign.mjs"),
   given: () => import("./views/given.mjs"),
+  mark: () => import("./views/mark.mjs"),
   work: () => import("./views/work.mjs"),
   texts: () => import("./text-view.mjs"),
   templates: () => import("./workflow.mjs"),

@@ -15,7 +15,7 @@ export default async function given(ctx, root) {
     root.innerHTML = `
       <nav class="crumbs"><a href="#/library${d.assignment.folder_id ? "/" + esc(d.assignment.folder_id) : ""}">Library</a> › <span>Student work</span></nav>
       <div class="row between wrap"><h1><span aria-hidden="true">${SOURCE_ICONS[d.assignment.source?.kind] ?? "📝"}</span> ${esc(d.assignment.title)}</h1>
-        ${ctx.readOnly ? "" : `<a class="btn ghost" href="#/edit/${esc(d.assignment.id)}">Open assignment</a>`}</div>
+        <div class="row wrap"><div class="seg-tabs" role="tablist"><a href="#/given/${esc(d.given.id)}" role="tab" aria-selected="true">By student</a><a href="#/mark/${esc(d.given.id)}" role="tab" data-mark-all>Mark by question</a></div>${ctx.readOnly ? "" : `<a class="btn ghost" href="#/edit/${esc(d.assignment.id)}">Open assignment</a>`}</div></div>
       <p class="muted">${esc(d.class.name)} · assigned ${esc(fmtDateTime(d.given.assigned_at))} · ${esc(dueLabel(d.given.due_at))}</p>
       <div class="stats-row"><div class="stat"><strong>${done}/${d.rows.length}</strong><span>completed</span></div>
         <div class="stat"><strong>${d.rows.filter(r => r.submission?.status === "turned_in").length}</strong><span>to review</span></div>
