@@ -92,7 +92,7 @@ test('connection: the student pings every 4 seconds and shows Reconnecting… or
   assert.match(share, /if\(!conn\.open\|\|age>12000\)showConn\('reconnecting'\);\s*else if\(rtt>2000\|\|age>7000\)showConn\('weak'\)/);
   assert.match(share, /connPill\.textContent='Weak connection'/);
   assert.match(share, /stuck\?connAdvice\(\)/, 'a stuck sign gives a reason and what to do');
-  assert.match(share, /connTick=later\([^;]*3000\);connTick\?\.unref\?\.\(\)/, 'the sign\'s refresh timer never keeps a test process alive');
+  assert.match(share, /connTick=later\([\s\S]*?,3000\);connTick\?\.unref\?\.\(\)/, 'the sign\'s refresh timer never keeps a test process alive');
   // Boys never read technical words: the full text stays in the console for support only.
   const advice = share.slice(share.indexOf('function connAdvice'), share.indexOf('function showConn'));
   const friendly = share.slice(share.indexOf('function friendlyLink'), share.indexOf('function classLink'));
