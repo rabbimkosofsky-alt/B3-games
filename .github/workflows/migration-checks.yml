@@ -14,12 +14,19 @@ permissions:
 jobs:
   access-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A normal run takes about 5 minutes. Every step below has its own tight
+    # timeout so a stuck test fails fast and by name instead of silently
+    # eating the whole job limit.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/functions/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,6 +36,7 @@ jobs:
       - name: Install backend emulator dependencies
         run: npm ci --prefix backend/functions --ignore-scripts
       - name: Run Firebase Realtime Database and Storage security tests in the emulator
+        timeout-minutes: 5
         env:
           B3_RUN_RTDB_EMULATOR_TESTS: '1'
           B3_RUN_STORAGE_EMULATOR_TESTS: '1'
@@ -39,21 +47,28 @@ jobs:
       - name: Install Playwright Chromium for browser regression tests
         run: npx playwright install chromium
       - name: Run class, teacher role, and backend regression tests
+        timeout-minutes: 8
         # These two legacy files use Playwright Test and target the hosted site;
         # the Playwright workflow owns browser execution. Keep Node's runner on
         # actual node:test files instead of invoking test() outside its runner.
+        # --test-timeout fails a hung test by name after 3 minutes (the whole
+        # suite takes ~75 s); --test-force-exit ends the run even if a test
+        # leaves a server, timer or browser open.
         run: |
           mapfile -t node_tests < <(find tests -maxdepth 1 -name '*.test.cjs' ! -name 'auth-check.test.cjs' ! -name 'firebase-bandwidth.test.cjs' -print)
-          node --test "${node_tests[@]}"
+          node --test --test-timeout=180000 --test-force-exit "${node_tests[@]}"
       - name: Run synthetic multi-teacher and Weekly Quiz multi-assignment browser journeys with local emulators
+        timeout-minutes: 8
         env:
           B3_RUN_RTDB_EMULATOR_TESTS: '1'
           FIREBASE_DATABASE_EMULATOR_PORT: '19100'
           JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
         run: npx firebase emulators:exec --project demo-ftt-readiness --config firebase.security-test.json --only auth,database,storage,functions "npx playwright test e2e/firebase-auth-emulator.spec.ts e2e/synthetic-multiteacher-classroom.spec.ts e2e/weekly-quiz-multi-assignments.spec.ts --project=chromium --workers=1"
       - name: Test Classroom Pointer whiteboards and screen sharing
+        timeout-minutes: 5
         run: npx playwright test e2e/class-pointer-teacher-workspace.spec.ts --project=chromium
       - name: Validate migrated frontend and backend JavaScript
+        timeout-minutes: 4
         run: |
           node --check site-settings.js
           node --check game-gate.js
@@ -63,7 +78,8 @@ jobs:
           node --check backend/functions/yiddish-service/core.cjs
           node --check backend/functions/teacher-claim.js
           node --check backend/functions/student-management.js
-          find backend/functions -type f \( -name "*.js" -o -name "*.cjs" \) -exec node --check {} \;
+          # Skip node_modules (thousands of dependency files); check four at a time.
+          find backend/functions -type f \( -name "*.js" -o -name "*.cjs" \) -not -path "*/node_modules/*" -print0 | xargs -0 -n1 -P4 node --check
       - name: Upload synthetic browser evidence
         if: always()
         uses: actions/upload-artifact@v4
