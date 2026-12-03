@@ -77,7 +77,32 @@
     loadQuestions(list){if(isTeacher&&T.lesson)loadSaved(list)}
   });
   // The Classroom turns the questions into an assignment (classroom-assign.js): every question with its answer.
-  if(isTeacher)window.ClassPointerQuestions={list:()=>T.lesson?T.questions.map(q=>({...Q.forFile(q),ready:!!q.ready})):[]};
+  if(isTeacher)window.ClassPointerQuestions={list:()=>T.lesson?T.questions.map(q=>({...Q.forFile(q),ready:!!q.ready})):[],status:()=>classStatus()};
+  // How each boy is doing on the questions asked, for Student Screens (student-screens-glow.js) and the class strip:
+  // red: has not started (no answer yet); purple: started, nothing new for 2 minutes and a question still open and
+  // unanswered; orange: an answer is wrong. Red comes before purple, purple before orange. pct: his score on the asked
+  // questions (right 1, partly right ½), as a whole number.
+  const IDLE_MS=120000;
+  function classStatus(now=Date.now()){
+    const asked=T.lesson?T.questions.filter(q=>!q.ready):[],out=[];
+    if(!asked.length)return out;
+    for(const m of students()){
+      const key=keyOf(m);if(!key)continue;
+      let answered=0,wrong=0,points=0,openGap=false;
+      for(const q of asked){
+        const a=T.answers.get(q.id)?.get(key),tm=T.marks.get(q.id)?.get(key);
+        if(!a){if(q.open)openGap=true;continue}
+        answered++;
+        const ok=q.kind==='typed'?(tm==='right'?true:tm==='wrong'?false:null):Q.check(q,a.answer);
+        if(ok===false)wrong++;
+        points+=ok===true?1:q.kind==='typed'&&tm==='half'?0.5:0;
+      }
+      const last=T.activity.get(key)||0;
+      const state=!answered?'red':openGap&&now-last>=IDLE_MS?'purple':wrong?'orange':'';
+      out.push({key,name:m.name||'',state,pct:Math.round(100*points/asked.length),answered,asked:asked.length});
+    }
+    return out;
+  }
   // "2 open · 3 asked · 4 ready": asked questions, and the ones prepared before class (students do not see those yet).
   function summary(){
     const asked=T.questions.filter(q=>!q.ready),ready=T.questions.length-asked.length,open=asked.filter(q=>q.open).length,out=[];
@@ -134,12 +159,12 @@
   }
 
   // ---------- teacher ----------
-  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[]};
+  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[],activity:new Map()};
   // answers: qid -> Map(studentKey -> {answer, name, color})
   function lessonChanged(info){
     if(!isTeacher)return;
     if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
-    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],past:[]});anchor=null;
+    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],past:[],activity:new Map()});anchor=null;
     if(!info){$('cpQPanel')?.remove();publish();return}
     if($('cpQPanel'))renderCard();
     TX.refresh?.();publish();
@@ -163,6 +188,7 @@
     if(a===undefined){sendTo(member);return true}
     if(!T.answers.has(q.id))T.answers.set(q.id,new Map());
     const empty=Array.isArray(a)?!a.length:!a;
+    T.activity.set(key,Date.now());
     if(empty)T.answers.get(q.id).delete(key);else T.answers.get(q.id).set(key,{answer:a,name:member.name||'',color:member.color||'#2563eb'});
     // A student's answer that is on the board follows his changes.
     for(const b of T.board)if(b.key===key&&b.qid===q.id){if(q.kind==='select')b.ids=empty?[]:a;else b.spans=empty?[]:a}

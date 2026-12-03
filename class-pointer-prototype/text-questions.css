@@ -157,3 +157,21 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-sortcols button.on{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
 .cp-q-order li.right,.cp-q-sortrow.right{border-color:#16a34a;background:#ecfdf3}
 .cp-q-order li.wrong,.cp-q-sortrow.wrong{border-color:#dc2626;background:#fef2f2}
+/* How each boy is doing (student-screens-glow.js): Student Screens tiles and the strip in the questions card.
+   Red: has not started. Purple: no answer for 2 minutes. Orange: a wrong answer. */
+.board-tile[data-cp-glow]{transition:box-shadow .3s}
+.board-tile[data-cp-glow="red"]{box-shadow:0 0 0 3px #dc2626,0 0 22px 4px #dc2626a6!important}
+.board-tile[data-cp-glow="purple"]{box-shadow:0 0 0 3px #7c3aed,0 0 22px 4px #7c3aeda6!important}
+.board-tile[data-cp-glow="orange"]{box-shadow:0 0 0 3px #ea580c,0 0 22px 4px #ea580ca6!important}
+.board-tile .cp-tile-pct{position:absolute;top:6px;right:6px;z-index:3;padding:2px 8px;border-radius:99px;background:#fffffff0;color:#1d2a23;font:700 13px system-ui,sans-serif;box-shadow:0 1px 4px #0003;pointer-events:none}
+.cp-q-class{margin:0 0 12px;padding:8px 10px;border:1px solid #e3ebe6;border-radius:12px;background:#fbfdfc}
+.cp-q-class-sum{margin:0 0 6px;font-size:13px;color:#4b5d53;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.cp-q-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 2px 0 4px}
+.cp-q-dot.red{background:#dc2626}.cp-q-dot.purple{background:#7c3aed}.cp-q-dot.orange{background:#ea580c}
+.cp-q-class ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.cp-q-class li{display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:99px;border:2px solid #d6dfd9;background:#fff;font-size:13px}
+.cp-q-class li b{font-size:12px;color:#24603d}
+.cp-q-class li.red{border-color:#dc2626}.cp-q-class li.purple{border-color:#7c3aed}.cp-q-class li.orange{border-color:#ea580c}
+/* The kinds of question: seven or eight of them wrap onto a second row instead of running off the card. */
+.cp-q-panel .cp-q-compose .cp-seg{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.cp-q-panel .cp-q-compose .cp-seg span{font-size:13px;padding:7px 6px;line-height:1.25}

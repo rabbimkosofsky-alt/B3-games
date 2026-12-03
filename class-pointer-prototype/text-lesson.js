@@ -191,7 +191,9 @@
       else if(lesson)stop();
     });
     document.addEventListener('classpointer:roster',()=>{if(lesson)renderPanel()});
-    setInterval(()=>{if(lesson&&view.on&&!frame())stop()},1500);
+    // The page is gone: the text was closed. Not while it is only set aside (Student Screens): Resume presenting brings
+    // the same text back, and its questions and answers are kept meanwhile.
+    setInterval(()=>{if(lesson&&view.on&&!frame()&&!window.ClassPointerPdf?.hasHeld?.())stop()},1500);
   }
   function notifyLesson(){const info=lessonInfo();for(const h of hooks)try{h.lessonChanged?.(info)}catch(error){console.error(error)}}
   function lessonInfo(){return lesson?{key:lesson.key,kind:lesson.kind,title:lesson.title,heTitle:lesson.heTitle,segments:lesson.segments,choice:lesson.choice||null,translation:lesson.translation,order:T.allIds?T.allIds(lesson):lesson.segments.flatMap((s,i)=>T.words(s.he).map((_,k)=>T.wordId(i,k)))}:null}
