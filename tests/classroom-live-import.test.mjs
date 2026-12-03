@@ -113,3 +113,13 @@ test("Amdat becomes the Classroom's Amdat with the same rows", () => {
   assert.deepEqual(items[0].config.rows, [{label: "בית שמאי"}, {label: "בית הלל"}]);
   assert.equal(items[0].key.cells.length, 2);
 });
+
+test("Match translations becomes the Classroom's Match translations", async () => {
+  await import("../classroom/worktypes/advanced.mjs");
+  const q = {id: "m1", kind: "match", prompt: "Match", words: [{id: "w1", ids: ["0:0"]}, {id: "w2", ids: ["1:0", "1:1"]}], options: [{id: "oa", text: "and he said"}, {id: "ob", text: "throw it"}], key: {w1: "oa", w2: "ob"}};
+  const {items} = liveToItems({lesson, text: shemos4, questions: [q]});
+  assert.equal(items[0].type, "match_translations");
+  assert.deepEqual(items[0].key.pairs.map(p => [p.word, p.label]), [["2:0", "and he said"], ["3:0", "throw it"]]);
+  assert.equal(items[0].config.options.length, 2);
+  assert.equal(gradeItem(items[0], {matches: {"2:0": "oa", "3:0": "ob"}}).earned, 2);
+});

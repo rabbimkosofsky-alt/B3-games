@@ -6,8 +6,9 @@
 //   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
 //   quote  → "Quote and narration", mark → "Mark words" (highlight),
 //   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
+//   match  → "Match translations",
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
-import {words, bare} from "./texts.mjs";
+import {words, bare, joinWords} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
 import {syncActivity} from "./worktypes/activities.mjs";
 
@@ -66,6 +67,13 @@ export function liveToItems({lesson, questions, text}) {
       if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
       const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
       items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    } else if (q.kind === "match") {
+      // Match translations: each word (its first word id, and the Hebrew of all its words) with its translation.
+      const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
+      const pairs = (q.words ?? []).map(w => ({ids: mapAll(w.ids), opt: (q.options ?? []).find(o => o.id === q.key?.[w.id])}));
+      if (pairs.some(p => !p.ids || !p.opt)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push(syncConfig({id, type: "match_translations", prompt: q.prompt, config: {},
+        key: {pairs: pairs.map(p => ({word: p.ids[0], text: joinWords(p.ids.map(textOf)), option: p.opt.id, label: p.opt.text}))}}, textOf));
     } else if (q.kind === "amdat") {
       // Amdat: the same rows (who says it); the teacher can add the answers in the Classroom.
       const rows = (q.rows ?? []).map(label => ({label}));

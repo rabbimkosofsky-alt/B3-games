@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -204,4 +204,23 @@ test('Amdat (Mishnayos only): the rows are who says it; each boy writes מקרה
   assert.deepEqual(Q.cleanSaved([Q.forFile(a)], {textKind: 'mishna'})[0].rows, a.rows);
   assert.equal(Q.cleanSaved([Q.forFile(a)], {textKind: 'chumash'}).length, 0);
   assert.deepEqual(Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents(a)]}).questions[0].rows, a.rows);
+});
+
+test('Match translations: words on the text, each matched to its translation (mixed up for the boys)', () => {
+  const m = Q.makeQuestion('match', {prompt: '', pairs: [{ids: ['0:1'], text: 'answered'}, {ids: ['0:2', '0:3'], text: 'and said'}, {ids: ['9:9'], text: 'nothing'}, {ids: ['1:0'], text: 'answered'}]}, {order});
+  assert.equal(m.prompt, 'Match each word to its translation.');
+  assert.deepEqual(m.words, [{id: 'w1', ids: ['0:1']}, {id: 'w2', ids: ['0:2', '0:3']}], 'words not in the text and repeated translations are left out');
+  assert.equal(m.options.length, 2);
+  assert.equal(Q.makeQuestion('match', {pairs: [{ids: ['0:1'], text: 'a'}]}, {order}), null, 'two at least');
+  const st = Q.forStudents(m);
+  assert.ok(!('key' in st) && st.options.length === 2 && st.words.length === 2);
+  const right = {w1: m.key.w1, w2: m.key.w2};
+  assert.equal(Q.check(m, right), true);
+  assert.equal(Q.check(m, {w1: m.key.w2, w2: m.key.w1}), false);
+  assert.deepEqual(Q.cleanAnswer(m, {w1: m.key.w1, w9: m.key.w2, w2: 'o-nope'}), {w1: m.key.w1});
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(m)])), {known: new Set(order)});
+  assert.deepEqual(back[0].key, m.key);
+  const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...m, shown: true})], mine: {[m.id]: right}});
+  assert.deepEqual(s.questions[0].key, m.key);
+  assert.deepEqual(s.mine[m.id], right);
 });

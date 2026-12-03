@@ -123,6 +123,7 @@
   function pickWord(id){
     if(isTeacher){
       const m=T.mode;
+      if(m.type==='pair')return rangeTap(id,(a,b)=>{T.draftPair={ids:Q.rangeIds(T.order,a,b)};T.mode=null;renderComposer();refreshMarks();repaint();$('cpQPanel')?.querySelector('[data-q="pair-text"]')?.focus()});
       if(m.type==='quote')return rangeTap(id,(a,b)=>{T.draftQuote=Q.rangeIds(T.order,a,b);T.mode=null;renderComposer();refreshMarks();repaint()});
       const q=T.questions.find(x=>x.id===m.qid);if(!q)return;
       if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,T.order,a,b);changed()});
@@ -146,10 +147,12 @@
         if(isSpan(q)&&(q.shown||T.mode?.qid===q.id))parts(q.key);
       }
       if(T.draftQuote.length)add(T.draftQuote,'#2563eb','quote');
+      if(T.kind==='match'){for(const p of T.draftPairs)add(p.ids,'#0e7490','anchor');if(T.draftPair?.ids?.length)add(T.draftPair.ids,'#2563eb','quote')}
       for(const b of T.board)add(b.ids,b.color,'board'),parts(b.spans);
     }else{
       for(const q of S.questions){
         if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
+        if(q.kind==='match'&&q.open)for(const w of q.words)add(w.ids,q.color,'anchor');
         if(q.kind==='select'){add(S.mine[q.id],q.color,'sel');if(q.shown)add(q.key,'#16a34a','key')}
         if(isSpan(q)){parts(S.mine[q.id]);if(q.shown)(q.key||[]).forEach(s=>add(s.ids,'#16a34a','key'))}
       }
@@ -159,12 +162,12 @@
   }
 
   // ---------- teacher ----------
-  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],kind:'select',past:[],activity:new Map()};
+  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],draftPairs:[],draftPair:null,kind:'select',past:[],activity:new Map()};
   // answers: qid -> Map(studentKey -> {answer, name, color})
   function lessonChanged(info){
     if(!isTeacher)return;
     if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
-    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],past:[],activity:new Map()});anchor=null;
+    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],draftPairs:[],draftPair:null,past:[],activity:new Map()});anchor=null;
     if(!info){$('cpQPanel')?.remove();publish();return}
     if($('cpQPanel'))renderCard();
     TX.refresh?.();publish();
@@ -240,6 +243,14 @@
     }
     if(T.kind==='quote')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark what is said (the quote) and the narration." aria-label="The question"></textarea><p class="helper">Each boy picks Quote or Narration and taps the first and last word of that part. You can mark the answer yourself.</p>';
     if(T.kind==='mark')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Mark the words Hashem says to Moshe" aria-label="The question"></textarea><p class="helper">Each boy taps the first and last word of what fits, as many times as he needs. You can mark the answer yourself.</p>';
+    if(T.kind==='match'){
+      const pick=T.mode?.type==='pair';
+      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Match each word to its translation." aria-label="The question"></textarea>'
+        +'<p class="helper">Choose a word on the text (tap it, or tap the first and last word of a few), write its translation and press Add. Two to eight.</p>'
+        +'<button type="button" data-q="pick-pair" class="'+(pick?'on':'')+'">'+(pick?'Tap the first word, then the last…':T.draftPair?.ids?.length?'Choose other words':'Choose words on the text')+'</button>'
+        +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="Its translation" aria-label="Its translation"><button type="button" data-q="pair-add">Add</button></div>':'')
+        +(T.draftPairs.length?'<ul class="cp-q-pairs">'+T.draftPairs.map((p,i)=>'<li><span dir="rtl" lang="he">'+esc(wordsText(p.ids,8))+'</span> → <span dir="auto">'+esc(p.text)+'</span><button type="button" data-q="pair-x" data-i="'+i+'" aria-label="Take this one out">✕</button></li>').join('')+'</ul>':'');
+    }
     if(T.kind==='amdat')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Fill in the amdat table." aria-label="The question"></textarea>'
       +'<textarea data-q="rows" rows="3" maxlength="300" dir="auto" placeholder="Who says it (אומר), one on each line, e.g. בית שמאי" aria-label="The rows: who says it, one on each line"></textarea><p class="helper">Each boy writes the מקרה, דין and טעם of every row. You mark each boy’s table.</p>';
     if(T.kind==='teichen')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Write the teichen of each line." aria-label="The question"></textarea><p class="helper">Each boy gets a box for every line of the text, as the lines are now (Change the lines in the Text panel first if you want them shorter). You mark each boy’s teichen.</p>';
@@ -259,6 +270,7 @@
     if(a==null)return '';
     if(q.kind==='select')return wordsText(a);
     if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
+    if(q.kind==='match'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(w=>a[w]===k[w]).length;return n+' of '+q.words.length+' matched · '+good+' right'}
     if(q.kind==='amdat'){const n=Object.keys(a).length;return n+' of '+(q.rows.length*3)+' boxes'+(n?': '+Object.keys(a).sort().slice(0,3).map(k=>a[k]).join(' / ')+(n>3?' …':''):'')}
     if(q.kind==='teichen'){const n=Object.keys(a).length;return n+' of '+q.lines.length+' lines'+(n?': '+Object.keys(a).sort((x,y)=>x-y).slice(0,3).map(i=>a[i]).join(' / ')+(n>3?' …':''):'')}
     if(q.kind==='order')return a.map(id=>q.items.find(x=>x.id===id)?.text||'').join(' → ');
@@ -279,7 +291,7 @@
         const tm=Q.MARKED_KINDS.includes(q.kind)?T.marks.get(q.id)?.get(key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
         const markBtns=Q.MARKED_KINDS.includes(q.kind)&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
-          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
           +(Q.MARKED_KINDS.includes(q.kind)?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=activityKey(q)||(q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
@@ -308,6 +320,7 @@
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   // Put in order / Sort into columns: the teacher's answer, for the teacher only (until Show the answer).
   function activityKey(q){
+    if(q.kind==='match')return '<div class="cp-q-key">'+q.words.map(w=>'<p><span dir="rtl" lang="he">'+esc(wordsText(w.ids,8))+'</span> → <span dir="auto">'+esc(q.options.find(o=>o.id===q.key[w.id])?.text||'')+'</span></p>').join('')+'</div>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
     if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='order')return '<p class="cp-q-key">Right order: <span dir="auto">'+q.key.map(id=>esc(q.items.find(x=>x.id===id)?.text||'')).join(' → ')+'</span></p>';
@@ -315,7 +328,7 @@
     return '';
   }
   function keyText(q){
-    if(q.kind==='order'||q.kind==='sort')return activityKey(q);
+    if(q.kind==='order'||q.kind==='sort'||q.kind==='match')return activityKey(q);
     if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
     return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
@@ -343,6 +356,9 @@
     if(what==='pick-quote'){T.mode=T.mode?.type==='quote'?null:{type:'quote'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='ask')return ask();
     if(what==='keep')return ask(true);
+    if(what==='pick-pair'){T.mode=T.mode?.type==='pair'?null:{type:'pair'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
+    if(what==='pair-add'){const inp=$('cpQPanel').querySelector('[data-q="pair-text"]'),text=inp?.value.trim();if(!T.draftPair?.ids?.length||!text){inp?.focus();return}if(T.draftPairs.length>=Q.LIMITS.pairs)return;T.draftPairs.push({ids:T.draftPair.ids,text});T.draftPair=null;renderComposer();refreshMarks();repaint();return}
+    if(what==='pair-x'){T.draftPairs.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='assign'){window.ClassPointerAssign?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
@@ -375,14 +391,15 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
-    if(!q){err.textContent=T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
+    if(!q){err.textContent=T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
     if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
     if(keep){q.ready=true;q.open=false}
     T.questions.push(q);
     if(q.kind==='who'){T.past.push({who:q.who,toWhom:q.toWhom});T.draftQuote=[]}
-    if(T.mode?.type==='quote')T.mode=null;
+    if(T.mode?.type==='quote'||T.mode?.type==='pair')T.mode=null;
+    if(q.kind==='match'){T.draftPairs=[];T.draftPair=null}
     box.querySelectorAll('textarea,input').forEach(i=>{i.value=''});
     renderComposer();changed();
     B.status(keep?'Kept in Ready to ask. The class does not see it until you press Ask now.':'Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.');
@@ -467,7 +484,7 @@
   }
   let lastH=0;addEventListener('resize',()=>{if(!isTeacher&&$('cpQuestions')&&!$('cpQuestions').hidden&&innerHeight!==lastH){lastH=innerHeight;layoutPane()}});
   // A teichen's Hebrew lines are written from the page: when the card came before the page, they are filled in once it is there.
-  function fillLines(){if(!TX.inner()?.querySelector('.w[data-w]'))return;for(const td of pane().querySelectorAll('.cp-q-teichen td.he[data-ids]'))if(!td.textContent.trim())td.textContent=wordsText(td.dataset.ids.split(' '),40)}
+  function fillLines(){if(!TX.inner()?.querySelector('.w[data-w]'))return;for(const td of pane().querySelectorAll('.cp-q-teichen td.he[data-ids], .cp-q-match .he[data-ids]'))if(!td.textContent.trim())td.textContent=wordsText(td.dataset.ids.split(' '),40)}
   function renderStudentCards(){
     const box=pane().querySelector('.cp-q-cards');
     const ids=S.questions.map(q=>q.id).join(',');
@@ -520,6 +537,12 @@
         +(q.open?'<button type="button" data-a="up" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'>↑</button><button type="button" data-a="down" data-i="'+i+'" aria-label="Move down"'+(i===cur.length-1?' disabled':'')+'>↓</button>':'')+'</li>').join('')+'</ol>'
         +(key?'<p class="cp-q-key">'+(Q.check(q,cur)?'<b class="cp-q-ok">✓ The right order.</b>':'Green: in the right place.')+'</p>':'');
     }
+    if(q.kind==='match'){
+      const mine=a&&typeof a==='object'?a:{},key=q.shown?q.key||{}:null;
+      h+='<div class="cp-q-match">'+q.words.map(w=>'<label class="cp-q-matchrow'+(key&&mine[w.id]?(mine[w.id]===key[w.id]?' right':' wrong'):'')+'"><span class="he" dir="rtl" lang="he" data-ids="'+esc(w.ids.join(' '))+'">'+esc(wordsText(w.ids,8))+'</span>'
+        +'<select data-a="match" data-w="'+w.id+'"'+(q.open?'':' disabled')+'><option value="">Choose…</option>'+q.options.map(o=>'<option value="'+o.id+'"'+(mine[w.id]===o.id?' selected':'')+'>'+esc(o.text)+'</option>').join('')+'</select></label>').join('')+'</div>'
+        +(key?'<p class="cp-q-key">'+(Q.check(q,mine)?'<b class="cp-q-ok">✓ All right.</b>':'Green: right. Red: another translation.')+'</p>':'');
+    }
     if(q.kind==='sort'){
       const mine=a&&typeof a==='object'?a:{},key=q.shown?q.key||{}:null;
       h+='<div class="cp-q-sort">'+q.items.map(it=>'<div class="cp-q-sortrow'+(key&&mine[it.id]?(mine[it.id]===key[it.id]?' right':' wrong'):'')+'"><span dir="auto">'+esc(it.text)+'</span><span class="cp-q-sortcols">'
@@ -553,6 +576,7 @@
   function onPaneChange(event){
     const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
     if(q.kind==='who'&&t.type==='radio')answer(q,t.value);
+    if(q.kind==='match'&&t.dataset.a==='match'){const m={...(S.mine[q.id]||{})};if(t.value)m[t.dataset.w]=t.value;else delete m[t.dataset.w];answer(q,m)}
   }
   function onPaneInput(event){
     const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;

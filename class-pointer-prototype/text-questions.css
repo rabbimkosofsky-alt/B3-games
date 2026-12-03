@@ -187,3 +187,16 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-amdat thead small{display:block;font-size:11px;font-weight:500;color:#66756d}
 .cp-q-amdat tbody th{background:#fbfdfc;font-size:15px}
 .cp-q-amdat textarea{resize:vertical;width:100%;box-sizing:border-box;padding:5px 6px;border:1px solid #d6dfd9;border-radius:8px;font:inherit}
+/* Match translations: the teacher's word list, and a choice of translation for each word on a boy's screen. */
+.cp-q-panel .cp-q-pairnew{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;margin:6px 0}
+.cp-q-panel .cp-q-pairnew span{font-size:17px}
+.cp-q-panel .cp-q-pairnew input{font:inherit;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;min-width:0}
+.cp-q-pairs{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px;font-size:14px}
+.cp-q-pairs li{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #e3ebe6;border-radius:8px}
+.cp-q-pairs li span[lang=he]{font-size:16px}
+.cp-q-pairs li button{margin-inline-start:auto;border:0;background:none;cursor:pointer}
+.cp-q-match{display:grid;gap:6px;margin:6px 0}
+.cp-q-matchrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:10px;background:#fff}
+.cp-q-matchrow .he{flex:1;font-size:18px}
+.cp-q-matchrow select{font:inherit;padding:5px 6px;border:1px solid #d6dfd9;border-radius:8px;max-width:60%}
+.cp-q-matchrow.right{border-color:#16a34a;background:#ecfdf3}.cp-q-matchrow.wrong{border-color:#dc2626;background:#fef2f2}
