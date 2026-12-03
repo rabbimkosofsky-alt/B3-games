@@ -1,11 +1,11 @@
 // Additional activities in the browser: timeline, family tree, sequence of events, categorizer.
-import {esc} from "../ui.mjs";
+import {esc, SOURCE_ICONS} from "../ui.mjs";
 import {TYPES} from "./core.mjs";
 import {extraTypes, extraDefaults, extraEditors, extraViews, syncHooks} from "./ui.mjs";
 import {ACTIVITY_TYPES, syncActivity, sortTimeline, buildTree} from "./activities.mjs";
 import {sourceChoices} from "../views/builder.mjs";
 
-sourceChoices.push({kind: "none", icon: "🧩", label: "No material", hint: "Only questions or activities", choose: async () => ({kind: "none"})});
+sourceChoices.push({kind: "none", icon: SOURCE_ICONS.none, label: "No material", hint: "Only questions or activities", choose: async () => ({kind: "none"})});
 
 Object.assign(extraTypes, ACTIVITY_TYPES);
 Object.assign(TYPES, ACTIVITY_TYPES);

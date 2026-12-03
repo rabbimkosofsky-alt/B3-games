@@ -197,3 +197,45 @@ label.pill.material-toggle{display:inline-flex;width:auto}label.pill.material-to
 .choice-opt:has(input:checked){border-color:#2f7d4f;background:#eef6f1}
 .choice-opt.right{border-color:#16a34a;background:#ecfdf3}.choice-opt.wrong{border-color:#dc2626;background:#fef2f2}
 .choice-opt .key{color:#15803d;font-weight:600}
+
+/* ---------- Tiles: Recently assigned (teacher) and My assignments (student), like the whiteboard's cards ---------- */
+.recent-list.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.recent.recent-tile{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:16px;min-height:190px;border-radius:20px;transition:box-shadow .15s,border-color .15s,transform .15s}
+.recent.recent-tile:hover{border-color:#bcdcc8;box-shadow:0 1px 2px #1028180d,0 16px 36px #1028181c;transform:translateY(-1px)}
+.recent.recent-tile:focus-visible{outline:2px solid var(--cp-green);outline-offset:2px}
+.recent.recent-tile .tile-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}
+.recent.recent-tile strong{font-size:16px;line-height:1.3;color:var(--cp-ink)}
+.recent.recent-tile small{color:var(--cp-sub);font-size:13px}
+.recent.recent-tile .tile-progress{margin-top:auto;padding-top:12px;display:grid;gap:6px;font-size:13px;color:var(--cp-sub)}
+.recent.recent-tile .tile-progress b{color:var(--cp-ink)}
+.recent.recent-tile .bar{display:block;height:6px;border-radius:99px;background:#e6ece8;overflow:hidden}
+.recent.recent-tile .bar>span{display:block;height:100%;border-radius:99px;background:var(--cp-green)}
+
+/* ---------- Headings in sentence case, as on the whiteboard ---------- */
+h2.sub{text-transform:none;letter-spacing:0;font-size:16px;font-weight:700;color:var(--cp-ink);margin:1.4rem 0 .7rem}
+
+/* ---------- Line icons in small buttons and the token chip ---------- */
+.btn.small svg.ln{width:17px;height:17px;color:var(--cp-green-dark)}
+.chip.tokens{display:inline-flex;align-items:center;gap:5px;background:#fff7d6;color:#7a5b00}
+.chip.tokens svg.ln{width:16px;height:16px}
+.folder.card{gap:12px}
+.folder.card>a{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.folder-icon{display:inline-grid;place-items:center;color:var(--cp-green-dark)}
+.folder-icon svg{width:20px;height:20px}
+.folders{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.folder.card>a{overflow-wrap:anywhere}
+.folder.card .row{flex:none;gap:6px}
+
+/* ---------- The assignment page's drawing toolbar: the whiteboard's icons, in one color ---------- */
+body #fttAnnotate .fa-tool .fa-ico svg{width:24px;height:24px}
+body #fttAnnotate svg [stroke]:not([stroke="none"]){stroke:currentColor}
+body #fttAnnotate svg [fill]:not([fill="none"]){fill:currentColor;fill-opacity:.14}
+body #fttAnnotate .fa-small .fa-ai svg{width:16px;height:16px;color:var(--cp-green-dark)}
+body #fttAnnotate .fa-tool[aria-pressed="true"] .fa-ico svg{color:#fff}
+/* The kind of each question: a line icon beside its number */
+.kind-icon{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:var(--cp-green-soft);color:var(--cp-green-dark)}
+.kind-icon svg{width:19px;height:19px}
+/* Labels and table headings in sentence case, as on the whiteboard */
+.status dt,.roster thead th,.mark-table thead th,.flow-head,.flow-label{text-transform:none;letter-spacing:0}
+.roster thead th,.mark-table thead th{font-size:13px;font-weight:600;color:var(--cp-sub)}
+.status dt{font-size:12px}

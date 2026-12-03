@@ -35,6 +35,29 @@ function watchToolCursor() {
   hook();
 }
 
+// The whiteboard's icon set (../class-pointer-prototype/class-icons.js) on the tools, as on the live whiteboard.
+// The toolbar is vendored unchanged: a surface may give each tool its own icon (toolLabels), and Undo / Clear get theirs here.
+const TOOL_HELP = {
+  select: ["select", "Select", "Click a mark to pick it: drag to move it, drag a corner to resize it, click a color or a size."],
+  pointer: ["pointer", "Pointer", "Use the page normally: click, type and scroll."],
+  highlight: ["highlight", "Highlight", "Highlight over words."],
+  text: ["text", "Text", "Click where the text should go, then type."],
+  shape: ["shapes", "Shapes", "Drag to draw a rectangle, circle, line or arrow."],
+  eraser: ["eraser", "Eraser", "Drag over a mark to erase it."],
+  pen: ["pen", "Pen", "Draw freehand."]
+};
+function toolLabels() {
+  const I = window.ClassPointerIcons; if (!I?.pen) return undefined;
+  return Object.fromEntries(Object.entries(TOOL_HELP).filter(([, [icon]]) => I[icon]).map(([tool, [icon, name, help]]) => [tool, [I[icon], name, help]]));
+}
+function smallIcons() {
+  const I = window.ClassPointerIcons; if (!I?.undo) return;
+  for (const b of document.querySelectorAll("#fttAnnotate .fa-small")) {
+    const name = b.querySelector(".fa-al")?.textContent, ai = b.querySelector(".fa-ai"), icon = name === "Undo" ? I.undo : name === "Clear" ? I.clear : null;
+    if (ai && icon && ai.dataset.own !== name) { ai.innerHTML = icon; ai.dataset.own = name; }
+  }
+}
+
 export function attachMarkup(sheet, {items = [], editable = false, underlays = [], onChange, label = "Marking up the assignment", spotlight = true, viewport = null} = {}) {
   const A = window.FTTAnnotate;
   if (editable) watchToolCursor();
@@ -89,11 +112,13 @@ export function attachMarkup(sheet, {items = [], editable = false, underlays = [
       id: "classroom-sheet", idPrefix: "m", label: () => label, autoOpen: true, defaultTool: "pointer", maxItems: 600,
       rect: () => { const {v} = geo(); return {left: v.left, top: v.top, width: v.width, height: v.height}; },
       getItems: () => viewport ? current.map(toView) : current,
-      setItems(list) { current = viewport ? list.map(fromView) : list; onChange?.(current); }
+      setItems(list) { current = viewport ? list.map(fromView) : list; onChange?.(current); },
+      toolLabels: toolLabels()
     };
     A.setRole("student");
     A.push(surface);
     A.setReason("whiteboard", true);
+    smallIcons(); setTimeout(smallIcons, 300);
     // On a phone the open toolbar would cover the page: start as the pencil button; one tap opens it.
     if (window.innerWidth < 700) A.minimize?.();
     if (spotlight) A.setActions(() => [{id: "spotlight", icon: "🔦", label: spot ? "Spotlight on" : "Spotlight", title: "Dim the page around your pointer", primary: !!spot, onClick: toggleSpotlight}]);

@@ -1,7 +1,7 @@
 // Mark by question: one page to mark a whole class. For each question, every student's answer with its points (the
 // automatic score, which the teacher can change, or ✓ full / ✗ none); at the end each student's total, a mark and
 // "Return with mark". Each student's own page still works the same (the same points and marks).
-import {esc, $, $$, attempt, toast, statusChip} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, statusChip, kindIcon} from "../ui.mjs";
 import {STATUS_LABELS} from "../model.mjs";
 import {TYPES, gradeAll} from "../worktypes/core.mjs";
 import {wordList} from "../texts.mjs";
@@ -37,7 +37,7 @@ export default async function mark(ctx, root) {
       ${items.map((item, i) => {
         const possible = gradeAll([item], {}, {}).possible;
         return `<section class="card mark-q" data-item="${esc(item.id)}">
-          <header class="row wrap"><span class="num">${i + 1}</span><span aria-hidden="true">${TYPES[item.type]?.icon ?? ""}</span>
+          <header class="row wrap"><span class="num">${i + 1}</span>${kindIcon(item.type)}
             <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong><small class="muted">${esc(TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div></header>
           ${rows.length ? `<div class="table-wrap"><table class="mark-table"><thead><tr><th scope="col">Student</th><th scope="col">Answer</th><th scope="col">Points</th><th scope="col"><span class="sr">Full or none</span></th></tr></thead><tbody>
             ${rows.map(({student, submission: s}) => {

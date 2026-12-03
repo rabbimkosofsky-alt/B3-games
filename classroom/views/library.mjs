@@ -1,5 +1,5 @@
 // Library: the teacher's folders and subfolders, assignment thumbnails with status, and the way into student work.
-import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS, ICONS} from "../ui.mjs";
 import {folderChildren, folderPath, relativeTime, SOURCE_KINDS, STATUS_LABELS as STATUS_WORDS} from "../model.mjs";
 
 // Material opens on the live whiteboard (Class Pointer), with its Material card.
@@ -30,8 +30,8 @@ export default async function library(ctx, root) {
       <div class="row between wrap"><h1>${esc(here?.name ?? "Library")}</h1>
         ${ro ? "" : `<div class="row wrap"><button class="btn ghost" data-act="new-folder">＋ New folder</button><a class="btn primary" href="#/edit/new${folderId ? "?folder=" + esc(folderId) : ""}">＋ New assignment here</a></div>`}</div>
       ${kids.length ? `<h2 class="sub">Folders</h2><div class="folders">${kids.map(f => `
-        <div class="folder card"><a href="#/library/${esc(f.id)}"><span aria-hidden="true">📁</span> ${esc(f.name)}</a>
-          ${ro ? "" : `<span class="row"><button class="btn ghost small" data-act="rename" data-id="${esc(f.id)}" aria-label="Rename ${esc(f.name)}">✎</button><button class="btn ghost small" data-act="delete-folder" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">🗑</button></span>`}</div>`).join("")}</div>` : ""}
+        <div class="folder card"><a href="#/library/${esc(f.id)}"><span class="folder-icon" aria-hidden="true">${ICONS.folder}</span> ${esc(f.name)}</a>
+          ${ro ? "" : `<span class="row"><button class="btn ghost small" data-act="rename" data-id="${esc(f.id)}" aria-label="Rename ${esc(f.name)}" title="Rename">${ICONS.pencil}</button><button class="btn ghost small" data-act="delete-folder" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}" title="Delete">${ICONS.trash}</button></span>`}</div>`).join("")}</div>` : ""}
       <h2 class="sub">Assignments</h2>
       <div class="thumbs">${items.length ? items.map(({assignment: a, card, givens}) => `
         <article class="thumb card${a.material ? " is-material" : ""}" data-id="${esc(a.id)}">

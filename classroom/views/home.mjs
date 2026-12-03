@@ -1,6 +1,6 @@
 // Classroom home: four top options, Recently assigned, and the Student messages side panel.
 // Students get their own home: assignments for their class and a panel to message their teacher.
-import {esc, $, $$, attempt, toast, statusChip, SOURCE_ICONS, lineIcon} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, statusChip, SOURCE_ICONS, lineIcon, ICONS} from "../ui.mjs";
 import {STATUS_LABELS, dueLabel, relativeTime} from "../model.mjs";
 
 const OPTIONS = [
@@ -26,7 +26,7 @@ async function teacherHome(ctx, root) {
         <a class="option" href="#/${id}" data-option="${id}"><span class="opt-icon" aria-hidden="true">${icon}</span><strong>${label}</strong><small>${hint}</small></a>`).join("")}
     </nav>
     <div class="home-grid">
-      <section aria-labelledby="recent-title"><h2 id="recent-title">Recently assigned</h2><div id="recent" class="recent-list"></div></section>
+      <section aria-labelledby="recent-title"><h2 id="recent-title">Recently assigned</h2><div id="recent" class="recent-list tiles"></div></section>
       <aside id="messages" class="messages" aria-labelledby="msg-title">
         <div class="msg-head"><h2 id="msg-title">Student messages</h2><button type="button" class="btn ghost small msg-close" aria-label="Close messages">✕</button></div>
         <div id="msg-list"></div>
@@ -36,11 +36,12 @@ async function teacherHome(ctx, root) {
   async function drawRecent() {
     const rows = await data.recentlyAssigned(viewer, {teacherId: ctx.teacherId});
     $("#recent", root).innerHTML = rows.length ? rows.map(({given, assignment, class: c, stats}) => `
-      <a class="recent card" href="#/given/${esc(given.id)}">
-        <span class="thumb-icon" aria-hidden="true">${SOURCE_ICONS[assignment.source?.kind] ?? "📝"}</span>
-        <span class="grow"><strong>${esc(assignment.title)}</strong>
-          <small>${esc(c.name)} · assigned ${relativeTime(given.assigned_at)} · ${esc(dueLabel(given.due_at))}</small></span>
-        <span class="counts"><b>${stats.completed}/${stats.total}</b><small>completed</small>${stats.toReview ? `<span class="chip warn">${stats.toReview} to review</span>` : ""}</span>
+      <a class="recent recent-tile card" href="#/given/${esc(given.id)}">
+        <span class="tile-top"><span class="thumb-icon" aria-hidden="true">${SOURCE_ICONS[assignment.source?.kind] ?? SOURCE_ICONS.none}</span>${stats.toReview ? `<span class="chip warn">${stats.toReview} to review</span>` : ""}</span>
+        <strong>${esc(assignment.title)}</strong>
+        <small>${esc(c.name)} · assigned ${relativeTime(given.assigned_at)}</small>
+        <small>${esc(dueLabel(given.due_at))}</small>
+        <span class="tile-progress"><span class="bar" aria-hidden="true"><span style="width:${stats.total ? Math.round(stats.completed / stats.total * 100) : 0}%"></span></span><span><b>${stats.completed}/${stats.total}</b> completed</span></span>
       </a>`).join("") : `<p class="empty">Nothing assigned yet. Use <a href="#/assign">Assign an assignment</a>.</p>`;
   }
 
@@ -92,7 +93,7 @@ async function studentHome(ctx, root) {
       <button type="button" class="btn ghost msg-toggle" aria-controls="messages" aria-expanded="false">💬 Message my teacher</button></div>
     <p class="banner live-banner" id="live-banner" hidden></p>
     <div class="home-grid">
-      <section aria-labelledby="mine-title"><h2 id="mine-title">My assignments</h2><div id="mine" class="recent-list"></div></section>
+      <section aria-labelledby="mine-title"><h2 id="mine-title">My assignments</h2><div id="mine" class="recent-list tiles"></div></section>
       <aside id="messages" class="messages" aria-labelledby="msg-title">
         <div class="msg-head"><h2 id="msg-title">Messages with ${esc(teacher?.display_name ?? "your teacher")}</h2><button type="button" class="btn ghost small msg-close" aria-label="Close messages">✕</button></div>
         <ol class="msgs" id="msg-list"></ol>
@@ -112,10 +113,12 @@ async function studentHome(ctx, root) {
   async function drawMine() {
     const rows = await data.studentHome(viewer);
     $("#mine", root).innerHTML = rows.length ? rows.map(({submission: s, given, assignment}) => `
-      <a class="recent card" href="#/work/${esc(s.id)}">
-        <span class="thumb-icon" aria-hidden="true">${SOURCE_ICONS[assignment.source?.kind] ?? "📝"}</span>
-        <span class="grow"><strong>${esc(assignment.title)}</strong><small>${esc(dueLabel(given.due_at))} · assigned ${relativeTime(given.assigned_at)}</small></span>
-        <span class="counts">${statusChip(s.status, STATUS_LABELS)}${s.status === "returned_marked" && s.mark ? `<b class="mark">${esc(s.mark)}</b>` : ""}</span>
+      <a class="recent recent-tile card" href="#/work/${esc(s.id)}">
+        <span class="tile-top"><span class="thumb-icon" aria-hidden="true">${SOURCE_ICONS[assignment.source?.kind] ?? SOURCE_ICONS.none}</span>${statusChip(s.status, STATUS_LABELS)}</span>
+        <strong>${esc(assignment.title)}</strong>
+        <small>${esc(dueLabel(given.due_at))}</small>
+        <small>Assigned ${relativeTime(given.assigned_at)}</small>
+        ${s.status === "returned_marked" && s.mark ? `<span class="tile-progress"><span>Mark: <b class="mark">${esc(s.mark)}</b></span></span>` : ""}
       </a>`).join("") : `<p class="empty">No assignments yet.</p>`;
   }
   async function drawMsgs() {
@@ -131,7 +134,7 @@ async function studentHome(ctx, root) {
   const panel = $("#messages", root), toggle = $(".msg-toggle", root);
   toggle.addEventListener("click", () => { const open = !panel.classList.contains("open"); panel.classList.toggle("open", open); toggle.setAttribute("aria-expanded", String(open)); });
   $(".msg-close", root).addEventListener("click", () => panel.classList.remove("open"));
-  const drawTokens = async () => { const t = await data.tokens(viewer); $("#my-tokens", root).textContent = `🪙 ${t.total} tokens`; };
+  const drawTokens = async () => { const t = await data.tokens(viewer); $("#my-tokens", root).innerHTML = `${ICONS.coin} ${t.total} tokens`; };
   await Promise.all([drawMine(), drawMsgs(), drawTokens()]);
   const offs = [data.subscribe("messages", drawMsgs), data.subscribe("submissions", drawMine), data.subscribe("class_assignments", drawMine), data.subscribe("token_ledger", drawTokens), offLive];
   return () => offs.forEach(off => off());

@@ -1,6 +1,6 @@
 // Chumash / Mishnayos / Gemara in the Classroom: the "text" material, the builder's text picker, and the Texts page
 // (translations with attribution; teachers load their own and edit any translation).
-import {esc, $, $$, attempt, toast, dialog} from "./ui.mjs";
+import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS} from "./ui.mjs";
 import {contentRenderers} from "./content.mjs";
 import {sourceChoices} from "./views/builder.mjs";
 
@@ -186,7 +186,7 @@ export async function textOptionsDialog(state, textId, prev = null) {
     title: `${t.title}${t.kind !== "gemara" && (from || to < t.segments.length - 1) ? `:${t.segments[from].n}${to > from ? `–${t.segments[to].n}` : ""}` : ""}`};
 }
 
-sourceChoices.push({kind: "text", icon: "📜", label: "Chumash / Mishnayos / Gemara", hint: "Preloaded text with translation",
+sourceChoices.push({kind: "text", icon: SOURCE_ICONS.text, label: "Chumash / Mishnayos / Gemara", hint: "Preloaded text with translation",
   async choose(state) {
     const id = await pickText(state);
     if (!id) return null;

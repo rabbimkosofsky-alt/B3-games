@@ -1,5 +1,5 @@
 // Work types in the browser: the teacher's item editors (builder) and the student's / reviewer's item views (work page).
-import {esc, $, $$, attempt, toast} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, kindIcon} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur} from "../texts.mjs";
@@ -307,7 +307,7 @@ workSections.push({id: "items", order: 10, async render(state) {
   el.innerHTML = `<h2>Questions and work</h2>${items.map((item, i) => {
     const g = reviewing ? gradeItem(item, state.answers[item.id] ?? {}) : grade?.items?.find(x => x.id === item.id);
     const showScore = g && (reviewing || state.submission.status === "returned_marked");
-    return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span><span aria-hidden="true">${TYPES[item.type]?.icon ?? ""}</span>
+    return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span>${kindIcon(item.type)}
       <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong>${item.prompt ? `<small>${esc(TYPES[item.type]?.label ?? "")}</small>` : ""}</div>
       ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}</header>
       <div class="item-body"></div></article>`;
@@ -430,7 +430,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
       <label>Where questions appear <select data-layout><option value="below">Below the material</option><option value="side"${a().layout === "side" ? " selected" : ""}>On the side</option></select></label>
       ${items.map((item, i) => { const f = state.editable && folded.has(item.id); return `<article class="item card${f ? " folded" : ""}" data-item="${esc(item.id)}"><header>
         <button type="button" class="fold" data-fold aria-expanded="${!f}" aria-label="${f ? "Open" : "Fold"} question ${i + 1}">${f ? "▸" : "▾"}</button>
-        <span class="num">${i + 1}</span><span aria-hidden="true">${TYPES[item.type]?.icon ?? ""}</span>
+        <span class="num">${i + 1}</span>${kindIcon(item.type)}
         <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
         ${f ? `<button type="button" class="btn ghost small" data-fold>Edit</button>` : `<button type="button" class="btn ghost small" data-move="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn ghost small" data-move="1" aria-label="Move down" ${i < items.length - 1 ? "" : "disabled"}>↓</button>`}
         <button type="button" class="btn ghost small" data-del aria-label="Delete">🗑</button></header>
