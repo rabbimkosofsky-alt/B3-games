@@ -15,7 +15,7 @@
   const remember=(key,value)=>{try{store?.setItem('fttTeacherFiles:'+key,String(value))}catch(_){}};
   const recall=(key,fallback)=>{try{return store?.getItem('fttTeacherFiles:'+key)??fallback}catch(_){return fallback}};
   const errorText=error=>{try{return LIB()?.errorText&&(error?.code==='storage/unauthorized'||/Private PDF|reach this saved/.test(error?.message||''))?LIB().errorText(error):SWC.errorText(error,true)}catch(_){return error?.message||'Something went wrong. Try again.'}};
-  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',sent:'📤'};
+  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',sent:'📤',text:'📖'};
 
   const style=h('style',null,`
 .tf-dialog{padding:0;border:1px solid #c9d4e4;border-radius:16px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif;width:min(1280px,97vw);height:min(880px,94vh);max-width:none;max-height:none;overflow:hidden}
@@ -106,17 +106,19 @@
   async function readAll(){
     const sw=SW();
     if(!sw)throw Error('My files is not ready yet. Refresh the page and try again.');
-    const [boardsR,pdfsR,sentR,prefsR]=await Promise.allSettled([sw.store.list(),LIB()?.list?LIB().list():[],sw.worksheets.list(),sw.store.prefs()]);
+    const [boardsR,pdfsR,sentR,prefsR,textsR]=await Promise.allSettled([sw.store.list(),LIB()?.list?LIB().list():[],sw.worksheets.list(),sw.store.prefs(),sw.store.texts?sw.store.texts():[]]);
     warnings=[];
     if(boardsR.status==='rejected')warnings.push('Whiteboards could not be loaded: '+errorText(boardsR.reason));
     if(pdfsR.status==='rejected')warnings.push('PDFs could not be loaded: '+errorText(pdfsR.reason));
+    if(textsR.status==='rejected')warnings.push('Text lessons could not be loaded: '+errorText(textsR.reason));
     if(sentR.status==='rejected')warnings.push('The list of what was sent to this class could not be loaded.');
     if(prefsR.status==='rejected')warnings.push('Your folders could not be loaded, so every file shows outside folders for now.');
     prefs=Core.cleanPrefs(prefsR.status==='fulfilled'?prefsR.value:null);
     const boards=boardsR.status==='fulfilled'?boardsR.value.filter(file=>file.kind==='whiteboard'):[];
     const pdfs=pdfsR.status==='fulfilled'?pdfsR.value:[];
     const sent=sentR.status==='fulfilled'?sentR.value:[];
-    data={boards,pdfs,sent,prefsOk:prefsR.status==='fulfilled'};
+    const texts=textsR.status==='fulfilled'?textsR.value:[];
+    data={boards,pdfs,sent,texts,prefsOk:prefsR.status==='fulfilled'};
     loadedAt=Date.now();
     return data;
   }
@@ -157,14 +159,19 @@
       let ok=false;
       if(item.source==='board'||item.source==='starter')ok=await SW().openBoardFile(item.file,sayUi);
       else if(item.source==='pdf')ok=await LIB().openById(item.id);
+      // A text lesson: the text opens as it was saved, its questions ready to ask (text-lesson.js).
+      else if(item.source==='text'){
+        if(!window.ClassPointerText?.openSaved)throw SWC.plain('Text lessons cannot be opened on this page.');
+        ok=await window.ClassPointerText.openSaved(await SW().store.readText(item.file),{id:item.id,name:item.name});
+      }
       else if(item.source==='sent'){
         const blob=await SW().worksheets.read(item.id);
         ok=!!await window.ClassPointerPdf.openFile(new File([blob],item.name+'.pdf',{type:'application/pdf'}));
       }
       if(ok){
         // The "Live: …" label on the lesson screen follows what was opened (a whiteboard names itself through its own button).
-        if(item.source!=='board'&&item.source!=='starter')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
-        if(item.source==='board'||item.source==='pdf'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
+        if(item.source!=='board'&&item.source!=='starter'&&item.source!=='text')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
+        if(item.source==='board'||item.source==='pdf'||item.source==='text'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
         say('');return true;
       }
       if(item.source==='board'||item.source==='starter'){if(!failed)say('')}
@@ -178,7 +185,7 @@
     const name=SWC.cleanName(next,100);
     if(!name||name===item.name)return;
     try{
-      if(item.source==='board')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
+      if(item.source==='board'||item.source==='text')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
       await refresh(true);
     }catch(error){ui.fail(error)}
   }
@@ -186,7 +193,7 @@
     const sure=await SW().ask('Delete "'+item.name+'" from My files? You cannot get it back.','Delete',true);
     if(!sure)return;
     try{
-      if(item.source==='board'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
+      if(item.source==='board'||item.source==='text'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
       else await LIB().remove(item.id);
       await refresh(true);setStatus('Deleted "'+item.name+'".');
     }catch(error){ui.fail(error)}
@@ -224,7 +231,7 @@
     out.push({text:'Rename',fn:()=>renameItem(item)});
     out.push({text:'Move to folder…',fn:()=>moveItem(item)});
     if(item.source==='pdf')out.push({text:item.boxes?'Edit answer boxes…':'Add answer boxes…',fn:()=>editBoxes(item)});
-    out.push({text:'Send to class…',fn:()=>sendItem(item)});
+    if(item.source!=='text')out.push({text:'Send to class…',fn:()=>sendItem(item)});
     out.push({text:item.starred?'Remove star':'Add star',fn:()=>{if(changePrefs(Core.setStar(prefs,item.key,!item.starred)))draw()}});
     if(item.source==='board')out.push({text:item.template?'Not a template':'Make template',fn:async()=>{try{await SW().store.setTemplate(item.file,!item.template);await refresh(true)}catch(error){ui.fail(error)}}});
     out.push({sep:true});
@@ -346,7 +353,7 @@
 
   function viewTitle(){
     const v=state.view;
-    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',templates:'Templates',sent:'Sent to this class'};
+    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',text:'Text lessons',templates:'Templates',sent:'Sent to this class'};
     if(v.type==='folder')return '📁 '+(prefs.folders.find(folder=>folder.id===v.id)?.name||'Folder');
     return names[v.type]||'All files';
   }
@@ -369,7 +376,7 @@
     els.nav.replaceChildren();
     els.nav.append(navItem('all','📂 All files',counts.all),navItem('recent','🕘 Recent',counts.recent),navItem('starred','⭐ Starred',counts.starred));
     els.nav.append(h('div','tf-nav-title','Types'));
-    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('templates','▦ Templates',counts.templates));
+    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('text','📖 Text lessons',counts.text),navItem('templates','▦ Templates',counts.templates));
     const head=h('div','tf-nav-title','My folders');els.nav.append(head);
     for(const folder of prefs.folders){
       const row=navItem('folder','📁 '+folder.name,counts.folders[folder.id]||0,folder.id);
@@ -577,7 +584,7 @@
   async function openWindow(options){
     const opts=options&&typeof options==='object'&&!(options instanceof Event)?options:{};
     if(!dlg)build();
-    const known=['all','recent','starred','whiteboard','pdf','worksheet','templates','sent'];
+    const known=['all','recent','starred','whiteboard','pdf','worksheet','text','templates','sent'];
     state.view=known.includes(opts.view)?{type:opts.view}:state.view.type==='folder'&&prefs.folders.some(folder=>folder.id===state.view.id)?state.view:{type:'all'};
     state.hint=opts.hint||'';state.worksheetStart=!!opts.worksheetStart;state.query='';els.search.value='';state.pages=1;
     if(!dlg.open)dlg.showModal();

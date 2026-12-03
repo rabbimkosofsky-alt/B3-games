@@ -58,16 +58,35 @@
   TX.hook({
     clickable(hit){return hit?.word&&picking()?hit.word:null},
     click(hit){if(!hit?.word||!picking())return false;pickWord(hit.word.dataset.w);return true},
-    paint(doc){paintDoc(doc)},
+    // Questions from My files are listed before the text page is ready: their words are written once it is.
+    paint(doc){paintDoc(doc);if(listStale&&isTeacher&&doc.querySelector('.w[data-w]')){listStale=false;renderList()}},
     fromTeacher(m){return fromTeacher(m)},
     fromStudent(member,m){return fromStudent(member,m)},
     studentJoined(member){if(T.lesson)setTimeout(()=>sendTo(member),600)},
     lessonChanged(info){lessonChanged(info)},
     viewChanged(){if(!isTeacher)syncStudentPane()},
-    panelRow(go){if(!isTeacher||!T.lesson)return '';const open=T.questions.filter(q=>q.open).length;
-      return go('questions',ICON_Q,'Questions for the class',T.questions.length?open+' open · '+T.questions.length+' asked':'Ask as you go: words, who said it, typed')},
-    openPanel(){openCard()}
+    panelRow(go){if(!isTeacher||!T.lesson)return '';
+      return go('questions',ICON_Q,'Questions for the class',summary()||'Ask as you go, or prepare them before class')},
+    openPanel(){openCard()},
+    // A text lesson kept in My files carries its questions (text-lesson.js saves and opens it).
+    savedQuestions(){return isTeacher&&T.lesson?T.questions.map(Q.forFile):[]},
+    loadQuestions(list){if(isTeacher&&T.lesson)loadSaved(list)}
   });
+  // "2 open · 3 asked · 4 ready": asked questions, and the ones prepared before class (students do not see those yet).
+  function summary(){
+    const asked=T.questions.filter(q=>!q.ready),ready=T.questions.length-asked.length,open=asked.filter(q=>q.open).length,out=[];
+    if(asked.length)out.push(open+' open · '+asked.length+' asked');
+    if(ready)out.push(ready+' ready to ask');
+    return out.join(' · ');
+  }
+  let listStale=false;
+  function loadSaved(list){
+    listStale=true;
+    T.questions=Q.cleanSaved(list,{known:new Set(T.order),textKind:T.lesson.kind});
+    T.past=T.questions.filter(q=>q.kind==='who').map(q=>({who:q.who,toWhom:q.toWhom}));
+    if(T.questions.length)openCard();
+    changed();
+  }
   const ICON_Q='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/><path d="M10 9.2a2 2 0 113 1.7c-.6.4-1 .8-1 1.6M12 14.5h.01"/></svg>';
   function picking(){return isTeacher?!!T.mode&&B.navigating?.()!==false:!!S.mode}
   function pickWord(id){
@@ -123,13 +142,13 @@
   function messageFor(member){
     const key=keyOf(member),mine={},marked={};
     for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer;const tm=T.marks.get(q.id)?.get(key);if(tm)marked[q.id]=tm}
-    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.map(Q.forStudents):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
+    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.filter(q=>!q.ready).map(Q.forStudents):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
   }
   function sendTo(member){try{B.send(member.connection,messageFor(member))}catch{}}
   let pubTimer=null;
   function publish(){clearTimeout(pubTimer);pubTimer=setTimeout(()=>{for(const m of students())sendTo(m)},60)}
   function changed(){refreshMarks();repaint();renderList();publish();refreshRow()}
-  function refreshRow(){const row=document.querySelector('#cpTextPanel [data-go="questions"] small');if(row){const open=T.questions.filter(q=>q.open).length;row.textContent=T.questions.length?open+' open · '+T.questions.length+' asked':'Ask as you go: words, who said it, typed'}}
+  function refreshRow(){const row=document.querySelector('#cpTextPanel [data-go="questions"] small');if(row)row.textContent=summary()||'Ask as you go, or prepare them before class'}
   function fromStudent(member,m){
     if(!isTeacher||m.type!=='text-q-answer')return true;
     if(!T.lesson||m.lessonId!==T.lesson.key)return true;
@@ -188,7 +207,8 @@
         +'<p class="helper">The boys choose from four answers: the right one, the other way round, and two others.</p>';
     }
     if(T.kind==='flow')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark each part of the sugya with its shape." aria-label="The question"></textarea><p class="helper">Each boy picks a shape (פתיחה, קושיה, תשובה…) and taps the first and last word of that part. After asking, you can mark the answer yourself.</p>';
-    h+='<p class="cp-q-error" role="alert" hidden></p><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>';
+    h+='<p class="cp-q-error" role="alert" hidden></p><div class="cp-q-ask-row"><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>'
+      +'<button type="button" class="cp-q-keep" data-q="keep" title="Add it to Ready to ask: the class sees it only when you press Ask now. Save the lesson to My files to keep it for another day.">Keep for later</button></div>';
     box.innerHTML=h;
     const p=box.querySelector('textarea[data-q="prompt"]');if(p)p.value=keepPrompt;
     const w=box.querySelector('[data-q="who"]');if(w){w.value=keepWho;box.querySelector('[data-q="to"]').value=keepTo}
@@ -202,11 +222,11 @@
   function renderList(){
     const card=$('cpQPanel');if(!card)return;
     const sub=card.querySelector('.cp-q-sub'),list=card.querySelector('.cp-q-list');
-    const open=T.questions.filter(q=>q.open).length;
-    sub.textContent=T.questions.length?open+' open · '+T.questions.length+' asked':'Nothing asked yet';
-    const roster=students();
-    list.innerHTML=T.questions.slice().reverse().map(q=>{
-      const n=T.questions.indexOf(q)+1,answers=T.answers.get(q.id)||new Map(),marking=T.mode?.qid===q.id;
+    sub.textContent=summary()||'Nothing asked yet';
+    const roster=students(),ready=T.questions.filter(q=>q.ready),asked=T.questions.filter(q=>!q.ready);
+    list.innerHTML=(ready.length?'<h3 class="cp-q-ready-head">Ready to ask ('+ready.length+')</h3>'+ready.map(readyItem).join('')+(asked.length?'<h3 class="cp-q-ready-head">Asked</h3>':''):'')
+      +asked.slice().reverse().map(q=>{
+      const n=asked.indexOf(q)+1,answers=T.answers.get(q.id)||new Map(),marking=T.mode?.qid===q.id;
       let body='<div class="cp-q-ans">'+(roster.length?roster.map(m=>{
         const key=keyOf(m),a=answers.get(key),onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
         // An open answer (typed) is marked by the teacher: ✓ right, ½ partly right, ✗ not right. The student sees it.
@@ -233,6 +253,24 @@
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     }).join('');
   }
+  // A question prepared before class (or kept for later): the class does not see it until "Ask now".
+  function keyText(q){
+    return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
+      :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
+      :'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' parts':'No answer marked yet.')+'</p>';
+  }
+  function readyItem(q){
+    const marking=T.mode?.qid===q.id;
+    const chips=marking&&q.kind==='flow'?'<div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'';
+    return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+' · ready</span></header>'
+      +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
+      +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
+      +((q.kind==='select'||q.kind==='flow')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+      +'<button type="button" data-q="remove" data-qid="'+q.id+'">Remove</button></div>'
+      +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
+      +(marking&&q.kind==='flow'?'<p class="helper">Pick a shape, then tap the first and last word of that part.</p>'+chips:'')
+      +'</article>';
+  }
   function onCardClick(event){
     const t=event.target.closest('button');if(!t)return;
     const what=t.dataset.q,q=T.questions.find(x=>x.id===t.dataset.qid);
@@ -241,10 +279,17 @@
     if(what==='catchup'){for(const m of students())try{B.send(m.connection,{type:'text-q-catchup'})}catch{};B.status('Everyone is back where you are.');return}
     if(what==='pick-quote'){T.mode=T.mode?.type==='quote'?null:{type:'quote'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='ask')return ask();
+    if(what==='keep')return ask(true);
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
     if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
     if(what==='show'){q.shown=!q.shown;changed();return}
+    if(what==='ask-ready'){
+      // Asked now: it goes after the questions already asked (their numbers stay), and the class gets it.
+      q.ready=false;q.open=true;if(T.mode?.qid===q.id)T.mode=null;
+      T.questions=[...T.questions.filter(x=>x!==q&&!x.ready),q,...T.questions.filter(x=>x!==q&&x.ready)];
+      changed();B.status('Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.');return;
+    }
     if(what==='open'){q.open=!q.open;if(!q.open&&T.mode?.qid===q.id)T.mode=null;changed();return}
     if(what==='tmark'){const key=t.dataset.key;if(!T.marks.has(q.id))T.marks.set(q.id,new Map());const mk=T.marks.get(q.id);if(mk.get(key)===t.dataset.v)mk.delete(key);else mk.set(key,t.dataset.v);renderList();publish();return}
     if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.marks.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
@@ -262,19 +307,20 @@
     if(t.name==='cpQKind'){T.kind=t.value;if(T.mode?.type==='quote')T.mode=null;renderComposer();refreshMarks();repaint()}
   }
   function onCardInput(){}
-  function ask(){
+  function ask(keep=false){
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]')};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     if(!q){err.textContent=T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
     if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
+    if(keep){q.ready=true;q.open=false}
     T.questions.push(q);
     if(q.kind==='who'){T.past.push({who:q.who,toWhom:q.toWhom});T.draftQuote=[]}
     if(T.mode?.type==='quote')T.mode=null;
     box.querySelectorAll('textarea,input').forEach(i=>{i.value=''});
     renderComposer();changed();
-    B.status('Question '+T.questions.length+' is on the boys’ screens.');
+    B.status(keep?'Kept in Ready to ask. The class does not see it until you press Ask now.':'Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.');
   }
 
   // ---------- student ----------

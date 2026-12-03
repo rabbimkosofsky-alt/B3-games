@@ -236,12 +236,13 @@
       const info=T.refFor(choice),err=dlg.querySelector('.cp-text-error');
       if(!info){err.textContent='Check the perek, pesukim or daf.';err.hidden=false;return}
       err.hidden=true;form.querySelector('.primary').disabled=true;
-      openLesson(info,form.tr.value).then(()=>dlg.close()).catch(error=>{err.textContent=error.message||'The text could not be opened.';err.hidden=false})
+      openLesson(info,form.tr.value,{choice}).then(()=>dlg.close()).catch(error=>{err.textContent=error.message||'The text could not be opened.';err.hidden=false})
         .finally(()=>{form.querySelector('.primary').disabled=false});
     });
     return dlg;
   }
-  async function openLesson(info,translation){
+  // saved: a text lesson from My files (already checked: T.cleanLessonFile) with its lines, pages, look and questions.
+  async function openLesson(info,translation,{choice=null,saved=null,file=null}={}){
     // The text takes the whiteboard's place: keep what is on the board first.
     const go=await window.ClassPointerPdf?.keepBoardFirst?.('This whiteboard could not be saved to My files. If you load the text, what is on the board will be lost. Load the text anyway?');
     if(go===false)throw Error('The whiteboard is still open. Save it with 💾 Save, then load the text.');
@@ -249,11 +250,13 @@
     const [he,en]=await Promise.all([fetchVersion(info.ref,'hebrew',[info.book.heV]),fetchVersion(info.ref,'english',info.book.enV)]);
     const text=T.fromSefaria(info,he,en);
     if(!text.segments.length)throw Error('That text has nothing in it. Check the perek or pesukim.');
-    lesson={key:Math.random().toString(36).slice(2),id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:'text',segments:text.segments,credits:text.credits,translation,splits:{},fills:{},
-      look:savedLook(),fontBase:new URL('fonts/',location.href).href};
+    lesson={key:Math.random().toString(36).slice(2),id:Math.random().toString(36).slice(2),title:info.title,heTitle:info.heTitle,kind:info.kind,book:info.book.key,chapter:info.chapter||null,daf:info.daf||null,layout:saved?.layout||'text',pages:saved?saved.pages.map(p=>({...p})):[],segments:text.segments,credits:text.credits,translation,splits:saved?{...saved.splits}:{},fills:saved?{...saved.fills}:{},choice:T.cleanChoice(choice),fileId:file?.id||null,fileName:file?.name||null,
+      look:saved?T.cleanLook(saved.look):savedLook(),fontBase:new URL('fonts/',location.href).href};
     chosen.clear();perm.turn=null;splitting=false;taitchQueue=[];pageMarks.clear();pickPart=null;
     await show();
     notifyLesson();
+    if(saved)for(const h of hooks)try{h.loadQuestions?.(saved.questions)}catch(error){console.error(error)}
+    if(file)B.status(info.title+' is open from My files'+(saved.questions.length?', with its questions ready to ask in Questions for the class':'')+'. Only you see it until Show to students.');
   }
   // (Re)open the page for the class: after a change of translation mode or lines. Drawings on it start fresh.
   let shownId=null;
@@ -284,6 +287,38 @@
       if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();done();const cells=[...(inner()?.querySelectorAll('td.fill[data-fill]')||[])],next=cells[cells.indexOf(td)+(e.shiftKey?-1:1)];if(next){const r2=at({clientX:fr.left+(next.getBoundingClientRect().left+4)*k,clientY:fr.top+(next.getBoundingClientRect().top+4)*k});if(r2)editFill(next,r2)}}
     });
     input.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==input&&input.isConnected)done()},0));
+  }
+  // ---- keep the lesson in My files (saved-work.js): the text, its lines, pages, look and questions ----
+  // The first save asks for a name; after that Save changes replaces the same file. Nothing about students is saved.
+  async function saveLesson(){
+    const store=window.FTTSavedWork?.store;
+    if(!store?.saveText){B.status('My files is not ready on this page yet. Try again in a moment.');return}
+    if(!lesson.choice){B.status('This text cannot be saved: open it again with Change text.');return}
+    let name=lesson.fileName;
+    if(!lesson.fileId){name=await askName(lesson.title);if(!name)return}
+    const questions=hooks.flatMap(h=>{try{return h.savedQuestions?.()||[]}catch{return []}});
+    const kept=lesson;
+    B.status('Saving '+name+' to My files…');
+    try{
+      const id=await store.saveText({id:kept.fileId||undefined,name,data:T.lessonFile(kept,questions)});
+      kept.fileId=id;kept.fileName=name;
+      try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'text'}}))}catch{}
+      if(lesson===kept)renderPanel();
+      B.status('Saved in My files: '+name+(questions.length?', with '+questions.length+' question'+(questions.length===1?'':'s'):'')+'.');
+    }catch(error){B.status('The text lesson could not be saved: '+(window.FTTSavedWorkCore?.errorText?.(error,true)||error.message||error))}
+  }
+  function askName(suggested){
+    return new Promise(resolve=>{
+      const d=el('dialog','cp-text-dialog cp-save-dialog');d.setAttribute('aria-labelledby','cpSaveTitle');
+      d.innerHTML='<h2 id="cpSaveTitle">Save to My files</h2><form method="dialog" class="cp-text-form">'
+        +'<label>Name <input name="name" maxlength="60" required></label>'
+        +'<p class="helper">Keeps the text with your lines, pages and the questions in Questions for the class. Open it from My files to teach it, or to use it again.</p>'
+        +'<div class="controls"><button type="submit" value="save" class="primary">Save</button><button type="submit" value="cancel" formnovalidate>Cancel</button></div></form>';
+      document.body.appendChild(d);
+      const input=d.querySelector('input');input.value=suggested||'';
+      d.addEventListener('close',()=>{const v=d.returnValue==='save'?window.FTTSavedWorkCore?.cleanName?.(input.value)??input.value.trim():'';d.remove();resolve(v||null)});
+      d.showModal();input.select();
+    });
   }
   // ---- pages: part of the text on a page of its own ----
   // The teacher taps the first and the last word of a part; it becomes a page with just those lines (the same word ids,
@@ -394,6 +429,9 @@
       const seg=(name,value,cur,label,choices)=>'<div class="cp-seg" role="radiogroup" aria-label="'+label+'">'+choices.map(([k,v])=>'<label><input type="radio" name="'+name+'" value="'+k+'"'+(cur===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div>';
       const go=(id,icon,titleText,sub)=>'<button type="button" class="cp-text-go" data-go="'+id+'"><span class="cp-text-go-ico">'+icon+'</span><span class="cp-text-go-t"><strong>'+titleText+'</strong><small>'+sub+'</small></span>'+ICON.next+'</button>';
       body='<div class="cp-text-actions"><button type="button" data-a="change">'+ICON.page+'Change text</button><button type="button" data-a="close" class="cp-text-close">'+ICON.square+'Close text</button></div>'
+        // Keep the text with its lines, pages and questions in My files: to prepare before class, or to use again.
+        +'<button type="button" data-a="save" class="cp-text-save">'+ICON.save+(lesson.fileId?'Save changes to My files':'Save to My files')+'</button>'
+        +(lesson.fileId?'<p class="helper cp-text-saved">In My files as “'+escapeHtml(lesson.fileName||lesson.title)+'”.</p>':'')
         // Gemara: the text, the page of the Vilna Shas (tzuras hadaf), or the page with the text under it.
         +(lesson.kind==='gemara'&&T.dafImage(lesson.book,lesson.daf)?'<div class="cp-text-place"><span>Show</span>'+seg('cpTextLayout','',lesson.layout||'text','What the class sees',Object.entries(T.LAYOUTS))+'</div>':'')
         // The daf: zoom in on the part being learned; the class follows the teacher's zoom and scrolling.
@@ -468,6 +506,7 @@
     info:svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
     scissors:svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>'),
     star:svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
+    save:svg('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
     sliders:svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')
   };
   function goTo(view){
@@ -574,6 +613,7 @@
     if(t.dataset.go==='questions'){for(const h of hooks)h.openPanel?.();return}
     if(t.dataset.go){goTo(t.dataset.go);return}
     if(a==='change'){void chooseText();return}
+    if(a==='save'){void saveLesson();return}
     if(a==='page-new'){pickPart=pickPart?null:{anchor:null};paintPick();renderPanel();if(pickPart)B.status('Tap the first word of the part, then the last word.');return}
     if(t.dataset.page){void switchPage(t.dataset.page==='whole'?null:t.dataset.page);return}
     if(t.dataset.pageDel){removePage(t.dataset.pageDel);return}
@@ -609,6 +649,8 @@
     hook(h){hooks.push(h)},lessonInfo:()=>isTeacher?lessonInfo():null,isOn:()=>!!view.on,pageId:()=>view.id,pageOrder,inner,paint,send:msg=>B.sendTeacher(msg),
     refresh:()=>{if(lesson)renderPanel()},
     // The teacher opens a text by its book, perek and pesukim (or daf): the Classroom's material (classroom-material.js).
-    openText:async(choice,translation='shown')=>{if(!isTeacher)return;const info=T.refFor(choice);if(!info)throw Error('That text is not in Class Pointer yet.');await openLesson(info,TRANSLATION_OK(translation))}};
+    openText:async(choice,translation='shown')=>{if(!isTeacher)return;const info=T.refFor(choice);if(!info)throw Error('That text is not in Class Pointer yet.');await openLesson(info,TRANSLATION_OK(translation),{choice})},
+    // A text lesson kept in My files (teacher-files.js opens it): the text as it was saved, its questions ready to ask.
+    openSaved:async(raw,file)=>{if(!isTeacher)return false;const saved=T.cleanLessonFile(raw);if(!saved)throw Error('This text lesson could not be opened.');const info=T.refFor(saved.choice);await openLesson(info,saved.translation,{choice:saved.choice,saved,file});return true}};
   const TRANSLATION_OK=t=>T.TRANSLATION[t]?t:'shown';
 })();

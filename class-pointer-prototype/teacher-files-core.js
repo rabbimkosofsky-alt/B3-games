@@ -80,8 +80,8 @@
 
   // ---------- Items ----------
   // boards: [{id,name,subject,template,savedAt,boardPages}]   pdfs: [{id,name,updated,boxes,size,page}]   sent: [{id,name,subject,sentAt}]
-  // Every item: {key,source:'board'|'pdf'|'sent',kind:'whiteboard'|'pdf'|'worksheet',name,time,subject,template,folder,starred,opened,recent}
-  function buildItems({boards=[],pdfs=[],sent=[]},prefs){
+  // Every item: {key,source:'board'|'pdf'|'sent'|'text',kind:'whiteboard'|'pdf'|'worksheet'|'text',name,time,subject,template,folder,starred,opened,recent}
+  function buildItems({boards=[],pdfs=[],sent=[],texts=[]},prefs){
     const settings=prefs||emptyPrefs(),folderIds=new Set(settings.folders.map(folder=>folder.id)),items=[];
     for(const file of boards){
       if(!file||!file.id)continue;
@@ -91,6 +91,11 @@
       if(!file||!file.id)continue;
       const id=String(file.id).replace(/\.pdf$/i,''),boxes=Number(file.boxes)||0;
       items.push({key:'p-'+id,source:'pdf',kind:boxes?'worksheet':'pdf',id:file.id,name:clean(file.name,100)||'PDF',time:Number(file.updated)||0,subject:'',template:false,boxes,size:Number(file.size)||0,file});
+    }
+    // A text lesson: a Chumash, Mishna or Gemara text with its lines, pages and prepared questions (text-lesson.js).
+    for(const file of texts){
+      if(!file||!file.id)continue;
+      items.push({key:'x-'+file.id,source:'text',kind:'text',id:file.id,name:clean(file.name,100)||'Text lesson',time:Number(file.savedAt)||0,subject:file.subject||'',template:false,file});
     }
     for(const sheet of sent){
       if(!sheet||!sheet.id)continue;
@@ -115,6 +120,7 @@
     if(type==='whiteboard')return mine.filter(item=>item.kind==='whiteboard'&&!item.template);
     if(type==='templates')return mine.filter(item=>item.template);
     if(type==='pdf')return mine.filter(item=>item.kind==='pdf');
+    if(type==='text')return mine.filter(item=>item.kind==='text');
     if(type==='worksheet')return mine.filter(item=>item.kind==='worksheet');
     if(type==='folder')return mine.filter(item=>item.folder===view.id);
     return mine;
@@ -129,7 +135,7 @@
       return words.every(word=>text.includes(word));
     });
   }
-  function typeLabel(kind){return kind==='worksheet'?'Worksheet':kind==='pdf'?'PDF':'Whiteboard'}
+  function typeLabel(kind){return kind==='worksheet'?'Worksheet':kind==='pdf'?'PDF':kind==='text'?'Text lesson':'Whiteboard'}
   const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
   const SORTS=[['date-desc','Newest first'],['date-asc','Oldest first'],['name-asc','Name A to Z'],['name-desc','Name Z to A'],['type','Type'],['opened','Last opened']];
   function sortItems(items,sort='date-desc'){
@@ -137,7 +143,7 @@
     if(sort==='date-asc')return list.sort((a,b)=>a.time-b.time||byName(a,b));
     if(sort==='name-asc')return list.sort((a,b)=>byName(a,b)||b.time-a.time);
     if(sort==='name-desc')return list.sort((a,b)=>byName(b,a)||b.time-a.time);
-    if(sort==='type'){const order={whiteboard:0,pdf:1,worksheet:2};return list.sort((a,b)=>order[a.kind]-order[b.kind]||b.time-a.time||byName(a,b))}
+    if(sort==='type'){const order={whiteboard:0,pdf:1,worksheet:2,text:3};return list.sort((a,b)=>order[a.kind]-order[b.kind]||b.time-a.time||byName(a,b))}
     if(sort==='opened')return list.sort((a,b)=>b.recent-a.recent||byName(a,b));
     return list.sort((a,b)=>b.time-a.time||byName(a,b));
   }
@@ -150,13 +156,13 @@
   function page(items,pages=1,size=PAGE){return{shown:items.slice(0,pages*size),more:Math.max(0,items.length-pages*size)}}
   // Counts for the left side (one pass).
   function counts(items,prefs){
-    const out={all:0,recent:0,starred:0,whiteboard:0,pdf:0,worksheet:0,templates:0,sent:0,folders:{}};
+    const out={all:0,recent:0,starred:0,whiteboard:0,pdf:0,worksheet:0,text:0,templates:0,sent:0,folders:{}};
     for(const folder of prefs?.folders||[])out.folders[folder.id]=0;
     for(const item of items){
       if(item.source==='sent'){out.sent+=1;continue}
       out.all+=1;if(item.recent>0)out.recent+=1;if(item.starred)out.starred+=1;
       if(item.template)out.templates+=1;else if(item.kind==='whiteboard')out.whiteboard+=1;
-      if(item.kind==='pdf')out.pdf+=1;if(item.kind==='worksheet')out.worksheet+=1;
+      if(item.kind==='pdf')out.pdf+=1;if(item.kind==='worksheet')out.worksheet+=1;if(item.kind==='text')out.text+=1;
       if(item.folder&&item.folder in out.folders)out.folders[item.folder]+=1;
     }
     return out;

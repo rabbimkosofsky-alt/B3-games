@@ -245,7 +245,47 @@
     return out;
   }
 
-  const api={cleanPart,partOf,CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  // ---------- A text lesson kept in My files ----------
+  // The text (book with perek and pesukim, or daf), how it is shown, the teacher's own lines and filled-in translation,
+  // its pages, and the questions prepared for it (their rules: text-questions-core.js). No student work is ever in it.
+  // A saved file is never trusted: cleanLessonFile checks every part before it is opened.
+  const FILE_KIND='cp-text-lesson',MAX_PAGES=20;
+  function cleanChoice(c){
+    if(!c||typeof c!=='object')return null;
+    const num=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>0&&n<1000?String(n):''};
+    const choice={book:String(c.book??'').slice(0,40),chapter:num(c.chapter),from:num(c.from),to:num(c.to),daf:String(c.daf??'').trim().toLowerCase().slice(0,5)};
+    return refFor(choice)?choice:null;
+  }
+  function lessonFile(lesson,questions){
+    return {kind:FILE_KIND,version:1,choice:cleanChoice(lesson?.choice),translation:TRANSLATION[lesson?.translation]?lesson.translation:'shown',
+      layout:LAYOUTS[lesson?.layout]?lesson.layout:'text',splits:cleanSplits(lesson?.splits),fills:cleanFills(lesson?.fills),look:cleanLook(lesson?.look),
+      pages:cleanPages(lesson?.pages),questions:Array.isArray(questions)?questions:[]};
+  }
+  function cleanSplits(splits){
+    const out={};if(!splits||typeof splits!=='object')return out;
+    for(const [k,v] of Object.entries(splits).slice(0,2000)){
+      if(!/^\d{1,4}$/.test(k)||!Array.isArray(v))continue;
+      const list=[...new Set(v.filter(i=>Number.isInteger(i)&&i>0&&i<1000))].sort((a,b)=>a-b).slice(0,200);
+      if(list.length)out[k]=list;
+    }
+    return out;
+  }
+  function cleanPages(pages){
+    const out=[],seen=new Set();
+    for(const p of Array.isArray(pages)?pages:[]){
+      const id=String(p?.id??''),part=cleanPart(p?.part),name=String(p?.name??'').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+      if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id)||!part||!name)continue;
+      seen.add(id);out.push({id,name,part});if(out.length>=MAX_PAGES)break;
+    }
+    return out;
+  }
+  function cleanLessonFile(raw){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.kind!==FILE_KIND||raw.version!==1)return null;
+    const choice=cleanChoice(raw.choice);if(!choice)return null;
+    return lessonFile({choice,translation:raw.translation,layout:raw.layout,splits:raw.splits,fills:raw.fills,look:raw.look,pages:raw.pages},Array.isArray(raw.questions)?raw.questions.slice(0,60):[]);
+  }
+
+  const api={FILE_KIND,cleanChoice,lessonFile,cleanLessonFile,cleanSplits,cleanPages,cleanPart,partOf,CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

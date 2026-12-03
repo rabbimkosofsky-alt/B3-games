@@ -37,3 +37,6 @@ staging-results/
 
 # Crash dumps
 *.stackdump
+
+# Screenshots from scripts/class-pointer-browser-*.mjs
+class-pointer-shots/

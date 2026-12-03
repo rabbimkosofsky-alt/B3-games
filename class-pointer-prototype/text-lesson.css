@@ -151,3 +151,8 @@
 .cp-text-pages .cp-page-x{border-left:0!important;border-radius:0 10px 10px 0!important;padding:0 8px!important;color:#66756d!important}
 .cp-text-pages .cp-page-new{width:100%;margin-top:6px;border-style:dashed}
 .cp-text-pages .cp-page-new.on{background:#2f7d4f;color:#fff;border-style:solid}
+/* Save the text lesson (with its lines, pages and questions) to My files. */
+.cp-text-save{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-top:10px;font-weight:600}
+.cp-text-save svg{width:18px;height:18px}
+.cp-text-saved{margin:6px 2px 0}
+.cp-save-dialog{width:min(440px,94vw)}

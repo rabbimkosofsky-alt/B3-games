@@ -120,6 +120,33 @@
     }
     return null;
   }
+  // ---------- Questions kept with a text lesson in My files ----------
+  // Only the question itself (with the teacher's answer): never who answered, marks or what was on the board.
+  function forFile(q){
+    const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,key:q.key};
+    if(q.kind==='who')Object.assign(out,{quote:q.quote,choices:q.choices,who:q.who,toWhom:q.toWhom});
+    return out;
+  }
+  // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
+  // students see a question only when the teacher asks it.
+  function cleanSaved(list,{known,textKind='chumash'}={}){
+    const out=[],seen=new Set();
+    for(const q of Array.isArray(list)?list:[]){
+      if(out.length>=LIMITS.questions)break;
+      if(!q||typeof q!=='object'||!KINDS[q.kind]||(q.kind==='flow'&&textKind!=='gemara'))continue;
+      let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
+      const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
+      if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
+      if(q.kind==='flow'){base.prompt=base.prompt||'Mark each part of the sugya with its shape.';base.key=cleanSpans(q.key,known)}
+      if(q.kind==='who'){
+        const quote=cleanIds(q.quote,known),choices=[...new Set((Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean))].slice(0,4),key=line(q.key,LIMITS.choice);
+        if(!quote.length||choices.length<2||!choices.includes(key))continue;
+        Object.assign(base,{prompt:base.prompt||'Who said it, and to whom?',quote,choices,key,who:line(q.who,LIMITS.name),toWhom:line(q.toWhom,LIMITS.name)});
+      }
+      seen.add(id);out.push(base);
+    }
+    return out;
+  }
   // What students may send and the teacher shows: checks a whole state message on a student's screen.
   function cleanStudentState(m){
     if(!m||m.type!=='text-q-state')return null;
@@ -135,5 +162,5 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

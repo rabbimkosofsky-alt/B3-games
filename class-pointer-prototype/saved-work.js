@@ -112,7 +112,29 @@
     async list(){
       const me=await who(),found=await firebase.storage().ref(me.prefix).listAll();
       const metas=await Promise.all(found.items.filter(ref=>!ref.name.endsWith('.png')).map(ref=>ref.getMetadata()));
-      return metas.map(Core.fileFromMetadata).filter(Boolean);
+      // Text lessons have their own list (texts): every other window here only knows whiteboards and PDFs.
+      return metas.map(Core.fileFromMetadata).filter(file=>file&&file.kind!=='text');
+    },
+    // ---- Text lessons (teacher): a text with its lines, pages and prepared questions (text-lesson.js) ----
+    async texts(){
+      const me=await who();if(!me.teacher)return [];
+      const found=await firebase.storage().ref(me.prefix).listAll();
+      const metas=await Promise.all(found.items.filter(ref=>ref.name.endsWith('.json')&&ref.name!==Core.PREFS_ID+'.json').map(ref=>ref.getMetadata()));
+      return metas.map(Core.fileFromMetadata).filter(file=>file&&file.kind==='text');
+    },
+    async saveText({id,name,folderId,subject,data}){
+      const me=await who();
+      if(!me.teacher)throw Core.plain('Only a teacher can keep a text lesson.');
+      const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+      const problem=Core.sizeProblem('whiteboard',blob.size,true);
+      if(problem)throw Core.plain('This text lesson is too big to save.');
+      if(!id){await checkRoom(me);id=Core.newId()}
+      await firebase.storage().ref(me.prefix).child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'text',folderId,subject,savedAt:Date.now()})});
+      return id;
+    },
+    async readText(file){
+      const blob=await download(Core.objectName(file.id,'json'),Core.LIMITS.teacherBoardBytes);
+      try{return JSON.parse(await blob.text())}catch(_){throw Core.plain('This text lesson could not be read.')}
     },
     async folders(){
       const me=await who();

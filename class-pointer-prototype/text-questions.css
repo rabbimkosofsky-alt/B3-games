@@ -109,3 +109,13 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-mat-field select,.cp-mat-field input{padding:7px 9px;border:1px solid #d6dfd9;border-radius:10px;font:inherit}
 .cp-material-panel .cp-mat-send{background:#2f7d4f!important;color:#fff!important;border-color:#2f7d4f!important}
 .cp-mat-done{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#f0fdf4;color:#15803d;font-size:13px}
+/* Questions prepared before class (or kept for later): Ready to ask, apart from what the class has been asked. */
+.cp-q-panel .cp-q-ask-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+.cp-q-panel .cp-q-ask-row .cp-q-ask{margin-top:0}
+.cp-q-panel .cp-q-keep{min-height:40px;padding:0 14px;border:1px solid #b9d3c3;border-radius:12px;background:#fff;color:#24603d;font-weight:600;cursor:pointer}
+.cp-q-panel .cp-q-keep:hover{background:#eef6f1}
+.cp-q-ready-head{margin:12px 0 6px;font-size:13px;font-weight:700;color:#4b5d53;text-transform:uppercase;letter-spacing:.04em}
+.cp-q-item.ready{border-style:dashed;border-color:#b9d3c3;background:#fbfdfc}
+.cp-q-item.ready .cp-q-num{font-size:18px;line-height:1}
+.cp-q-tools .cp-q-ask-now{background:#2f7d4f;border-color:#2f7d4f;color:#fff;font-weight:600}
+.cp-q-tools .cp-q-ask-now:hover{background:#24603d}
