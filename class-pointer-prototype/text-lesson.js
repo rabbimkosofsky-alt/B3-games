@@ -213,6 +213,7 @@
   }
   async function chooseText(){
     const d=dialog();d.showModal();
+    window.ClassPointerDailySets?.fillPicker?.(d.querySelector('select[name=dset]'));
   }
   let dlg=null;
   function dialog(){
@@ -225,6 +226,7 @@
       +'<label>From <input name="from" type="number" min="1" placeholder="start"></label><label>To <input name="to" type="number" min="1" placeholder="end"></label></div>'
       +'<div class="cp-text-row" data-for="daf" hidden><label>Daf and amud <input name="daf" placeholder="e.g. 21a" pattern="[0-9]{1,3}[abAB]"></label></div>'
       +'<fieldset><legend>Translation</legend>'+Object.entries(T.TRANSLATION).map(([k,v],i)=>'<label class="cp-text-pill"><input type="radio" name="tr" value="'+k+'"'+(i===0?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>'
+      +'<label class="cp-daily-pick" hidden>Daily set <select name="dset"><option value="">None</option></select><small>Its questions come ready to ask with the text.</small></label>'
       +'<p class="helper">The text comes from Sefaria with its translation. It is laid out as a table, one row per phrase; you can change where the lines break after it opens.</p>'
       +'<p class="cp-text-error" role="alert" hidden></p>'
       +'<div class="controls"><button type="submit" value="open" class="primary">Open for the class</button><button type="submit" value="cancel" formnovalidate>Cancel</button></div></form>';
@@ -239,7 +241,8 @@
       const info=T.refFor(choice),err=dlg.querySelector('.cp-text-error');
       if(!info){err.textContent='Check the perek, pesukim or daf.';err.hidden=false;return}
       err.hidden=true;form.querySelector('.primary').disabled=true;
-      openLesson(info,form.tr.value,{choice}).then(()=>dlg.close()).catch(error=>{err.textContent=error.message||'The text could not be opened.';err.hidden=false})
+      const dset=form.dset?.value||'';
+      openLesson(info,form.tr.value,{choice}).then(()=>{dlg.close();if(dset)window.ClassPointerDailySets?.apply?.(dset)}).catch(error=>{err.textContent=error.message||'The text could not be opened.';err.hidden=false})
         .finally(()=>{form.querySelector('.primary').disabled=false});
     });
     return dlg;

@@ -79,7 +79,7 @@
   // The Classroom turns the questions into an assignment (classroom-assign.js): every question with its answer.
   if(isTeacher)window.ClassPointerQuestions={list:()=>T.lesson?T.questions.map(q=>({...Q.forFile(q),ready:!!q.ready})):[],status:()=>classStatus(),
     // Questions from a worksheet (worksheet-questions.js): the kinds this text has, adding to Ready to ask, and one to finish.
-    kinds:()=>T.lesson?lessonKinds().map(([k])=>k):[],addReady,draft};
+    kinds:()=>T.lesson?lessonKinds().map(([k])=>k):[],addReady,draft,show:()=>{if(T.lesson)openCard()}};
   // How each boy is doing on the questions asked, for Student Screens (student-screens-glow.js) and the class strip:
   // red: has not started (no answer yet); purple: started, nothing new for 2 minutes and a question still open and
   // unanswered; orange: an answer is wrong. Red comes before purple, purple before orange. pct: his score on the asked
@@ -234,6 +234,7 @@
   // Put a question in Ask a question for the teacher to finish (words to choose, rows, items…).
   function draft(kind,prompt){
     if(!T.lesson||!lessonKinds().some(([k])=>k===kind))return false;
+    if(!$('cpQPanel'))openCard();
     const panel=$('cpQPanel');if(!panel)return false;
     panel.hidden=false;panel.classList.remove('collapsed');T.kind=kind;
     const box=panel.querySelector('.cp-q-compose'),old=box?.querySelector('textarea[data-q="prompt"]');if(old)old.value='';
@@ -286,7 +287,8 @@
     if(T.kind==='flow')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark each part of the sugya with its shape." aria-label="The question"></textarea><p class="helper">Each boy picks a shape (פתיחה, קושיה, תשובה…) and taps the first and last word of that part. After asking, you can mark the answer yourself.</p>';
     h+='<p class="cp-q-error" role="alert" hidden></p><div class="cp-q-ask-row"><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>'
       +'<button type="button" class="cp-q-keep" data-q="keep" title="Add it to Ready to ask: the class sees it only when you press Ask now. Save the lesson to My files to keep it for another day.">Keep for later</button></div>'
-      +(window.ClassPointerWorksheet?'<button type="button" class="cp-q-link cp-q-frompdf" data-q="from-pdf">📄 Questions from a worksheet PDF…</button>':'');
+      +(window.ClassPointerWorksheet?'<button type="button" class="cp-q-link cp-q-frompdf" data-q="from-pdf">📄 Questions from a worksheet PDF…</button>':'')
+      +(window.ClassPointerDailySets?'<button type="button" class="cp-q-link cp-q-frompdf" data-q="daily-sets">📅 Daily sets…</button>':'');
     box.innerHTML=h;
     const p=box.querySelector('textarea[data-q="prompt"]');if(p)p.value=keepPrompt;
     const w=box.querySelector('[data-q="who"]');if(w){w.value=keepWho;box.querySelector('[data-q="to"]').value=keepTo}
@@ -386,6 +388,7 @@
     if(what==='pair-x'){T.draftPairs.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='assign'){window.ClassPointerAssign?.open?.();return}
     if(what==='from-pdf'){window.ClassPointerWorksheet?.open?.();return}
+    if(what==='daily-sets'){window.ClassPointerDailySets?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
     if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}

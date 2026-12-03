@@ -113,6 +113,8 @@
   // ---------- What is written beside each file ----------
   // The student's own settings (their folders and stars) live in one small saved file with this name.
   const PREFS_ID='ftt-prefs';
+  // A teacher's daily sets of questions (daily-sets.js) live in one small file with this name; it is not one of the files either.
+  const DAILY_SETS_ID='cp-daily-sets';
   function fileMetadata(file){
     return{
       displayName:cleanName(file.name)||'My work',
@@ -139,7 +141,7 @@
   function fileFromMetadata(meta){
     const parsed=parseObjectName(meta?.name);
     // The small file of a student's own settings (folders, stars) is not one of their files.
-    if(!parsed||parsed.ext==='png'||parsed.id===PREFS_ID)return null;
+    if(!parsed||parsed.ext==='png'||parsed.id===PREFS_ID||parsed.id===DAILY_SETS_ID)return null;
     const custom=meta.customMetadata||{},kind=parsed.ext==='pdf'?'pdf':parsed.ext==='json'&&custom.kind==='text'?'text':'whiteboard';
     return{
       id:parsed.id,ext:parsed.ext,kind,
@@ -308,7 +310,7 @@
   // An error whose words are already safe and plain enough to show.
   function plain(message){const error=Error(message);error.plain=true;return error}
 
-  const api={PREFS_ID,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,contentTitle,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
+  const api={PREFS_ID,DAILY_SETS_ID,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,contentTitle,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
     fileMetadata,fileFromMetadata,parseBoard,cleanFolders,folderTree,folderLabel,folderOptions,addFolder,renameFolder,removeFolder,setSaveTarget,groupFiles,groupBySubject,subjectsOf,
     fingerprint,cleanPosition,readPosition,savePosition,errorText,plain};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FTTSavedWorkCore=api;

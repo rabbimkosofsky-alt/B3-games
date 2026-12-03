@@ -28,7 +28,8 @@
     return {kind,note:NOT_LIVE[type]?NOT_LIVE[type]+' is not live yet: asked as a typed answer.':type!=='typed'&&kind==='typed'&&FROM_CLASSROOM[type]&&FROM_CLASSROOM[type]!=='typed'?KINDS[FROM_CLASSROOM[type]]+' does not fit this text: asked as a typed answer.':''};
   }
 
-  function open(){
+  // items: [{kind, prompt}] to check and add (a daily set), with its own heading; without items, pick a worksheet first.
+  function open({items=null,title=''}={}){
     const api=window.ClassPointerQuestions,info=TX.lessonInfo?.();
     if(!info||!api?.addReady){B.status('Open a text first.');return}
     const kinds=api.kinds();
@@ -61,9 +62,11 @@
         }catch(error){err.textContent='The worksheet could not be read: '+(error.message||error);err.hidden=false;form.querySelectorAll('button').forEach(b=>{b.disabled=false});btn.textContent='Find the questions'}
       });
     };
-    const step2=(msg='')=>{
+    let heading='';
+    const step2=(msg='',title)=>{
+      if(title!=null)heading=title;
       const opts=cur=>kinds.map(k=>'<option value="'+k+'"'+(k===cur?' selected':'')+'>'+esc(KINDS[k]||k)+'</option>').join('');
-      d.innerHTML='<h2 id="cpWsTitle">'+found.length+' question'+(found.length===1?'':'s')+' found</h2>'
+      d.innerHTML='<h2 id="cpWsTitle">'+(heading?esc(heading):found.length+' question'+(found.length===1?'':'s')+' found')+'</h2>'
         +'<p class="helper">Check each one. “Add to Ready to ask” adds the ticked ones; the class sees a question only when you press Ask now. Ones marked “to finish” go to Ask a question, where you add what they need.</p>'
         +'<form class="cp-text-form" method="dialog"><ul class="cp-mat-items cp-ws-list">'+found.map((q,i)=>{
           const more=!READY_KINDS.includes(q.kind);
@@ -95,7 +98,9 @@
         if(found.some(q=>q.use))step2(n+' added to Ready to ask. These still need finishing.');else d.close();
       });
     };
-    step1();d.showModal();
+    if(items){found=items.map(q=>({kind:kinds.includes(q.kind)?q.kind:'typed',prompt:q.prompt,number:null,use:true,note:kinds.includes(q.kind)?'':(KINDS[q.kind]||q.kind)+' does not fit this text: asked as a typed answer.'}));step2('',title)}
+    else step1();
+    d.showModal();
   }
-  window.ClassPointerWorksheet={open};
+  window.ClassPointerWorksheet={open,READY_KINDS};
 })();

@@ -244,5 +244,22 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  // Daily sets: the kinds of work for every day (with their wording), kept without anything tied to one passage
+  // (no words, rows, items or answers). The teacher opens the day's pesukim and the set's questions come ready to ask.
+  const SET_LIMITS={sets:30,name:60,questions:20};
+  function dailySetFrom(questions){
+    return (Array.isArray(questions)?questions:[]).filter(q=>Object.prototype.hasOwnProperty.call(KINDS,q?.kind)).slice(0,SET_LIMITS.questions).map(q=>({kind:q.kind,prompt:line(q.prompt,LIMITS.prompt)}));
+  }
+  // A teacher's saved sets ({sets:[{id,name,questions,savedAt}]}), checked: bad ones are left out.
+  function cleanDailySets(raw){
+    const out=[],seen=new Set();
+    for(const set of Array.isArray(raw?.sets)?raw.sets:[]){
+      if(out.length>=SET_LIMITS.sets)break;
+      const id=typeof set?.id==='string'&&/^[a-z0-9]{4,20}$/.test(set.id)?set.id:null,name=line(set?.name,SET_LIMITS.name),questions=dailySetFrom(set?.questions);
+      if(!id||!name||!questions.length||seen.has(id))continue;
+      seen.add(id);out.push({id,name,questions,savedAt:Math.max(0,Math.floor(Number(set.savedAt))||0)});
+    }
+    return out;
+  }
+  return {SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

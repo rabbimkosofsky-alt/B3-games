@@ -69,7 +69,7 @@
   // Firebase rules cannot count files, so the limit on how many files one person keeps is checked here.
   async function checkRoom(me){
     const limit=me.teacher?Core.LIMITS.teacherBoards:Core.LIMITS.studentFiles;
-    const items=(await firebase.storage().ref(me.prefix).listAll()).items.filter(ref=>!ref.name.endsWith('.png')&&ref.name!==Core.PREFS_ID+'.json');
+    const items=(await firebase.storage().ref(me.prefix).listAll()).items.filter(ref=>!ref.name.endsWith('.png')&&ref.name!==Core.PREFS_ID+'.json'&&ref.name!==Core.DAILY_SETS_ID+'.json');
     if(items.length>=limit)throw Core.plain('You already have '+limit+' saved files. Delete one, then save again.');
   }
   async function patch(file,changes){
@@ -119,7 +119,7 @@
     async texts(){
       const me=await who();if(!me.teacher)return [];
       const found=await firebase.storage().ref(me.prefix).listAll();
-      const metas=await Promise.all(found.items.filter(ref=>ref.name.endsWith('.json')&&ref.name!==Core.PREFS_ID+'.json').map(ref=>ref.getMetadata()));
+      const metas=await Promise.all(found.items.filter(ref=>ref.name.endsWith('.json')&&ref.name!==Core.PREFS_ID+'.json'&&ref.name!==Core.DAILY_SETS_ID+'.json').map(ref=>ref.getMetadata()));
       return metas.map(Core.fileFromMetadata).filter(file=>file&&file.kind==='text');
     },
     async saveText({id,name,folderId,subject,data}){
@@ -131,6 +131,19 @@
       if(!id){await checkRoom(me);id=Core.newId()}
       await firebase.storage().ref(me.prefix).child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'text',folderId,subject,savedAt:Date.now()})});
       return id;
+    },
+    // ---- Daily sets of questions (teacher, daily-sets.js): one small file; nothing there yet is an empty list ----
+    async dailySets(){
+      const me=await who();if(!me.teacher)return {sets:[]};
+      try{return JSON.parse(await (await download(Core.objectName(Core.DAILY_SETS_ID,'json'),1024*1024)).text())}
+      catch(error){if(error?.code==='storage/object-not-found'||/not.?found|404/i.test(String(error?.code||error?.message||'')))return {sets:[]};throw error}
+    },
+    async saveDailySets(data){
+      const me=await who();
+      if(!me.teacher)throw Core.plain('Only a teacher can keep daily sets.');
+      const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+      if(blob.size>256*1024)throw Core.plain('Too many daily sets to save. Delete one first.');
+      await firebase.storage().ref(me.prefix).child(Core.objectName(Core.DAILY_SETS_ID,'json')).put(blob,{contentType:'application/json',customMetadata:{kind:'sets',displayName:'Daily sets',savedAt:String(Date.now())}});
     },
     async readText(file){
       const blob=await download(Core.objectName(file.id,'json'),Core.LIMITS.teacherBoardBytes);
@@ -1047,7 +1060,7 @@
   async function snapshot(){
     const me=await who();
     const [found,sheets]=await Promise.all([firebase.storage().ref(me.prefix).listAll(),worksheets.list().catch(()=>null)]);
-    const names=found.items.map(ref=>ref.name).filter(name=>!name.endsWith('.png')&&name!==Core.PREFS_ID+'.json').sort();
+    const names=found.items.map(ref=>ref.name).filter(name=>!name.endsWith('.png')&&name!==Core.PREFS_ID+'.json'&&name!==Core.DAILY_SETS_ID+'.json').sort();
     return{sig:names.join(',')+'|'+(sheets?sheets.map(sheet=>sheet.id).sort().join(','):'-'),sheets:sheets||[]};
   }
   function watch(onTick,every=30000){
