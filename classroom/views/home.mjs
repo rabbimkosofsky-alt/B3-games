@@ -26,7 +26,7 @@ async function teacherHome(ctx, root) {
         <a class="option" href="#/${id}" data-option="${id}"><span class="opt-icon" aria-hidden="true">${icon}</span><strong>${label}</strong><small>${hint}</small></a>`).join("")}
     </nav>
     <div class="home-grid">
-      <section aria-labelledby="recent-title"><h2 id="recent-title">Recently assigned</h2><div id="recent" class="recent-list tiles"></div></section>
+      <section class="home-box" aria-labelledby="recent-title"><h2 id="recent-title">Recently assigned</h2><div id="recent" class="recent-list tiles"></div></section>
       <aside id="messages" class="messages" aria-labelledby="msg-title">
         <div class="msg-head"><h2 id="msg-title">Student messages</h2><button type="button" class="btn ghost small msg-close" aria-label="Close messages">✕</button></div>
         <div id="msg-list"></div>
@@ -93,7 +93,7 @@ async function studentHome(ctx, root) {
       <button type="button" class="btn ghost msg-toggle" aria-controls="messages" aria-expanded="false">💬 Message my teacher</button></div>
     <p class="banner live-banner" id="live-banner" hidden></p>
     <div class="home-grid">
-      <section aria-labelledby="mine-title"><h2 id="mine-title">My assignments</h2><div id="mine" class="recent-list tiles"></div></section>
+      <section class="home-box" aria-labelledby="mine-title"><h2 id="mine-title">My assignments</h2><div id="mine" class="recent-list tiles"></div></section>
       <aside id="messages" class="messages" aria-labelledby="msg-title">
         <div class="msg-head"><h2 id="msg-title">Messages with ${esc(teacher?.display_name ?? "your teacher")}</h2><button type="button" class="btn ghost small msg-close" aria-label="Close messages">✕</button></div>
         <ol class="msgs" id="msg-list"></ol>

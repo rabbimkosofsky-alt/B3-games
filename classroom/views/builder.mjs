@@ -102,7 +102,7 @@ export default async function builder(ctx, root) {
   function summarize() {
     const btn = $("#instr-toggle", root); if (!btn) return;
     const parts = [a.instructions?.trim() ? `“${a.instructions.trim().slice(0, 40)}${a.instructions.trim().length > 40 ? "…" : ""}”` : "", ...opts.map(o => o.summary?.() ?? "")].filter(Boolean);
-    btn.textContent = parts.length ? `📝 ${parts.join(" · ")} (edit)` : "＋ Instructions for students";
+    btn.textContent = parts.length ? `Instructions: ${parts.join(" · ")} (edit)` : "＋ Instructions for students";
   }
   const openInstr = open => { $("#instr-box", root).hidden = !open; $("#instr-toggle", root)?.setAttribute("aria-expanded", String(open)); if ($("#instr-toggle", root)) $("#instr-toggle", root).hidden = open; if (open) $("#instructions", root).focus(); summarize(); };
   if (!editable && a.instructions) $("#instr-box", root).hidden = false;

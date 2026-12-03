@@ -1,5 +1,5 @@
 // Teacher workflow: grading with override, tokens, comments (text and voice), templates.
-import {esc, $, $$, attempt, toast, dialog, fmtDateTime} from "./ui.mjs";
+import {esc, $, $$, attempt, toast, dialog, fmtDateTime, ICONS} from "./ui.mjs";
 import {builderSections, sourceChoices, instructionOptions, builderActions} from "./views/builder.mjs";
 import {reviewPanels, workSections} from "./views/work.mjs";
 import {gradeAll, TYPES} from "./worktypes/core.mjs";
@@ -12,7 +12,7 @@ instructionOptions.push({id: "tokens", render(state) {
   const el = document.createElement("div");
   el.className = "tokens-box";
   const on = () => +state.assignment.token_value > 0;
-  el.innerHTML = `<label class="pill"><input type="checkbox" id="token-on" ${on() ? "checked" : ""} ${state.editable ? "" : "disabled"}> 🪙 Give tokens for completing it</label>
+  el.innerHTML = `<label class="pill"><input type="checkbox" id="token-on" ${on() ? "checked" : ""} ${state.editable ? "" : "disabled"}> ${ICONS.coin} Give tokens for completing it</label>
     <label class="token-amount" ${on() ? "" : "hidden"}>How many tokens <input type="number" min="1" max="100" id="token-value" value="${+state.assignment.token_value || 5}" ${state.editable ? "" : "disabled"}></label>
     <small class="muted token-amount" ${on() ? "" : "hidden"}>Given once to each student when you return his work with a mark.</small>`;
   const value = () => Math.max(1, Math.min(100, Math.round(+el.querySelector("#token-value").value || 1)));
@@ -21,7 +21,7 @@ instructionOptions.push({id: "tokens", render(state) {
     state.update({token_value: e.target.checked ? value() : 0});
   });
   el.querySelector("#token-value").addEventListener("input", () => { if (el.querySelector("#token-on").checked) state.update({token_value: value()}); });
-  return {el, summary: () => on() ? `🪙 ${+state.assignment.token_value} tokens` : ""};
+  return {el, summary: () => on() ? `${+state.assignment.token_value} tokens` : ""};
 }});
 builderActions.push({id: "save-template", label: "Save as template", async run(state) {
   const fd = await dialog({title: "Save as template", ok: "Save template", body: `<label>Template name <input name="name" required maxlength="80" value="${esc(state.assignment.title)}"></label>

@@ -239,3 +239,36 @@ body #fttAnnotate .fa-tool[aria-pressed="true"] .fa-ico svg{color:#fff}
 .status dt,.roster thead th,.mark-table thead th,.flow-head,.flow-label{text-transform:none;letter-spacing:0}
 .roster thead th,.mark-table thead th{font-size:13px;font-weight:600;color:var(--cp-sub)}
 .status dt{font-size:12px}
+/* Recently assigned / My assignments: the tiles sit in one white box (a panel, like the whiteboard's), so they stand out from the page */
+.home-box{background:#fff;border:1px solid var(--cp-line);border-radius:22px;box-shadow:var(--cp-card-shadow);padding:16px 18px 18px}
+.home-box>h2{margin:2px 0 14px;font-size:17px}
+.home-box .recent.recent-tile{background:#f6f9f7;border:1px solid #e3ebe6;box-shadow:none}
+.home-box .recent.recent-tile:hover{background:#fff;border-color:#bcdcc8;box-shadow:0 1px 2px #1028180d,0 12px 28px #10281817}
+.home-box .recent.recent-tile .thumb-icon{background:#fff;box-shadow:0 0 0 1px #e3ebe6}
+.home-box .empty{margin:0}
+
+/* ---------- Make an assignment: the whiteboard's panels ---------- */
+/* The save buttons in one white bar under the title */
+.builder-head{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:var(--cp-card-shadow);padding:10px 12px 10px 20px;margin-bottom:16px;gap:12px}
+.builder-head h1{margin:0;font-size:22px}
+.builder-head>.row{gap:8px}
+.builder-head #save-state{font-size:14px;margin-right:4px}
+/* Title and folder, and the material to choose: white boxes */
+.builder-main>.fields{background:#fff;border:1px solid var(--cp-line);border-radius:20px;box-shadow:var(--cp-card-shadow);padding:14px 16px;margin-bottom:16px}
+.builder-main>#material:has(.source-grid){background:#fff;border:1px solid var(--cp-line);border-radius:22px;box-shadow:var(--cp-card-shadow);padding:6px 18px 16px}
+#material .source.card{background:#f6f9f7;border:1px solid #e3ebe6;box-shadow:none}
+#material .source.card:hover{background:#fff;border-color:#bcdcc8;box-shadow:0 1px 2px #1028180d,0 12px 28px #10281817}
+#material .source.card>span[aria-hidden]{background:#fff;box-shadow:0 0 0 1px #e3ebe6}
+#material>.muted{margin:12px 0 0;font-size:14px}
+/* Questions and work: one side panel, like "Questions for the class" on the whiteboard */
+.builder-side{background:#fff;border:1px solid var(--cp-line);border-radius:22px;box-shadow:var(--cp-card-shadow);padding:14px 16px 18px}
+.builder-side .item.card{box-shadow:none;border:1px solid #e3ebe6;border-radius:16px}
+.builder-side .instr-box{box-shadow:none;background:#f6f9f7;border:1px solid #e3ebe6}
+/* In the side panel each question's name gets its own line under the number and the buttons */
+.builder-side{padding:14px 14px 18px}
+.builder-side .item>header{flex-wrap:wrap;row-gap:6px}
+.builder-side .item>header .kind-icon{margin-right:auto}
+.builder-side .item>header [data-fold-title]{order:10;flex-basis:100%;min-width:0}
+.builder-side .item>header [data-fold-title] strong{font-size:15px}
+.builder-side .item .btn.small{min-height:32px;padding:4px 10px}
+.tokens-box svg.ln{width:17px;height:17px;color:#a16207;vertical-align:-3px}

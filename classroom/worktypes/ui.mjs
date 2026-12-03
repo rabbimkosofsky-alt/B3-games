@@ -1,5 +1,5 @@
 // Work types in the browser: the teacher's item editors (builder) and the student's / reviewer's item views (work page).
-import {esc, $, $$, attempt, toast, kindIcon} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, kindIcon, ICONS} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur} from "../texts.mjs";
@@ -433,7 +433,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
         <span class="num">${i + 1}</span>${kindIcon(item.type)}
         <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
         ${f ? `<button type="button" class="btn ghost small" data-fold>Edit</button>` : `<button type="button" class="btn ghost small" data-move="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn ghost small" data-move="1" aria-label="Move down" ${i < items.length - 1 ? "" : "disabled"}>↓</button>`}
-        <button type="button" class="btn ghost small" data-del aria-label="Delete">🗑</button></header>
+        <button type="button" class="btn ghost small" data-del aria-label="Delete" title="Delete">${ICONS.trash}</button></header>
         ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label><div class="item-edit"></div>
           <div class="row end"><button type="button" class="btn small" data-fold>✓ Done with this question</button></div>` : `<p>${esc(item.prompt ?? "")}</p>`}</article>`; }).join("")}
       ${state.editable ? `<div class="add-item"><label>Add <select data-add><option value="">Choose a kind of question…</option>${Object.entries({...TYPES, ...extraTypes}).map(([k, t]) => `<option value="${k}" ${t.needsText && !hasText ? "disabled" : ""}>${t.icon} ${esc(t.label)}${t.needsText && !hasText ? " (needs a text)" : ""}</option>`).join("")}</select></label>
