@@ -200,3 +200,16 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-matchrow .he{flex:1;font-size:18px}
 .cp-q-matchrow select{font:inherit;padding:5px 6px;border:1px solid #d6dfd9;border-radius:8px;max-width:60%}
 .cp-q-matchrow.right{border-color:#16a34a;background:#ecfdf3}.cp-q-matchrow.wrong{border-color:#dc2626;background:#fef2f2}
+/* Questions from a worksheet PDF (worksheet-questions.js) */
+.cp-q-frompdf{display:block;margin:10px 0 0;font-size:.9rem}
+.cp-ws-dialog{max-width:680px}
+.cp-ws-list>li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eef2ef}
+.cp-ws-list>li:last-child{border-bottom:0}
+.cp-ws-use{flex:none;display:flex;gap:6px;align-items:center;padding-top:6px}
+.cp-ws-q{flex:1;min-width:0;display:grid;gap:6px}
+.cp-ws-q textarea{width:100%;box-sizing:border-box;font:inherit;padding:7px 9px;border:1px solid #d6dfd9;border-radius:10px;resize:vertical}
+.cp-ws-kind{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-ws-kind select{min-height:36px;border:1px solid #d6dfd9;border-radius:10px;padding:0 8px;background:#fff;font:inherit}
+.cp-ws-kind button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #cfe5d7;background:#eaf4ee;color:#24603d;font-weight:600;cursor:pointer}
+.cp-ws-more{color:#9a5b00;font-weight:600}
+.cp-ws-note{color:#66756d}
