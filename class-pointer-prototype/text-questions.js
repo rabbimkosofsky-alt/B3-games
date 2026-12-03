@@ -23,6 +23,10 @@
     return list.length>max?list.slice(0,max-3).join(' ')+' … '+list.slice(-2).join(' '):list.join(' ');
   }
   const partStyle=p=>'background:'+p.color+';color:'+p.text;
+  // Kinds where each boy marks parts of the text: Shakla v'tarya, Quote and narration, Mark words.
+  const isSpan=q=>Q.SPAN_KINDS.includes(q?.kind);
+  const partName=cat=>{const p=Q.PART[cat];return p?(p.he||''):''};
+  const pickHelp=q=>q.kind==='flow'?'Pick a shape, then tap the first and last word of that part of the sugya.':q.kind==='quote'?'Pick Quote or Narration, then tap the first and last word of that part.':'Tap the first and last word of what fits. Tap them again to take them off.';
 
   // ---------- painting on the page (both screens) ----------
   let marks=[]; // [{ids, color, kind:'sel'|'key'|'quote'|'anchor'|'board'|'part', label?, text?}]
@@ -97,13 +101,13 @@
       if(m.type==='quote')return rangeTap(id,(a,b)=>{T.draftQuote=Q.rangeIds(T.order,a,b);T.mode=null;renderComposer();refreshMarks();repaint()});
       const q=T.questions.find(x=>x.id===m.qid);if(!q)return;
       if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,T.order,a,b);changed()});
-      if(q.kind==='flow')return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,T.order,a,b,m.cat);changed()});
+      if(isSpan(q))return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,T.order,a,b,m.cat);changed()});
       return;
     }
     const q=S.questions.find(x=>x.id===S.mode.qid);if(!q||!q.open){S.mode=null;return}
     const order=TX.pageOrder();
     if(q.kind==='select')rangeTap(id,(a,b)=>answer(q,Q.toggleRange(S.mine[q.id]||[],order,a,b)));
-    if(q.kind==='flow')rangeTap(id,(a,b)=>answer(q,Q.markSpan(S.mine[q.id]||[],order,a,b,S.mode.cat)));
+    if(isSpan(q))rangeTap(id,(a,b)=>answer(q,Q.markSpan(S.mine[q.id]||[],order,a,b,S.mode.cat)));
   }
   function refreshMarks(){
     marks=[];
@@ -114,7 +118,7 @@
       for(const q of T.questions){
         if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
         if(q.kind==='select'&&(q.shown||T.mode?.qid===q.id))add(q.key,'#16a34a','key');
-        if(q.kind==='flow'&&(q.shown||T.mode?.qid===q.id))parts(q.key);
+        if(isSpan(q)&&(q.shown||T.mode?.qid===q.id))parts(q.key);
       }
       if(T.draftQuote.length)add(T.draftQuote,'#2563eb','quote');
       for(const b of T.board)add(b.ids,b.color,'board'),parts(b.spans);
@@ -122,7 +126,7 @@
       for(const q of S.questions){
         if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
         if(q.kind==='select'){add(S.mine[q.id],q.color,'sel');if(q.shown)add(q.key,'#16a34a','key')}
-        if(q.kind==='flow'){parts(S.mine[q.id]);if(q.shown)(q.key||[]).forEach(s=>add(s.ids,'#16a34a','key'))}
+        if(isSpan(q)){parts(S.mine[q.id]);if(q.shown)(q.key||[]).forEach(s=>add(s.ids,'#16a34a','key'))}
       }
       for(const b of S.board)add(b.ids,b.color,'board'),parts(b.spans);
     }
@@ -208,6 +212,8 @@
         +'<datalist id="cpQPeople">'+[...new Set([...T.past.flatMap(p=>[p.who,p.toWhom]),...(Q.PEOPLE[T.lesson.kind]||[])])].map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
         +'<p class="helper">The boys choose from four answers: the right one, the other way round, and two others.</p>';
     }
+    if(T.kind==='quote')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark what is said (the quote) and the narration." aria-label="The question"></textarea><p class="helper">Each boy picks Quote or Narration and taps the first and last word of that part. You can mark the answer yourself.</p>';
+    if(T.kind==='mark')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Mark the words Hashem says to Moshe" aria-label="The question"></textarea><p class="helper">Each boy taps the first and last word of what fits, as many times as he needs. You can mark the answer yourself.</p>';
     if(T.kind==='flow')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark each part of the sugya with its shape." aria-label="The question"></textarea><p class="helper">Each boy picks a shape (פתיחה, קושיה, תשובה…) and taps the first and last word of that part. After asking, you can mark the answer yourself.</p>';
     h+='<p class="cp-q-error" role="alert" hidden></p><div class="cp-q-ask-row"><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>'
       +'<button type="button" class="cp-q-keep" data-q="keep" title="Add it to Ready to ask: the class sees it only when you press Ask now. Save the lesson to My files to keep it for another day.">Keep for later</button></div>';
@@ -218,7 +224,7 @@
   function answerText(q,a){
     if(a==null)return '';
     if(q.kind==='select')return wordsText(a);
-    if(q.kind==='flow')return a.map(s=>Q.PART[s.cat]?.he+': '+wordsText(s.ids,6)).join(' · ');
+    if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
     return String(a);
   }
   function renderList(){
@@ -237,21 +243,21 @@
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
           +'<span class="cp-q-a"'+(q.kind==='typed'?'':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
           +(q.kind==='typed'?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
-          +((q.kind==='select'||q.kind==='flow')&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
+          +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
         :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
-        :q.kind==='flow'?'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' parts':'No answer marked yet.')+'</p>':'';
-      const chips=marking&&q.kind==='flow'?'<div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'';
+        :isSpan(q)?'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' part'+(q.key.length===1?'':'s'):'No answer marked yet.')+'</p>':'';
+      const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
       return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span></header>'
         +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
         +right
         +'<div class="cp-q-tools">'
-        +((q.kind==='select'||q.kind==='flow')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+        +((q.kind==='select'||isSpan(q))?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
         +(q.kind!=='typed'||q.key?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
-        +(marking&&q.kind==='flow'?'<p class="helper">Pick a shape, then tap the first and last word of that part.</p>'+chips:'')
+        +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     }).join('');
     // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
@@ -269,14 +275,14 @@
   }
   function readyItem(q){
     const marking=T.mode?.qid===q.id;
-    const chips=marking&&q.kind==='flow'?'<div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'';
+    const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
     return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+' · ready</span></header>'
       +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
       +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
-      +((q.kind==='select'||q.kind==='flow')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+      +((q.kind==='select'||isSpan(q))?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
       +'<button type="button" data-q="remove" data-qid="'+q.id+'">Remove</button></div>'
       +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
-      +(marking&&q.kind==='flow'?'<p class="helper">Pick a shape, then tap the first and last word of that part.</p>'+chips:'')
+      +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
       +'</article>';
   }
   function onCardClick(event){
@@ -291,7 +297,7 @@
     if(what==='assign'){window.ClassPointerAssign?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
-    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
+    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
     if(what==='show'){q.shown=!q.shown;changed();return}
     if(what==='ask-ready'){
       // Asked now: it goes after the questions already asked (their numbers stay), and the class gets it.
@@ -305,7 +311,7 @@
     if(what==='board'){
       const key=t.dataset.key,i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
       if(i>=0)T.board.splice(i,1);
-      else{const a=T.answers.get(q.id)?.get(key);if(a){T.board.push({key,qid:q.id,name:a.name,color:q.kind==='select'?a.color:'#2563eb',ids:q.kind==='select'?a.answer:[],spans:q.kind==='flow'?a.answer:[]});if(T.board.length>8)T.board.shift()}}
+      else{const a=T.answers.get(q.id)?.get(key);if(a){T.board.push({key,qid:q.id,name:a.name,color:q.kind==='select'?a.color:'#2563eb',ids:q.kind==='select'?a.answer:[],spans:isSpan(q)?a.answer:[]});if(T.board.length>8)T.board.shift()}}
       changed();
     }
   }
@@ -445,10 +451,13 @@
         +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'')
         +(q.shown&&q.key?'<p class="cp-q-key">Your teacher’s answer: '+esc(q.key)+'</p>':'');
     }
-    if(q.kind==='flow'){
-      const cat=S.mode?.qid===q.id?S.mode.cat:null;
-      h+=(q.open?'<p class="cp-q-help">Pick a shape, then tap the first and last word of that part of the sugya.</p><div class="cp-q-chips">'+Q.SUGYA_PARTS.map(p=>'<button type="button" data-a="cat" data-cat="'+p.id+'" class="'+(cat===p.id?'on':'')+'" title="'+esc(p.label)+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span></button>').join('')+'</div>':'')
-        +((a||[]).length?'<ul class="cp-q-parts">'+a.map((s,i)=>{const p=Q.PART[s.cat];return '<li><span class="cp-q-chip" style="'+partStyle(p)+'">'+p.he+'</span> <span dir="rtl" lang="he">'+esc(wordsText(s.ids,6))+'</span>'+(q.open?'<button type="button" data-a="unpart" data-i="'+i+'" aria-label="Take off this part">✕</button>':'')+'</li>'}).join('')+'</ul>':'')
+    if(isSpan(q)){
+      const cat=S.mode?.qid===q.id?S.mode.cat:null,set=Q.partsFor(q.kind);
+      h+=(q.open?'<p class="cp-q-help">'+pickHelp(q)+'</p>'+(set.length>1
+        ?'<div class="cp-q-chips">'+set.map(p=>'<button type="button" data-a="cat" data-cat="'+p.id+'" class="'+(cat===p.id?'on':'')+'" title="'+esc(p.label)+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>'
+        // One part (Mark words): one button, as for Select the words.
+        :'<div class="cp-q-tools"><button type="button" data-a="cat" data-cat="'+set[0].id+'" class="'+(cat?'on':'')+'">'+(cat?'Tap the first word, then the last…':(a||[]).length?'Mark more words':'Answer on the text')+'</button></div>'):'')
+        +((a||[]).length?'<ul class="cp-q-parts">'+a.map((s,i)=>{const p=Q.PART[s.cat];return '<li><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span> <span dir="rtl" lang="he">'+esc(wordsText(s.ids,6))+'</span>'+(q.open?'<button type="button" data-a="unpart" data-i="'+i+'" aria-label="Take off this part">✕</button>':'')+'</li>'}).join('')+'</ul>':'')
         +(q.shown?'<p class="cp-q-key">Your teacher’s marking is outlined in green on the text.'+(Q.check(q,a||[])?' <b class="cp-q-ok">✓ All right.</b>':'')+'</p>':'');
     }
     card.innerHTML=h;card.classList.toggle('closed',!q.open);card.style.setProperty('--qc',q.color);

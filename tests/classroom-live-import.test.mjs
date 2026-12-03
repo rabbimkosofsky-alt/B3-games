@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import {classroomTextFor, liveToItems} from "../classroom/live-import.mjs";
 import {gradeChoice, cleanChoices} from "../classroom/worktypes/choice.mjs";
 import {gradeItem} from "../classroom/worktypes/core.mjs";
+import "../classroom/worktypes/reading.mjs";
 
 const shemos4 = JSON.parse(readFileSync(new URL("../classroom/texts/shemos-4.json", import.meta.url), "utf8"));
 // Class Pointer opened Shemos 4:3–5: its segment 0 is pasuk 3 (index 2 in the Classroom's perek).
@@ -70,4 +71,14 @@ test("Multiple choice: the answers as typed, graded on the one picked", () => {
   assert.equal(gradeChoice({key: {answer: "b"}}, {pick: "b"}).earned, 1);
   assert.equal(gradeChoice({key: {answer: "b"}}, {}).earned, 0);
   assert.equal(gradeChoice({key: {answer: ""}}, {pick: ""}).earned, 0);
+});
+
+test("Quote and narration, and Mark words, become the Classroom's own items", () => {
+  const {items} = liveToItems({lesson, text: shemos4, questions: [
+    {id: "q1", kind: "quote", prompt: "Quote and narration", key: [{cat: "narration", ids: ["0:0"]}, {cat: "quote", ids: ["0:1", "0:2"]}]},
+    {id: "m1", kind: "mark", prompt: "Mark what Hashem says", key: [{cat: "mark", ids: ["1:0"]}]}]});
+  assert.deepEqual(items.map(i => i.type), ["quote", "mark"]);
+  assert.deepEqual(items[0].key.spans, [{cat: "narration", words: ["2:0"]}, {cat: "quote", words: ["2:1", "2:2"]}]);
+  assert.equal(gradeItem(items[0], {spans: items[0].key.spans}).earned, 2);
+  assert.deepEqual(items[1].key.spans, [{cat: "mark", words: ["3:0"]}]);
 });

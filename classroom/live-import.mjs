@@ -3,7 +3,8 @@
 // The Classroom keeps the whole perek (or amud), so its word ids count from the start of the perek: every id is moved by
 // the first pasuk. The words are compared first, so an answer can never land on the wrong words.
 //   select → "Questions: select the words" (one question), typed → "Typed answer",
-//   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya).
+//   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
+//   quote  → "Quote and narration", mark → "Mark words" (highlight).
 import {words, bare} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
 
@@ -62,6 +63,13 @@ export function liveToItems({lesson, questions, text}) {
       if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
       const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
       items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    } else if (q.kind === "quote" || q.kind === "mark") {
+      // Quote and narration, and Mark words: the same parts of the text in the Classroom's own items.
+      const spans = (q.key ?? []).map(s => ({cat: s.cat, words: mapAll(s.ids)}));
+      if (spans.some(s => !s.words)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push(q.kind === "quote"
+        ? {id, type: "quote", prompt: q.prompt, config: {mode: "highlight", icons: true}, key: {spans}}
+        : {id, type: "mark", prompt: q.prompt, config: {style: "highlight", color: "#dc2626"}, key: {spans}});
     }
   }
   const source = {kind: "text", text_id: text.id, from: where.offset, to: where.offset + segs.length - 1, translation_id: "default",

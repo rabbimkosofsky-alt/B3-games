@@ -11,7 +11,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words'};
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
   const SUGYA_PARTS=[
     {id:'opening',he:'פתיחה',label:'Opening',color:'#111827',text:'#fff'},
@@ -24,7 +24,14 @@
     {id:'support',he:'סיוע',label:'Support',color:'#2563eb',text:'#fff'},
     {id:'conclusion',he:'מסקנה',label:'Conclusion',color:'#ea580c',text:'#fff'}
   ];
-  const PART=Object.fromEntries(SUGYA_PARTS.map(p=>[p.id,p]));
+  // Quote and narration, and Mark words: the Classroom app's kinds (worktypes/core.mjs QUOTE_CATS, reading.mjs mark), with its colors.
+  const QUOTE_PARTS=[{id:'quote',he:'Quote',label:'Quote: what someone says',color:'#f9a8d4',text:'#111'},{id:'narration',he:'Narration',label:'Narration: the Torah telling the story',color:'#93c5fd',text:'#111'}];
+  const MARK_PARTS=[{id:'mark',he:'',label:'Mark',color:'#fca5a5',text:'#111'}];
+  // Kinds where each student marks parts of the text (a part is a category and its words).
+  const PART_SETS={flow:SUGYA_PARTS,quote:QUOTE_PARTS,mark:MARK_PARTS},SPAN_KINDS=Object.keys(PART_SETS);
+  const partsFor=kind=>PART_SETS[kind]||[];
+  const DEFAULT_PROMPT={flow:'Mark each part of the sugya with its shape.',quote:'Mark what is said (the quote) and the narration.'};
+  const PART=Object.fromEntries([...SUGYA_PARTS,...QUOTE_PARTS,...MARK_PARTS].map(p=>[p.id,p]));
   // One color per question (as in the Classroom app's "select the words" questions).
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
@@ -67,7 +74,7 @@
     const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
     const prompt=line(data?.prompt,LIMITS.prompt);
     if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
-    if(kind==='flow')return {id,kind,prompt:prompt||'Mark each part of the sugya with its shape.',color,open:true,shown:false,key:[]};
+    if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return {id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]}}
     const quote=cleanIds(data?.quote,new Set(order));if(!quote.length)return null;
     const c=whoChoices(data?.who,data?.toWhom,{kind:textKind,past,rnd});if(!c)return null;
     return {id,kind,prompt:prompt||'Who said it, and to whom?',color,open:true,shown:false,quote,choices:c.choices,key:c.right,who:line(data.who,LIMITS.name),toWhom:line(data.toWhom,LIMITS.name)};
@@ -85,15 +92,16 @@
     if(q.kind==='select')return cleanIds(answer,known);
     if(q.kind==='typed')return line(answer,LIMITS.typed);
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
-    if(q.kind==='flow')return cleanSpans(answer,known);
+    if(SPAN_KINDS.includes(q.kind))return cleanSpans(answer,known,q.kind);
     return undefined;
   }
   // Shakla v'tarya marks: [{cat, ids}], one part per word (a later mark takes the word over).
-  function cleanSpans(spans,known){
+  // kind: only that kind's parts (flow: the sugya shapes, quote: quote or narration, mark: one part).
+  function cleanSpans(spans,known,kind){
     if(!Array.isArray(spans))return [];
     const taken=new Set(),out=[];
     for(let i=spans.length-1;i>=0;i--){
-      const s=spans[i];if(!s||!PART[s.cat])continue;
+      const s=spans[i];if(!s||!PART[s.cat]||(kind&&!partsFor(kind).some(p=>p.id===s.cat)))continue;
       const ids=cleanIds(s.ids,known).filter(id=>!taken.has(id));if(!ids.length)continue;
       ids.forEach(id=>taken.add(id));out.unshift({cat:s.cat,ids});
     }
@@ -113,7 +121,7 @@
     if(answer==null)return null;
     if(q.kind==='who')return answer===q.key;
     if(q.kind==='select'){if(!q.key?.length)return null;const a=new Set(answer);return a.size===q.key.length&&q.key.every(id=>a.has(id))}
-    if(q.kind==='flow'){
+    if(SPAN_KINDS.includes(q.kind)){
       if(!q.key?.length||!answer.length)return null;
       const key=new Map(q.key.flatMap(s=>s.ids.map(id=>[id,s.cat])));
       return answer.every(s=>s.ids.every(id=>key.get(id)===s.cat))&&[...key.keys()].every(id=>answer.some(s=>s.ids.includes(id)));
@@ -137,7 +145,7 @@
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
-      if(q.kind==='flow'){base.prompt=base.prompt||'Mark each part of the sugya with its shape.';base.key=cleanSpans(q.key,known)}
+      if(SPAN_KINDS.includes(q.kind)){base.prompt=base.prompt||DEFAULT_PROMPT[q.kind]||'';if(!base.prompt)continue;base.key=cleanSpans(q.key,known,q.kind)}
       if(q.kind==='who'){
         const quote=cleanIds(q.quote,known),choices=[...new Set((Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean))].slice(0,4),key=line(q.key,LIMITS.choice);
         if(!quote.length||choices.length<2||!choices.includes(key))continue;
@@ -153,7 +161,7 @@
     const qs=(Array.isArray(m.questions)?m.questions:[]).slice(0,LIMITS.questions).filter(q=>q&&typeof q.id==='string'&&q.id.length<=12&&KINDS[q.kind]).map(q=>{
       const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
-      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):q.kind==='flow'?cleanSpans(q.key):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
       return out;
     });
     const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[]},a);if(c!==undefined)mine[q.id]=c}}
@@ -162,5 +170,5 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -117,4 +117,29 @@ test('the teacher marks an open (typed) answer; the student only gets a known ma
   const js = read('class-pointer-prototype/text-questions.js');
   assert.match(js, /if\(what==='tmark'\)\{/);
   assert.match(js, /Keep typing undisturbed: only the teacher's mark under the box changes\./);
+});
+
+test('Quote and narration, and Mark words: parts of the text, as in the Classroom app', () => {
+  assert.deepEqual(Q.SPAN_KINDS, ['flow', 'quote', 'mark']);
+  assert.deepEqual(Q.partsFor('quote').map(p => p.id), ['quote', 'narration']);
+  assert.deepEqual(Q.partsFor('mark').map(p => p.id), ['mark']);
+  const quote = Q.makeQuestion('quote', {prompt: ''}, {order});
+  assert.equal(quote.prompt, 'Mark what is said (the quote) and the narration.');
+  assert.equal(Q.makeQuestion('quote', {}, {order, textKind: 'chumash'}).kind, 'quote', 'not only for Gemara');
+  assert.equal(Q.makeQuestion('mark', {prompt: ''}, {order}), null, 'Mark words needs its question');
+  const mark = Q.makeQuestion('mark', {prompt: 'Mark the words Hashem says'}, {order});
+  const known = new Set(order);
+  // Only the kind's own parts are kept.
+  assert.deepEqual(Q.cleanAnswer(quote, [{cat: 'quote', ids: ['0:1']}, {cat: 'opening', ids: ['0:2']}, {cat: 'narration', ids: ['0:0']}], known), [{cat: 'quote', ids: ['0:1']}, {cat: 'narration', ids: ['0:0']}]);
+  assert.deepEqual(Q.cleanAnswer(mark, [{cat: 'quote', ids: ['0:1']}, {cat: 'mark', ids: ['0:2', '0:3']}], known), [{cat: 'mark', ids: ['0:2', '0:3']}]);
+  // Right when every marked word has the teacher's part and nothing is missing.
+  quote.key = [{cat: 'narration', ids: ['0:0']}, {cat: 'quote', ids: ['0:1', '0:2']}];
+  assert.equal(Q.check(quote, [{cat: 'narration', ids: ['0:0']}, {cat: 'quote', ids: ['0:1', '0:2']}]), true);
+  assert.equal(Q.check(quote, [{cat: 'quote', ids: ['0:0', '0:1', '0:2']}]), false);
+  // Saved and opened again, and what a student's screen accepts.
+  const back = Q.cleanSaved([Q.forFile(quote), Q.forFile(mark)], {known, textKind: 'chumash'});
+  assert.deepEqual(back.map(q => q.kind), ['quote', 'mark']);
+  assert.deepEqual(back[0].key, quote.key);
+  const st = Q.cleanStudentState({type: 'text-q-state', questions: [{...Q.forStudents({...quote, shown: true}), key: [{cat: 'opening', ids: ['0:0']}, ...quote.key]}]});
+  assert.deepEqual(st.questions[0].key, quote.key);
 });
