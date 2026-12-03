@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -175,4 +175,20 @@ test('Put in order, and Sort into columns: no text needed; the answer stays with
   assert.deepEqual(shown.questions[0].key, order.key);
   assert.equal(shown.questions[1].columns.length, 2);
   assert.deepEqual(shown.mine[sort.id], right);
+});
+
+test('Teichen: a box for each line of the text, marked by the teacher', () => {
+  const t = Q.makeQuestion('teichen', {prompt: '', lines: [['0:0', '0:1'], ['0:2', '0:3', '9:9'], []]}, {order});
+  assert.equal(t.prompt, 'Write the teichen of each line.');
+  assert.deepEqual(t.lines, [['0:0', '0:1'], ['0:2', '0:3']]);
+  assert.equal(Q.makeQuestion('teichen', {lines: []}, {order}), null);
+  assert.ok(Q.MARKED_KINDS.includes('teichen'));
+  assert.deepEqual(Q.forStudents(t).lines, t.lines);
+  assert.deepEqual(Q.cleanAnswer(t, {0: ' and he answered ', 1: '', 5: 'x', a: 'y'}), {0: 'and he answered'});
+  assert.equal(Q.check(t, {0: 'x'}), null, 'the teacher marks it');
+  const back = Q.cleanSaved([Q.forFile(t)], {known: new Set(order)});
+  assert.deepEqual(back[0].lines, t.lines);
+  const st = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents(t)], mine: {[t.id]: {1: 'they will not'}}});
+  assert.deepEqual(st.questions[0].lines, t.lines);
+  assert.deepEqual(st.mine[t.id], {1: 'they will not'});
 });

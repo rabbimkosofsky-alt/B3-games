@@ -175,3 +175,8 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 /* The kinds of question: seven or eight of them wrap onto a second row instead of running off the card. */
 .cp-q-panel .cp-q-compose .cp-seg{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
 .cp-q-panel .cp-q-compose .cp-seg span{font-size:13px;padding:7px 6px;line-height:1.25}
+/* Teichen: a box for each line of the text. */
+.cp-q-teichen{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}
+.cp-q-teichen td{padding:4px;border-bottom:1px solid #eef2ef;vertical-align:middle}
+.cp-q-teichen td.he{font-size:17px;width:45%;white-space:normal}
+.cp-q-teichen input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;font:inherit}

@@ -5,6 +5,7 @@
 //   select → "Questions: select the words" (one question), typed → "Typed answer",
 //   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
 //   quote  → "Quote and narration", mark → "Mark words" (highlight),
+//   teichen → "Teichen" (the same lines),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
@@ -65,6 +66,11 @@ export function liveToItems({lesson, questions, text}) {
       if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
       const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
       items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    } else if (q.kind === "teichen") {
+      // Teichen: the same lines; the students write the translation of each, the teacher checks them.
+      const lines = (q.lines ?? []).map(mapAll);
+      if (!lines.length || lines.some(l => !l)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push({id, type: "teichen", prompt: q.prompt, config: {lines: lines.map(words => ({words, given: ""}))}, key: {answers: {}}});
     } else if (q.kind === "order") {
       const text = id => q.items?.find(x => x.id === id)?.text ?? "";
       items.push(syncActivity({id, type: "sequence", prompt: q.prompt, config: {}, key: {events: (q.key ?? []).map(eid => ({id: eid, text: text(eid), picture: ""}))}}));

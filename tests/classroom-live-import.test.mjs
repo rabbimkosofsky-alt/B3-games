@@ -97,3 +97,9 @@ test("Put in order and Sort into columns become a Sequence and a Categorizer, gr
   assert.equal(items[1].config.items.length, 2);
   assert.equal(gradeItem(items[1], {place: {t1: "c1", t2: "c1"}}).earned, 1);
 });
+
+test("Teichen becomes the Classroom's Teichen on the same lines", () => {
+  const {items} = liveToItems({lesson, text: shemos4, questions: [{id: "t1", kind: "teichen", prompt: "Teichen", lines: [["0:0", "0:1"], ["1:0"]]}]});
+  assert.equal(items[0].type, "teichen");
+  assert.deepEqual(items[0].config.lines, [{words: ["2:0", "2:1"], given: ""}, {words: ["3:0"], given: ""}]);
+});

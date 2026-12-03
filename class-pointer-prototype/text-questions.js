@@ -63,7 +63,7 @@
     clickable(hit){return hit?.word&&picking()?hit.word:null},
     click(hit){if(!hit?.word||!picking())return false;pickWord(hit.word.dataset.w);return true},
     // Questions from My files are listed before the text page is ready: their words are written once it is.
-    paint(doc){paintDoc(doc);if(listStale&&isTeacher&&doc.querySelector('.w[data-w]')){listStale=false;renderList()}},
+    paint(doc){paintDoc(doc);if(!isTeacher)fillLines();if(listStale&&isTeacher&&doc.querySelector('.w[data-w]')){listStale=false;renderList()}},
     fromTeacher(m){return fromTeacher(m)},
     fromStudent(member,m){return fromStudent(member,m)},
     studentJoined(member){if(T.lesson)setTimeout(()=>sendTo(member),600)},
@@ -93,9 +93,9 @@
         const a=T.answers.get(q.id)?.get(key),tm=T.marks.get(q.id)?.get(key);
         if(!a){if(q.open)openGap=true;continue}
         answered++;
-        const ok=q.kind==='typed'?(tm==='right'?true:tm==='wrong'?false:null):Q.check(q,a.answer);
+        const ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):Q.check(q,a.answer);
         if(ok===false)wrong++;
-        points+=ok===true?1:q.kind==='typed'&&tm==='half'?0.5:0;
+        points+=ok===true?1:Q.MARKED_KINDS.includes(q.kind)&&tm==='half'?0.5:0;
       }
       const last=T.activity.get(key)||0;
       const state=!answered?'red':openGap&&now-last>=IDLE_MS?'purple':wrong?'orange':'';
@@ -240,6 +240,7 @@
     }
     if(T.kind==='quote')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark what is said (the quote) and the narration." aria-label="The question"></textarea><p class="helper">Each boy picks Quote or Narration and taps the first and last word of that part. You can mark the answer yourself.</p>';
     if(T.kind==='mark')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Mark the words Hashem says to Moshe" aria-label="The question"></textarea><p class="helper">Each boy taps the first and last word of what fits, as many times as he needs. You can mark the answer yourself.</p>';
+    if(T.kind==='teichen')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Write the teichen of each line." aria-label="The question"></textarea><p class="helper">Each boy gets a box for every line of the text, as the lines are now (Change the lines in the Text panel first if you want them shorter). You mark each boy’s teichen.</p>';
     if(T.kind==='order')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Put the signs in the order Hashem gave them" aria-label="The question"></textarea>'
       +'<textarea data-q="events" rows="4" maxlength="1200" placeholder="One on each line, in the right order" aria-label="What to put in order, in the right order" dir="auto"></textarea><p class="helper">Each boy gets them mixed up and moves them into order.</p>';
     if(T.kind==='sort')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Who said it: Moshe or Hashem?" aria-label="The question"></textarea><div class="cp-q-cols">'
@@ -256,6 +257,7 @@
     if(a==null)return '';
     if(q.kind==='select')return wordsText(a);
     if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
+    if(q.kind==='teichen'){const n=Object.keys(a).length;return n+' of '+q.lines.length+' lines'+(n?': '+Object.keys(a).sort((x,y)=>x-y).slice(0,3).map(i=>a[i]).join(' / ')+(n>3?' …':''):'')}
     if(q.kind==='order')return a.map(id=>q.items.find(x=>x.id===id)?.text||'').join(' → ');
     if(q.kind==='sort'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(id=>a[id]===k[id]).length;return n+' of '+q.items.length+' sorted · '+good+' right'}
     return String(a);
@@ -271,11 +273,11 @@
       let body='<div class="cp-q-ans">'+(roster.length?roster.map(m=>{
         const key=keyOf(m),a=answers.get(key),onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
         // An open answer (typed) is marked by the teacher: ✓ right, ½ partly right, ✗ not right. The student sees it.
-        const tm=q.kind==='typed'?T.marks.get(q.id)?.get(key):null,ok=q.kind==='typed'?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
-        const markBtns=q.kind==='typed'&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
+        const tm=Q.MARKED_KINDS.includes(q.kind)?T.marks.get(q.id)?.get(key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
+        const markBtns=Q.MARKED_KINDS.includes(q.kind)&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
-          +'<span class="cp-q-a"'+(q.kind==='typed'?'':q.kind==='order'||q.kind==='sort'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
-          +(q.kind==='typed'?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
+          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +(Q.MARKED_KINDS.includes(q.kind)?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=activityKey(q)||(q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
         :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
@@ -286,7 +288,7 @@
         +right
         +'<div class="cp-q-tools">'
         +((q.kind==='select'||isSpan(q))?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
-        +(q.kind!=='typed'||q.key?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
+        +((q.kind!=='typed'||q.key)&&q.kind!=='teichen'?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
@@ -303,12 +305,14 @@
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   // Put in order / Sort into columns: the teacher's answer, for the teacher only (until Show the answer).
   function activityKey(q){
+    if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='order')return '<p class="cp-q-key">Right order: <span dir="auto">'+q.key.map(id=>esc(q.items.find(x=>x.id===id)?.text||'')).join(' → ')+'</span></p>';
     if(q.kind==='sort')return '<div class="cp-q-key">'+q.columns.map(c=>'<p><b dir="auto">'+esc(c.label)+':</b> <span dir="auto">'+q.items.filter(it=>q.key[it.id]===c.id).map(it=>esc(it.text)).join(', ')+'</span></p>').join('')+'</div>';
     return '';
   }
   function keyText(q){
     if(q.kind==='order'||q.kind==='sort')return activityKey(q);
+    if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
       :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
       :'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' parts':'No answer marked yet.')+'</p>';
@@ -366,9 +370,9 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      lines:TX.lessonInfo?.()?.rows||[],events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
-    if(!q){err.textContent=T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
+    if(!q){err.textContent=T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
     if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
     if(keep){q.ready=true;q.open=false}
     T.questions.push(q);
@@ -457,21 +461,23 @@
     window.dispatchEvent(new Event('resize'));
   }
   let lastH=0;addEventListener('resize',()=>{if(!isTeacher&&$('cpQuestions')&&!$('cpQuestions').hidden&&innerHeight!==lastH){lastH=innerHeight;layoutPane()}});
+  // A teichen's Hebrew lines are written from the page: when the card came before the page, they are filled in once it is there.
+  function fillLines(){if(!TX.inner()?.querySelector('.w[data-w]'))return;for(const td of pane().querySelectorAll('.cp-q-teichen td.he[data-ids]'))if(!td.textContent.trim())td.textContent=wordsText(td.dataset.ids.split(' '),40)}
   function renderStudentCards(){
     const box=pane().querySelector('.cp-q-cards');
     const ids=S.questions.map(q=>q.id).join(',');
     if(box.dataset.ids!==ids){box.dataset.ids=ids;box.innerHTML=S.questions.map(q=>'<article class="cp-q-card" data-qid="'+q.id+'"></article>').join('')}
-    S.questions.forEach(renderStudentCard);
+    S.questions.forEach(renderStudentCard);fillLines();setTimeout(fillLines,800);
   }
   function renderStudentCard(q){
     const card=pane().querySelector('.cp-q-card[data-qid="'+q.id+'"]');if(!card)return;
     const n=S.questions.indexOf(q)+1,a=S.mine[q.id],marking=S.mode?.qid===q.id;
-    const focus=document.activeElement&&card.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA';
-    if(focus&&q.kind==='typed'){
+    const focus=document.activeElement&&card.contains(document.activeElement)&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+    if(focus&&Q.MARKED_KINDS.includes(q.kind)){
       // Keep typing undisturbed: only the teacher's mark under the box changes.
       const mk=S.marked[q.id];let p=card.querySelector('.cp-q-tmark');
       if(!mk){p?.remove();return}
-      if(!p){p=el('p');card.querySelector('textarea')?.after(p)}
+      if(!p){p=el('p');card.querySelector('textarea, .cp-q-teichen')?.after(p)}
       p.className='cp-q-tmark '+mk;p.textContent='Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[mk];
       return;
     }
@@ -486,6 +492,11 @@
       h+='<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p><div class="cp-q-choices">'
         +q.choices.map(c=>'<label class="'+(q.shown&&q.key===c?'right':q.shown&&a===c?'wrong':'')+'"><input type="radio" name="cpQ'+q.id+'" value="'+esc(c)+'"'+(a===c?' checked':'')+(q.open?'':' disabled')+'><span dir="auto">'+esc(c)+'</span></label>').join('')+'</div>'
         +(q.shown?'<p class="cp-q-key">'+(a===q.key?'<b class="cp-q-ok">✓ Right.</b> ':'')+'The answer: <b dir="auto">'+esc(q.key)+'</b></p>':'');
+    }
+    if(q.kind==='teichen'){
+      const mine=a&&typeof a==='object'?a:{};
+      h+='<table class="cp-q-teichen"><tbody>'+q.lines.map((ids,i)=>'<tr><td class="he" dir="rtl" lang="he" data-ids="'+esc(ids.join(' '))+'">'+esc(wordsText(ids,40))+'</td><td><input data-a="tline" data-i="'+i+'" maxlength="200" dir="auto" value="'+esc(mine[i]||'')+'" aria-label="Teichen of line '+(i+1)+'"'+(q.open?'':' disabled')+'></td></tr>').join('')+'</tbody></table>'
+        +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
     }
     if(q.kind==='typed'){
       h+='<textarea rows="3" maxlength="600" data-a="typed" aria-label="Your answer"'+(q.open?'':' disabled')+'>'+esc(a||'')+'</textarea>'
@@ -534,6 +545,7 @@
   }
   function onPaneInput(event){
     const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
+    if(q.kind==='teichen'&&t.dataset.a==='tline'){const m={...(S.mine[q.id]||{})};if(t.value.trim())m[t.dataset.i]=t.value;else delete m[t.dataset.i];S.mine[q.id]=m;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:S.mine[q.id]}),500);return}
     if(q.kind==='typed'&&t.dataset.a==='typed'){S.mine[q.id]=t.value;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:t.value}),500)}
   }
   // Full screen on a student's screen: keep the questions on screen beside or below the lesson.

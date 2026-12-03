@@ -11,7 +11,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen'};
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
   const SUGYA_PARTS=[
     {id:'opening',he:'פתיחה',label:'Opening',color:'#111827',text:'#fff'},
@@ -36,7 +36,11 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200};
+  // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
+  const MARKED_KINDS=['typed','teichen'];
+  const cleanLines=(lines,known)=>(Array.isArray(lines)?lines:[]).map(l=>cleanIds(l,known)).filter(l=>l.length).slice(0,LIMITS.lines);
+  function cleanTeichen(answer,lines){const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;for(const [k,v] of Object.entries(answer)){const i=Number(k);const t=line(v,LIMITS.line);if(Number.isInteger(i)&&i>=0&&i<(lines||[]).length&&t)out[i]=t}return out}
   const PEOPLE={chumash:['ה׳','מֹשֶׁה','אַהֲרֹן','פַּרְעֹה','בְּנֵי יִשְׂרָאֵל','אַבְרָהָם','יַעֲקֹב','יוֹסֵף'],mishna:['תַּנָּא קַמָּא','רַבִּי מֵאִיר','רַבִּי יְהוּדָה','חֲכָמִים'],gemara:['אַבַּיֵי','רָבָא','רַב','שְׁמוּאֵל','רַבִּי יוֹחָנָן']};
 
   const line=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
@@ -74,6 +78,7 @@
     const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
     const prompt=line(data?.prompt,LIMITS.prompt);
     if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
+    if(kind==='teichen'){const lines=cleanLines(data?.lines,order.length?new Set(order):null);return lines.length?{id,kind,prompt:prompt||'Write the teichen of each line.',color,open:true,shown:false,key:'',lines}:null}
     if(kind==='order'||kind==='sort'){const act=makeActivity(kind,data,rnd);return act?{id,kind,prompt:prompt||(kind==='order'?'Put these in order.':'Sort each one into its column.'),color,open:true,shown:false,...act}:null}
     if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return {id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]}}
     const quote=cleanIds(data?.quote,new Set(order));if(!quote.length)return null;
@@ -111,6 +116,7 @@
     if(q.kind==='who'){out.quote=q.quote;out.choices=q.choices}
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
+    if(q.kind==='teichen')out.lines=q.lines;
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -120,6 +126,7 @@
     if(q.kind==='select')return cleanIds(answer,known);
     if(q.kind==='typed')return line(answer,LIMITS.typed);
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
+    if(q.kind==='teichen')return cleanTeichen(answer,q.lines);
     if(q.kind==='order')return cleanOrder(answer,q.items);
     if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
     if(SPAN_KINDS.includes(q.kind))return cleanSpans(answer,known,q.kind);
@@ -167,6 +174,7 @@
     if(q.kind==='who')Object.assign(out,{quote:q.quote,choices:q.choices,who:q.who,toWhom:q.toWhom});
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
+    if(q.kind==='teichen')out.lines=q.lines;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -179,6 +187,7 @@
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
+      if(q.kind==='teichen'){const lines=cleanLines(q.lines,known);if(!lines.length)continue;Object.assign(base,{prompt:base.prompt||'Write the teichen of each line.',lines,key:''})}
       if(q.kind==='order'){const items=cleanItems(q.items,LIMITS.events),key=cleanOrder(q.key,items);if(items.length<2||!key)continue;Object.assign(base,{prompt:base.prompt||'Put these in order.',items,key})}
       if(q.kind==='sort'){const items=cleanItems(q.items,LIMITS.items),columns=cleanColumns(q.columns),key=cleanPlace(q.key,items,columns);if(columns.length<2||items.length<2||Object.keys(key).length!==items.length)continue;Object.assign(base,{prompt:base.prompt||'Sort each one into its column.',items,columns,key})}
       if(SPAN_KINDS.includes(q.kind)){base.prompt=base.prompt||DEFAULT_PROMPT[q.kind]||'';if(!base.prompt)continue;base.key=cleanSpans(q.key,known,q.kind)}
@@ -197,6 +206,7 @@
     const qs=(Array.isArray(m.questions)?m.questions:[]).slice(0,LIMITS.questions).filter(q=>q&&typeof q.id==='string'&&q.id.length<=12&&KINDS[q.kind]).map(q=>{
       const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
+      if(q.kind==='teichen')out.lines=cleanLines(q.lines);
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
       if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
@@ -208,5 +218,5 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });
