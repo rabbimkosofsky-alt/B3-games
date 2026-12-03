@@ -189,3 +189,11 @@ label.inline{flex-direction:row;align-items:center;gap:8px}
 .thumb.is-material{border-color:#ddd6fe}
 .material-note{margin:2px 0 8px}
 label.pill.material-toggle{display:inline-flex;width:auto}label.pill.material-toggle input{width:auto;margin:0}
+/* ---------- Multiple choice (from Class Pointer's "Who said it to whom?") ---------- */
+.choice-quote{margin:4px 0 10px;padding:8px 12px;border-radius:10px;background:#f2f7f4;font-size:1.25rem;line-height:1.6}
+.choice-list{display:grid;gap:8px}
+.choice-opt{display:flex;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d6dfd9;border-radius:12px;background:#fff;cursor:pointer}
+.choice-opt input{width:auto;margin:0}
+.choice-opt:has(input:checked){border-color:#2f7d4f;background:#eef6f1}
+.choice-opt.right{border-color:#16a34a;background:#ecfdf3}.choice-opt.wrong{border-color:#dc2626;background:#fef2f2}
+.choice-opt .key{color:#15803d;font-weight:600}

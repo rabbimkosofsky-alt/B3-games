@@ -7,6 +7,7 @@ import "./workflow.mjs";
 import "./worktypes/advanced-ui.mjs";
 import "./worktypes/activities-ui.mjs";
 import "./worktypes/reading-ui.mjs";
+import "./worktypes/choice-ui.mjs";
 
 const routes = {
   home: () => import("./views/home.mjs"),

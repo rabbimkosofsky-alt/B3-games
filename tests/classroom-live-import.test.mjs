@@ -1,0 +1,73 @@
+// Live questions from Class Pointer → a Classroom assignment (classroom/live-import.mjs) and the Multiple choice item.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {classroomTextFor, liveToItems} from "../classroom/live-import.mjs";
+import {gradeChoice, cleanChoices} from "../classroom/worktypes/choice.mjs";
+import {gradeItem} from "../classroom/worktypes/core.mjs";
+
+const shemos4 = JSON.parse(readFileSync(new URL("../classroom/texts/shemos-4.json", import.meta.url), "utf8"));
+// Class Pointer opened Shemos 4:3–5: its segment 0 is pasuk 3 (index 2 in the Classroom's perek).
+const lesson = {choice: {book: "shemos", chapter: "4", from: "3", to: "5", daf: ""}, title: "Shemos 4:3–5", kind: "chumash", translation: "fill",
+  segments: shemos4.segments.slice(2, 5).map(s => ({he: s.he}))};
+
+test("which Classroom text, and how far its pesukim are moved", () => {
+  assert.deepEqual(classroomTextFor({book: "shemos", chapter: "4", from: "3"}), {textId: "shemos-4", offset: 2});
+  assert.deepEqual(classroomTextFor({book: "shemos", chapter: "4"}), {textId: "shemos-4", offset: 0});
+  assert.deepEqual(classroomTextFor({book: "m-shabbos", chapter: "1", from: "5"}), {textId: "mishnah-shabbos-1", offset: 4});
+  assert.deepEqual(classroomTextFor({book: "bava-metzia", daf: "21a"}), {textId: "bava-metzia-21a", offset: 0});
+  assert.equal(classroomTextFor({book: "../x", chapter: "1"}), null);
+  assert.equal(classroomTextFor(null), null);
+});
+
+test("each kind of live question becomes Classroom work, its words moved to the Classroom's ids", () => {
+  const questions = [
+    {id: "a1", kind: "select", prompt: "Which words?", key: ["0:1", "0:2"]},
+    {id: "b2", kind: "typed", prompt: "Why?", key: "Because"},
+    {id: "c3", kind: "who", prompt: "Who said it, and to whom?", quote: ["1:0", "1:1"], choices: ["ה׳ to מֹשֶׁה", "מֹשֶׁה to ה׳"], key: "ה׳ to מֹשֶׁה"}
+  ];
+  const {source, items, skipped} = liveToItems({lesson, questions, text: shemos4});
+  assert.deepEqual(skipped, []);
+  assert.deepEqual({text_id: source.text_id, from: source.from, to: source.to, translation: source.translation}, {text_id: "shemos-4", from: 2, to: 4, translation: "fill"});
+  assert.deepEqual(items.map(i => i.type), ["select", "typed", "choice"]);
+  assert.deepEqual(items[0].config.questions, [{id: "q1", prompt: "Which words?"}]);
+  assert.deepEqual(items[0].key.spans, [{cat: "q1", words: ["2:1", "2:2"]}]);
+  assert.deepEqual(items[1].key, {answer: "Because", keywords: ""});
+  assert.deepEqual(items[2].config.quote, ["3:0", "3:1"]);
+  assert.equal(items[2].key.answer, "ה׳ to מֹשֶׁה");
+  // Graded as in the Classroom.
+  assert.equal(gradeItem(items[0], {spans: [{cat: "q1", words: ["2:1", "2:2"]}]}).earned, 1);
+  assert.equal(gradeItem(items[2], {pick: "ה׳ to מֹשֶׁה"}).earned, 1);
+  assert.equal(gradeItem(items[2], {pick: "מֹשֶׁה to ה׳"}).earned, 0);
+});
+
+test("an answer never lands on different words", () => {
+  const changed = {...lesson, segments: [{he: "אחת שתים"}, ...lesson.segments.slice(1)]};
+  const {items, skipped} = liveToItems({lesson: changed, questions: [{id: "a", kind: "select", prompt: "Q", key: ["0:1"]}, {id: "b", kind: "select", prompt: "R", key: ["1:0"]}], text: shemos4});
+  assert.deepEqual(items.map(i => i.config.questions[0].prompt), ["R"]);
+  assert.equal(skipped.length, 1);
+  assert.throws(() => liveToItems({lesson: {...lesson, choice: {book: "shemos", chapter: "5"}}, questions: [], text: shemos4}), /not in the Classroom library/);
+  assert.throws(() => liveToItems({lesson: {...lesson, segments: Array(40).fill({he: "x"})}, questions: [], text: shemos4}), /do not match/);
+});
+
+test("Shakla v'tarya becomes a Gemara flowchart, with its shapes and chunks made for students", () => {
+  const bm = JSON.parse(readFileSync(new URL("../classroom/texts/bava-metzia-21a.json", import.meta.url), "utf8"));
+  const gl = {choice: {book: "bava-metzia", daf: "21a"}, title: "Bava Metzia 21a", kind: "gemara", translation: "shown", segments: bm.segments.map(s => ({he: s.he}))};
+  const {items, skipped} = liveToItems({lesson: gl, text: bm, questions: [
+    {id: "f1", kind: "flow", prompt: "Mark the sugya", key: [{cat: "opening", ids: ["0:0", "0:1"]}, {cat: "difficulty", ids: ["0:2"]}]},
+    {id: "f2", kind: "flow", prompt: "Not marked", key: []}]});
+  assert.equal(items.length, 1);
+  assert.equal(items[0].type, "flowchart");
+  assert.deepEqual(items[0].config.shapes.map(s => s.cat), ["opening", "difficulty"]);
+  assert.equal(items[0].config.chunks.length, 2);
+  assert.equal(items[0].key.order.length, 2);
+  assert.match(skipped[0].why, /not marked/);
+});
+
+test("Multiple choice: the answers as typed, graded on the one picked", () => {
+  assert.deepEqual(cleanChoices(" a \n\nb\na\n" + "x\n".repeat(20)), ["a", "b", "x"]);
+  assert.equal(cleanChoices(Array.from({length: 20}, (_, i) => "c" + i)).length, 8);
+  assert.equal(gradeChoice({key: {answer: "b"}}, {pick: "b"}).earned, 1);
+  assert.equal(gradeChoice({key: {answer: "b"}}, {}).earned, 0);
+  assert.equal(gradeChoice({key: {answer: ""}}, {pick: ""}).earned, 0);
+});

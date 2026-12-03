@@ -119,3 +119,24 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-item.ready .cp-q-num{font-size:18px;line-height:1}
 .cp-q-tools .cp-q-ask-now{background:#2f7d4f;border-color:#2f7d4f;color:#fff;font-weight:600}
 .cp-q-tools .cp-q-ask-now:hover{background:#24603d}
+/* Live questions → a Classroom assignment (classroom-assign.js). */
+.cp-q-panel .cp-q-foot{margin-top:14px;padding-top:12px;border-top:1px solid #e3ebe6}
+.cp-q-panel .cp-q-assign{width:100%;min-height:40px;border:1px solid #2f7d4f;border-radius:12px;background:#fff;color:#24603d;font-weight:600;cursor:pointer}
+.cp-q-panel .cp-q-assign:hover{background:#eef6f1}
+.cp-assign-dialog{max-width:600px}
+.cp-assign-dialog fieldset{border:1px solid #e3ebe6;border-radius:12px;padding:8px 12px;max-height:40vh;overflow:auto}
+.cp-assign-dialog .cp-mat-items{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cp-assign-dialog .cp-mat-items label{display:flex;gap:8px;align-items:flex-start}
+.cp-assign-dialog .cp-mat-items small{display:block;color:#4b5d53}
+.cp-assign-dialog .controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.cp-assign-dialog .controls button,.cp-assign-dialog .controls a{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #d6dfd9;background:#fff;color:#1d2a23;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.cp-assign-dialog .controls .primary{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.cp-assign-done{font-size:1.05rem}
+/* The send window uses the text dialog's form; its question rows are one line each, like the Material card. */
+.cp-assign-dialog .cp-text-form label{text-align:start}
+.cp-assign-dialog .cp-text-form>label input{width:100%;box-sizing:border-box}
+.cp-assign-dialog .cp-text-form .cp-mat-items label{flex-direction:row;align-items:flex-start;gap:10px;font-weight:500}
+.cp-assign-dialog .cp-text-form .cp-mat-items input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;padding:0;margin:2px 0 0}
+.cp-assign-dialog .cp-mat-items label>span:last-child{display:flex;flex-direction:column;gap:2px}
+.cp-assign-dialog .cp-text-form{align-items:stretch;text-align:start}
+.cp-assign-dialog .cp-text-form>label,.cp-assign-dialog .cp-text-form>.cp-text-row,.cp-assign-dialog .cp-text-form>fieldset{align-self:stretch;align-items:stretch}

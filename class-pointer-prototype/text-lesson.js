@@ -194,7 +194,7 @@
     setInterval(()=>{if(lesson&&view.on&&!frame())stop()},1500);
   }
   function notifyLesson(){const info=lessonInfo();for(const h of hooks)try{h.lessonChanged?.(info)}catch(error){console.error(error)}}
-  function lessonInfo(){return lesson?{key:lesson.key,kind:lesson.kind,title:lesson.title,heTitle:lesson.heTitle,segments:lesson.segments,order:T.allIds?T.allIds(lesson):lesson.segments.flatMap((s,i)=>T.words(s.he).map((_,k)=>T.wordId(i,k)))}:null}
+  function lessonInfo(){return lesson?{key:lesson.key,kind:lesson.kind,title:lesson.title,heTitle:lesson.heTitle,segments:lesson.segments,choice:lesson.choice||null,translation:lesson.translation,order:T.allIds?T.allIds(lesson):lesson.segments.flatMap((s,i)=>T.words(s.he).map((_,k)=>T.wordId(i,k)))}:null}
   function stop(){const had=!!lesson;lesson=null;view={id:null,on:false,fills:{},words:[]};splitting=false;panelView='main';chosen.clear();perm.turn=null;$('cpTextPanel')?.remove();$('cpWordsPerm')?.remove();document.body.classList.remove('cp-text-on');window.ClassPointerDock?.sync?.();setHover(null);publish(true);if(had)notifyLesson()}
   async function fetchVersion(ref,lang,titles){
     let last=null;

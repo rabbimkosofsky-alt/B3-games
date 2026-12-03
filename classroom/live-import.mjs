@@ -1,0 +1,71 @@
+// Live questions from Class Pointer's whiteboard → a Classroom assignment (pure, tested with node).
+// Class Pointer opens a text by book, perek and pesukim (or daf); its word ids count from the first pasuk it opened.
+// The Classroom keeps the whole perek (or amud), so its word ids count from the start of the perek: every id is moved by
+// the first pasuk. The words are compared first, so an answer can never land on the wrong words.
+//   select → "Questions: select the words" (one question), typed → "Typed answer",
+//   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya).
+import {words, bare} from "./texts.mjs";
+import {syncConfig} from "./worktypes/advanced.mjs";
+
+// The Classroom text for a Class Pointer choice: {textId, offset} or null.
+export function classroomTextFor(choice) {
+  const book = String(choice?.book ?? "");
+  if (!/^[a-z-]{2,40}$/.test(book)) return null;
+  if (choice.daf) return /^\d{1,3}[ab]$/.test(choice.daf) ? {textId: `${book}-${choice.daf}`, offset: 0} : null;
+  const chapter = Math.floor(Number(choice.chapter));
+  if (!(chapter > 0)) return null;
+  const from = Math.max(1, Math.floor(Number(choice.from)) || 1);
+  const textId = book.startsWith("m-") ? `mishnah-${book.slice(2)}-${chapter}` : `${book}-${chapter}`;
+  return {textId, offset: from - 1};
+}
+
+const same = (a, b) => bare(a) === bare(b);
+// The Classroom word id for a Class Pointer word id, or null when the words do not match there.
+function idMapper(segments, text, offset) {
+  const ok = new Map();
+  return id => {
+    const m = /^(\d+):(\d+)$/.exec(String(id)); if (!m) return null;
+    const s = +m[1], w = +m[2];
+    if (!ok.has(s)) {
+      const mine = words(segments[s]?.he), theirs = words(text.segments[s + offset]?.he);
+      ok.set(s, mine.length === theirs.length && mine.every((x, i) => same(x, theirs[i])));
+    }
+    return ok.get(s) ? `${s + offset}:${w}` : null;
+  };
+}
+
+// lesson: {choice, title, kind, translation, segments:[{he}]} (Class Pointer); questions: Class Pointer questions
+// (teacher side, with their answers); text: the Classroom text. Returns {source, items, skipped:[{prompt, why}]}.
+export function liveToItems({lesson, questions, text}) {
+  const where = classroomTextFor(lesson?.choice);
+  if (!where || !text || text.id !== where.textId) throw new Error("This text is not in the Classroom library yet, so it cannot become an assignment.");
+  const segs = lesson.segments ?? [];
+  if (where.offset + segs.length > text.segments.length) throw new Error("The pesukim do not match the Classroom's copy of this text.");
+  const map = idMapper(segs, text, where.offset), items = [], skipped = [];
+  const mapAll = ids => { const out = (ids ?? []).map(map); return out.every(Boolean) ? out : null; };
+  for (const q of questions ?? []) {
+    const id = "i" + String(q.id).replace(/[^a-z0-9]/gi, "").slice(0, 12);
+    if (q.kind === "select") {
+      const answer = mapAll(q.key);
+      if (!answer) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push({id, type: "select", prompt: "Select the words that answer the question.", config: {questions: [{id: "q1", prompt: q.prompt}]},
+        key: {spans: answer.length ? [{cat: "q1", words: answer}] : []}});
+    } else if (q.kind === "typed") {
+      items.push({id, type: "typed", prompt: q.prompt, config: {}, key: {answer: String(q.key ?? ""), keywords: ""}});
+    } else if (q.kind === "who") {
+      const quote = mapAll(q.quote);
+      if (!quote) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push({id, type: "choice", prompt: q.prompt, config: {choices: [...(q.choices ?? [])], quote}, key: {answer: q.key}});
+    } else if (q.kind === "flow") {
+      const spans = (q.key ?? []).map(s => ({cat: s.cat, words: mapAll(s.ids), label: ""}));
+      if (spans.some(s => !s.words)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
+      const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
+      items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    }
+  }
+  const source = {kind: "text", text_id: text.id, from: where.offset, to: where.offset + segs.length - 1, translation_id: "default",
+    translation: ["shown", "hidden", "fill"].includes(lesson.translation) ? lesson.translation : "shown",
+    show_translation: lesson.translation !== "hidden", name: text.title};
+  return {source, items, skipped};
+}

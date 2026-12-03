@@ -72,6 +72,8 @@
     savedQuestions(){return isTeacher&&T.lesson?T.questions.map(Q.forFile):[]},
     loadQuestions(list){if(isTeacher&&T.lesson)loadSaved(list)}
   });
+  // The Classroom turns the questions into an assignment (classroom-assign.js): every question with its answer.
+  if(isTeacher)window.ClassPointerQuestions={list:()=>T.lesson?T.questions.map(q=>({...Q.forFile(q),ready:!!q.ready})):[]};
   // "2 open · 3 asked · 4 ready": asked questions, and the ones prepared before class (students do not see those yet).
   function summary(){
     const asked=T.questions.filter(q=>!q.ready),ready=T.questions.length-asked.length,open=asked.filter(q=>q.open).length,out=[];
@@ -175,7 +177,7 @@
     card.innerHTML='<div class="cp-text-head"><span class="cp-text-badge">'+ICON_Q+'</span><span class="cp-text-titles"><strong>Questions for the class</strong><small class="cp-q-sub"></small></span>'
       +'<button type="button" class="cp-text-fold" data-q="fold" aria-label="Fold the questions">'+'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
       +'<button type="button" class="cp-q-x" data-q="hide" aria-label="Close the questions card">✕</button></div>'
-      +'<div class="cp-text-body"><div class="cp-q-settings"></div><div class="cp-q-compose"></div><div class="cp-q-list" aria-live="polite"></div></div>';
+      +'<div class="cp-text-body"><div class="cp-q-settings"></div><div class="cp-q-compose"></div><div class="cp-q-list" aria-live="polite"></div><div class="cp-q-foot" hidden></div></div>';
     ($('cpDock')||document.body).appendChild(card);
     card.addEventListener('click',onCardClick);card.addEventListener('change',onCardChange);card.addEventListener('input',onCardInput);
     renderCard();window.ClassPointerDock?.sync?.();
@@ -252,6 +254,12 @@
         +(marking&&q.kind==='flow'?'<p class="helper">Pick a shape, then tap the first and last word of that part.</p>'+chips:'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     }).join('');
+    // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
+    const foot=card.querySelector('.cp-q-foot');
+    if(foot){
+      const can=!!window.ClassPointerAssign&&T.questions.length>0;foot.hidden=!can;
+      if(can&&!foot.firstChild)foot.innerHTML='<button type="button" data-q="assign" class="cp-q-assign">Send as an assignment…</button><p class="helper">The class does them in the Classroom, in class or at home; you mark them and send them back.</p>';
+    }
   }
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   function keyText(q){
@@ -280,6 +288,7 @@
     if(what==='pick-quote'){T.mode=T.mode?.type==='quote'?null:{type:'quote'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='ask')return ask();
     if(what==='keep')return ask(true);
+    if(what==='assign'){window.ClassPointerAssign?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
     if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
