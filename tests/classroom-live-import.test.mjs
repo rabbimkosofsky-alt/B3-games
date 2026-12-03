@@ -82,3 +82,18 @@ test("Quote and narration, and Mark words, become the Classroom's own items", ()
   assert.equal(gradeItem(items[0], {spans: items[0].key.spans}).earned, 2);
   assert.deepEqual(items[1].key.spans, [{cat: "mark", words: ["3:0"]}]);
 });
+
+test("Put in order and Sort into columns become a Sequence and a Categorizer, graded the same way", async () => {
+  await import("../classroom/worktypes/activities.mjs");
+  const order = {id: "o1", kind: "order", prompt: "Order the signs", items: [{id: "e2", text: "hand"}, {id: "e1", text: "staff"}, {id: "e3", text: "water"}], key: ["e1", "e2", "e3"]};
+  const sort = {id: "s1", kind: "sort", prompt: "Who said it?", columns: [{id: "c1", label: "Moshe"}, {id: "c2", label: "Hashem"}], items: [{id: "t1", text: "They will not believe me"}, {id: "t2", text: "What is in your hand?"}], key: {t1: "c1", t2: "c2"}};
+  const {items, skipped} = liveToItems({lesson, text: shemos4, questions: [order, sort]});
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(items.map(i => i.type), ["sequence", "categorizer"]);
+  assert.deepEqual(items[0].key.events.map(e => e.text), ["staff", "hand", "water"]);
+  assert.equal(items[0].config.events.length, 3);
+  assert.equal(gradeItem(items[0], {order: ["e1", "e2", "e3"]}).earned, 3);
+  assert.deepEqual(items[1].key.items.map(i => i.column), ["c1", "c2"]);
+  assert.equal(items[1].config.items.length, 2);
+  assert.equal(gradeItem(items[1], {place: {t1: "c1", t2: "c1"}}).earned, 1);
+});

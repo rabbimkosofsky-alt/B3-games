@@ -11,7 +11,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns'};
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
   const SUGYA_PARTS=[
     {id:'opening',he:'פתיחה',label:'Opening',color:'#111827',text:'#fff'},
@@ -36,7 +36,7 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30};
   const PEOPLE={chumash:['ה׳','מֹשֶׁה','אַהֲרֹן','פַּרְעֹה','בְּנֵי יִשְׂרָאֵל','אַבְרָהָם','יַעֲקֹב','יוֹסֵף'],mishna:['תַּנָּא קַמָּא','רַבִּי מֵאִיר','רַבִּי יְהוּדָה','חֲכָמִים'],gemara:['אַבַּיֵי','רָבָא','רַב','שְׁמוּאֵל','רַבִּי יוֹחָנָן']};
 
   const line=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
@@ -74,15 +74,43 @@
     const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
     const prompt=line(data?.prompt,LIMITS.prompt);
     if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
+    if(kind==='order'||kind==='sort'){const act=makeActivity(kind,data,rnd);return act?{id,kind,prompt:prompt||(kind==='order'?'Put these in order.':'Sort each one into its column.'),color,open:true,shown:false,...act}:null}
     if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return {id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]}}
     const quote=cleanIds(data?.quote,new Set(order));if(!quote.length)return null;
     const c=whoChoices(data?.who,data?.toWhom,{kind:textKind,past,rnd});if(!c)return null;
     return {id,kind,prompt:prompt||'Who said it, and to whom?',color,open:true,shown:false,quote,choices:c.choices,key:c.right,who:line(data.who,LIMITS.name),toWhom:line(data.toWhom,LIMITS.name)};
   }
+  // Put in order: data.events (the right order, one per line); Sort into columns: data.columns [{label, items:[text]}].
+  // Students get the items shuffled (ids that do not give the answer away); the key stays with the teacher.
+  function makeActivity(kind,data,rnd){
+    const tag=()=>Math.random().toString(36).slice(2,7);
+    if(kind==='order'){
+      const events=[...new Set((Array.isArray(data?.events)?data.events:[]).map(e=>line(e,LIMITS.item)).filter(Boolean))].slice(0,LIMITS.events);
+      if(events.length<2)return null;
+      const list=events.map(text=>({id:'e'+tag(),text}));let items=shuffled(list,rnd);
+      if(items.every((e,i)=>e.id===list[i].id))items=[...items.slice(1),items[0]];
+      return {items,key:list.map(e=>e.id)};
+    }
+    const columns=[],key={},all=[];
+    for(const c of Array.isArray(data?.columns)?data.columns:[]){
+      const label=line(c?.label,LIMITS.column),its=(Array.isArray(c?.items)?c.items:[]).map(t=>line(t,LIMITS.item)).filter(Boolean);
+      if(!label||!its.length||columns.length>=LIMITS.columns)continue;
+      const col={id:'c'+(columns.length+1),label};columns.push(col);
+      for(const text of its)if(all.length<LIMITS.items&&!all.some(x=>x.text===text)){const it={id:'t'+tag(),text};all.push(it);key[it.id]=col.id}
+    }
+    if(columns.length<2||all.length<2)return null;
+    return {columns,items:shuffled(all,rnd),key};
+  }
+  const cleanItems=(list,max)=>(Array.isArray(list)?list:[]).filter(x=>x&&/^[a-z0-9]{1,8}$/.test(String(x.id))).map(x=>({id:String(x.id),text:line(x.text,LIMITS.item)})).filter(x=>x.text).slice(0,max);
+  const cleanColumns=list=>(Array.isArray(list)?list:[]).filter(c=>c&&/^c[1-4]$/.test(String(c.id))).map(c=>({id:String(c.id),label:line(c.label,LIMITS.column)})).slice(0,LIMITS.columns);
+  function cleanOrder(ids,items){const all=(items||[]).map(x=>x.id);if(!Array.isArray(ids))return undefined;const list=ids.map(String);return list.length===all.length&&all.every(id=>list.includes(id))?list:undefined}
+  function cleanPlace(place,items,columns){const out={};if(!place||typeof place!=='object')return out;const cols=new Set((columns||[]).map(c=>c.id));for(const it of items||[]){const c=place[it.id];if(cols.has(c))out[it.id]=c}return out}
   // What students get: no answer until the teacher shows it.
   function forStudents(q){
     const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,open:q.open,shown:q.shown};
     if(q.kind==='who'){out.quote=q.quote;out.choices=q.choices}
+    if(q.kind==='order'||q.kind==='sort')out.items=q.items;
+    if(q.kind==='sort')out.columns=q.columns;
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -92,6 +120,8 @@
     if(q.kind==='select')return cleanIds(answer,known);
     if(q.kind==='typed')return line(answer,LIMITS.typed);
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
+    if(q.kind==='order')return cleanOrder(answer,q.items);
+    if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
     if(SPAN_KINDS.includes(q.kind))return cleanSpans(answer,known,q.kind);
     return undefined;
   }
@@ -120,6 +150,8 @@
   function check(q,answer){
     if(answer==null)return null;
     if(q.kind==='who')return answer===q.key;
+    if(q.kind==='order')return Array.isArray(answer)&&answer.join()===(q.key||[]).join();
+    if(q.kind==='sort'){const k=q.key||{},ids=Object.keys(k);return ids.length>0&&ids.every(id=>answer?.[id]===k[id])}
     if(q.kind==='select'){if(!q.key?.length)return null;const a=new Set(answer);return a.size===q.key.length&&q.key.every(id=>a.has(id))}
     if(SPAN_KINDS.includes(q.kind)){
       if(!q.key?.length||!answer.length)return null;
@@ -133,6 +165,8 @@
   function forFile(q){
     const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,key:q.key};
     if(q.kind==='who')Object.assign(out,{quote:q.quote,choices:q.choices,who:q.who,toWhom:q.toWhom});
+    if(q.kind==='order'||q.kind==='sort')out.items=q.items;
+    if(q.kind==='sort')out.columns=q.columns;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -145,6 +179,8 @@
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
+      if(q.kind==='order'){const items=cleanItems(q.items,LIMITS.events),key=cleanOrder(q.key,items);if(items.length<2||!key)continue;Object.assign(base,{prompt:base.prompt||'Put these in order.',items,key})}
+      if(q.kind==='sort'){const items=cleanItems(q.items,LIMITS.items),columns=cleanColumns(q.columns),key=cleanPlace(q.key,items,columns);if(columns.length<2||items.length<2||Object.keys(key).length!==items.length)continue;Object.assign(base,{prompt:base.prompt||'Sort each one into its column.',items,columns,key})}
       if(SPAN_KINDS.includes(q.kind)){base.prompt=base.prompt||DEFAULT_PROMPT[q.kind]||'';if(!base.prompt)continue;base.key=cleanSpans(q.key,known,q.kind)}
       if(q.kind==='who'){
         const quote=cleanIds(q.quote,known),choices=[...new Set((Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean))].slice(0,4),key=line(q.key,LIMITS.choice);
@@ -161,7 +197,9 @@
     const qs=(Array.isArray(m.questions)?m.questions:[]).slice(0,LIMITS.questions).filter(q=>q&&typeof q.id==='string'&&q.id.length<=12&&KINDS[q.kind]).map(q=>{
       const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
-      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
+      if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
       return out;
     });
     const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[]},a);if(c!==undefined)mine[q.id]=c}}
@@ -170,5 +208,5 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

@@ -140,3 +140,20 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-assign-dialog .cp-mat-items label>span:last-child{display:flex;flex-direction:column;gap:2px}
 .cp-assign-dialog .cp-text-form{align-items:stretch;text-align:start}
 .cp-assign-dialog .cp-text-form>label,.cp-assign-dialog .cp-text-form>.cp-text-row,.cp-assign-dialog .cp-text-form>fieldset{align-self:stretch;align-items:stretch}
+/* Put in order, and Sort into columns (the Classroom's Sequence and Categorizer, live). */
+.cp-q-panel .cp-q-cols{display:grid;gap:8px;margin:6px 0}
+.cp-q-panel .cp-q-col{display:grid;gap:4px;padding:8px;border:1px solid #e3ebe6;border-radius:10px;background:#fbfdfc}
+.cp-q-panel .cp-q-col input,.cp-q-panel textarea[data-q="events"]{font:inherit;padding:7px 9px;border:1px solid #d6dfd9;border-radius:10px;width:100%;box-sizing:border-box}
+.cp-q-order{list-style:none;counter-reset:ord;margin:6px 0;padding:0;display:grid;gap:6px}
+.cp-q-order li{counter-increment:ord;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:10px;background:#fff}
+.cp-q-order li::before{content:counter(ord);flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e8f1ec;color:#24603d;font-weight:700;font-size:12px}
+.cp-q-order li>span{flex:1}
+.cp-q-order button,.cp-q-sortcols button{min-height:30px;min-width:30px;padding:0 8px;border:1px solid #d6dfd9;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+.cp-q-order button:disabled{opacity:.35;cursor:default}
+.cp-q-sort{display:grid;gap:6px;margin:6px 0}
+.cp-q-sortrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:10px;background:#fff}
+.cp-q-sortrow>span:first-child{flex:1;min-width:90px;font-weight:600}
+.cp-q-sortcols{display:flex;flex-wrap:wrap;gap:4px}
+.cp-q-sortcols button.on{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.cp-q-order li.right,.cp-q-sortrow.right{border-color:#16a34a;background:#ecfdf3}
+.cp-q-order li.wrong,.cp-q-sortrow.wrong{border-color:#dc2626;background:#fef2f2}

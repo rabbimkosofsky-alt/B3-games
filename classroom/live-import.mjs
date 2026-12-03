@@ -4,9 +4,11 @@
 // the first pasuk. The words are compared first, so an answer can never land on the wrong words.
 //   select → "Questions: select the words" (one question), typed → "Typed answer",
 //   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
-//   quote  → "Quote and narration", mark → "Mark words" (highlight).
+//   quote  → "Quote and narration", mark → "Mark words" (highlight),
+//   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
+import {syncActivity} from "./worktypes/activities.mjs";
 
 // The Classroom text for a Class Pointer choice: {textId, offset} or null.
 export function classroomTextFor(choice) {
@@ -63,6 +65,12 @@ export function liveToItems({lesson, questions, text}) {
       if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
       const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
       items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    } else if (q.kind === "order") {
+      const text = id => q.items?.find(x => x.id === id)?.text ?? "";
+      items.push(syncActivity({id, type: "sequence", prompt: q.prompt, config: {}, key: {events: (q.key ?? []).map(eid => ({id: eid, text: text(eid), picture: ""}))}}));
+    } else if (q.kind === "sort") {
+      items.push(syncActivity({id, type: "categorizer", prompt: q.prompt, config: {columns: (q.columns ?? []).map(c => ({id: c.id, label: c.label})), points: 3, items: []},
+        key: {items: (q.items ?? []).map(it => ({id: it.id, text: it.text, column: q.key?.[it.id]}))}}));
     } else if (q.kind === "quote" || q.kind === "mark") {
       // Quote and narration, and Mark words: the same parts of the text in the Classroom's own items.
       const spans = (q.key ?? []).map(s => ({cat: s.cat, words: mapAll(s.ids)}));

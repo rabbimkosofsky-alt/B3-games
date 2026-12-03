@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -142,4 +142,37 @@ test('Quote and narration, and Mark words: parts of the text, as in the Classroo
   assert.deepEqual(back[0].key, quote.key);
   const st = Q.cleanStudentState({type: 'text-q-state', questions: [{...Q.forStudents({...quote, shown: true}), key: [{cat: 'opening', ids: ['0:0']}, ...quote.key]}]});
   assert.deepEqual(st.questions[0].key, quote.key);
+});
+
+test('Put in order, and Sort into columns: no text needed; the answer stays with the teacher', () => {
+  const order = Q.makeQuestion('order', {prompt: '', events: ['Moshe at the bush', ' ', 'The staff becomes a snake', 'The hand becomes white', 'Moshe at the bush']}, {});
+  assert.equal(order.prompt, 'Put these in order.');
+  assert.equal(order.items.length, 3);
+  assert.notDeepEqual(order.items.map(e => e.id), order.key, 'never handed out in the right order');
+  assert.equal(Q.makeQuestion('order', {events: ['only one']}, {}), null);
+  const st = Q.forStudents(order);
+  assert.ok(!('key' in st) && st.items.length === 3);
+  assert.equal(Q.cleanAnswer(order, order.key.slice().reverse()).length, 3);
+  assert.equal(Q.cleanAnswer(order, order.key.slice(1)), undefined, 'every item, once');
+  assert.equal(Q.check(order, order.key), true);
+  assert.equal(Q.check(order, order.key.slice().reverse()), false);
+
+  const sort = Q.makeQuestion('sort', {columns: [{label: 'Days 1–3', items: ['light', 'sky']}, {label: 'Days 4–6', items: ['sun', 'fish']}, {label: '', items: ['x']}]}, {});
+  assert.deepEqual(sort.columns, [{id: 'c1', label: 'Days 1–3'}, {id: 'c2', label: 'Days 4–6'}]);
+  assert.equal(sort.items.length, 4);
+  const right = Object.fromEntries(sort.items.map(it => [it.id, sort.key[it.id]]));
+  assert.equal(Q.check(sort, right), true);
+  assert.equal(Q.check(sort, {...right, [sort.items[0].id]: right[sort.items[0].id] === 'c1' ? 'c2' : 'c1'}), false);
+  assert.deepEqual(Q.cleanAnswer(sort, {[sort.items[0].id]: 'c9', nope: 'c1'}), {});
+  assert.equal(Q.makeQuestion('sort', {columns: [{label: 'A', items: ['a', 'b']}]}, {}), null, 'two columns at least');
+
+  // Saved and opened again; and what a student's screen accepts.
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([order, sort].map(Q.forFile))), {});
+  assert.deepEqual(back.map(q => q.kind), ['order', 'sort']);
+  assert.deepEqual(back[0].key, order.key);
+  assert.deepEqual(back[1].key, sort.key);
+  const shown = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...order, shown: true}), Q.forStudents(sort)], mine: {[sort.id]: right}});
+  assert.deepEqual(shown.questions[0].key, order.key);
+  assert.equal(shown.questions[1].columns.length, 2);
+  assert.deepEqual(shown.mine[sort.id], right);
 });
