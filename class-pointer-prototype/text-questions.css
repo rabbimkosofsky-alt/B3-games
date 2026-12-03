@@ -180,3 +180,10 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-teichen td{padding:4px;border-bottom:1px solid #eef2ef;vertical-align:middle}
 .cp-q-teichen td.he{font-size:17px;width:45%;white-space:normal}
 .cp-q-teichen input{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;font:inherit}
+/* Amdat (Mishnayos): אומר · מקרה · דין · טעם. */
+.cp-q-amdat{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px;table-layout:fixed}
+.cp-q-amdat th,.cp-q-amdat td{border:1px solid #e3ebe6;padding:4px;vertical-align:middle}
+.cp-q-amdat thead th{background:#f2f7f4;font-size:15px}
+.cp-q-amdat thead small{display:block;font-size:11px;font-weight:500;color:#66756d}
+.cp-q-amdat tbody th{background:#fbfdfc;font-size:15px}
+.cp-q-amdat textarea{resize:vertical;width:100%;box-sizing:border-box;padding:5px 6px;border:1px solid #d6dfd9;border-radius:8px;font:inherit}

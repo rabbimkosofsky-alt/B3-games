@@ -5,7 +5,7 @@
 //   select → "Questions: select the words" (one question), typed → "Typed answer",
 //   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
 //   quote  → "Quote and narration", mark → "Mark words" (highlight),
-//   teichen → "Teichen" (the same lines),
+//   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
@@ -66,6 +66,10 @@ export function liveToItems({lesson, questions, text}) {
       if (!spans.length) { skipped.push({prompt: q.prompt, why: "its parts are not marked yet (Mark the answer first)"}); continue; }
       const textOf = wid => { const [s, w] = wid.split(":").map(Number); return words(text.segments[s]?.he)[w] ?? ""; };
       items.push(syncConfig({id, type: "flowchart", prompt: q.prompt, config: {mode: "shapes", sugya: "", shapes: [], chunks: []}, key: {spans, order: []}}, textOf));
+    } else if (q.kind === "amdat") {
+      // Amdat: the same rows (who says it); the teacher can add the answers in the Classroom.
+      const rows = (q.rows ?? []).map(label => ({label}));
+      items.push({id, type: "amdat", prompt: q.prompt, config: {header: text.heTitle ?? "", rows}, key: {cells: rows.map(r => [{text: r.label}, {}, {}, {}])}});
     } else if (q.kind === "teichen") {
       // Teichen: the same lines; the students write the translation of each, the teacher checks them.
       const lines = (q.lines ?? []).map(mapAll);

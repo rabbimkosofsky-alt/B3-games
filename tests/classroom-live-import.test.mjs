@@ -103,3 +103,13 @@ test("Teichen becomes the Classroom's Teichen on the same lines", () => {
   assert.equal(items[0].type, "teichen");
   assert.deepEqual(items[0].config.lines, [{words: ["2:0", "2:1"], given: ""}, {words: ["3:0"], given: ""}]);
 });
+
+test("Amdat becomes the Classroom's Amdat with the same rows", () => {
+  const sh = JSON.parse(readFileSync(new URL("../classroom/texts/mishnah-shabbos-1.json", import.meta.url), "utf8"));
+  const ml = {choice: {book: "m-shabbos", chapter: "1", from: "5", to: "5"}, title: "Mishnah Shabbos 1:5", kind: "mishna", translation: "shown", segments: [{he: sh.segments[4].he}]};
+  const {items, source} = liveToItems({lesson: ml, text: sh, questions: [{id: "a1", kind: "amdat", prompt: "Amdat", rows: ["בית שמאי", "בית הלל"]}]});
+  assert.equal(source.from, 4);
+  assert.equal(items[0].type, "amdat");
+  assert.deepEqual(items[0].config.rows, [{label: "בית שמאי"}, {label: "בית הלל"}]);
+  assert.equal(items[0].key.cells.length, 2);
+});

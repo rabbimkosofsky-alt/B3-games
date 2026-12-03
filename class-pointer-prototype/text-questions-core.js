@@ -11,7 +11,9 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat'};
+  // Amdat (Mishnayos), as in the Classroom app: אומר (the row's name) · מקרה · דין · טעם.
+  const AMDAT_COLS=[{id:'omer',he:'אומר',en:'Who says it'},{id:'mikre',he:'מקרה',en:'Case'},{id:'din',he:'דין',en:'Ruling'},{id:'taam',he:'טעם',en:'Reason'}];
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
   const SUGYA_PARTS=[
     {id:'opening',he:'פתיחה',label:'Opening',color:'#111827',text:'#fff'},
@@ -36,9 +38,12 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200};
   // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
-  const MARKED_KINDS=['typed','teichen'];
+  const MARKED_KINDS=['typed','teichen','amdat'];
+  const cleanRows=rows=>(Array.isArray(rows)?rows:[]).map(r=>line(r,LIMITS.name)).filter(Boolean).slice(0,LIMITS.rows);
+  // A boy's amdat: {"row.col": text} for the columns he writes (1 מקרה, 2 דין, 3 טעם).
+  function cleanAmdat(answer,rows){const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;for(const [k,v] of Object.entries(answer)){const m=/^(\d)\.([123])$/.exec(k),t=line(v,LIMITS.cell);if(m&&+m[1]<(rows||[]).length&&t)out[k]=t}return out}
   const cleanLines=(lines,known)=>(Array.isArray(lines)?lines:[]).map(l=>cleanIds(l,known)).filter(l=>l.length).slice(0,LIMITS.lines);
   function cleanTeichen(answer,lines){const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;for(const [k,v] of Object.entries(answer)){const i=Number(k);const t=line(v,LIMITS.line);if(Number.isInteger(i)&&i>=0&&i<(lines||[]).length&&t)out[i]=t}return out}
   const PEOPLE={chumash:['ה׳','מֹשֶׁה','אַהֲרֹן','פַּרְעֹה','בְּנֵי יִשְׂרָאֵל','אַבְרָהָם','יַעֲקֹב','יוֹסֵף'],mishna:['תַּנָּא קַמָּא','רַבִּי מֵאִיר','רַבִּי יְהוּדָה','חֲכָמִים'],gemara:['אַבַּיֵי','רָבָא','רַב','שְׁמוּאֵל','רַבִּי יוֹחָנָן']};
@@ -78,6 +83,7 @@
     const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
     const prompt=line(data?.prompt,LIMITS.prompt);
     if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
+    if(kind==='amdat'){if(textKind!=='mishna')return null;const rows=cleanRows(data?.rows);return rows.length?{id,kind,prompt:prompt||'Fill in the amdat table.',color,open:true,shown:false,key:'',rows}:null}
     if(kind==='teichen'){const lines=cleanLines(data?.lines,order.length?new Set(order):null);return lines.length?{id,kind,prompt:prompt||'Write the teichen of each line.',color,open:true,shown:false,key:'',lines}:null}
     if(kind==='order'||kind==='sort'){const act=makeActivity(kind,data,rnd);return act?{id,kind,prompt:prompt||(kind==='order'?'Put these in order.':'Sort each one into its column.'),color,open:true,shown:false,...act}:null}
     if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return {id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]}}
@@ -117,6 +123,7 @@
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
     if(q.kind==='teichen')out.lines=q.lines;
+    if(q.kind==='amdat')out.rows=q.rows;
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -127,6 +134,7 @@
     if(q.kind==='typed')return line(answer,LIMITS.typed);
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
     if(q.kind==='teichen')return cleanTeichen(answer,q.lines);
+    if(q.kind==='amdat')return cleanAmdat(answer,q.rows);
     if(q.kind==='order')return cleanOrder(answer,q.items);
     if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
     if(SPAN_KINDS.includes(q.kind))return cleanSpans(answer,known,q.kind);
@@ -175,6 +183,7 @@
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
     if(q.kind==='teichen')out.lines=q.lines;
+    if(q.kind==='amdat')out.rows=q.rows;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -187,6 +196,7 @@
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
+      if(q.kind==='amdat'){const rows=cleanRows(q.rows);if(!rows.length||textKind!=='mishna')continue;Object.assign(base,{prompt:base.prompt||'Fill in the amdat table.',rows,key:''})}
       if(q.kind==='teichen'){const lines=cleanLines(q.lines,known);if(!lines.length)continue;Object.assign(base,{prompt:base.prompt||'Write the teichen of each line.',lines,key:''})}
       if(q.kind==='order'){const items=cleanItems(q.items,LIMITS.events),key=cleanOrder(q.key,items);if(items.length<2||!key)continue;Object.assign(base,{prompt:base.prompt||'Put these in order.',items,key})}
       if(q.kind==='sort'){const items=cleanItems(q.items,LIMITS.items),columns=cleanColumns(q.columns),key=cleanPlace(q.key,items,columns);if(columns.length<2||items.length<2||Object.keys(key).length!==items.length)continue;Object.assign(base,{prompt:base.prompt||'Sort each one into its column.',items,columns,key})}
@@ -207,6 +217,7 @@
       const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
       if(q.kind==='teichen')out.lines=cleanLines(q.lines);
+      if(q.kind==='amdat')out.rows=cleanRows(q.rows);
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
       if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
@@ -218,5 +229,5 @@
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
     return {lessonId:typeof m.lessonId==='string'?m.lessonId.slice(0,40):null,questions:qs,mine,marked,layout:LAYOUTS[m.layout]?m.layout:'side',follow:m.follow!==false,board:shownWords};
   }
-  return {MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

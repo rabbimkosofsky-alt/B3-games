@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -191,4 +191,17 @@ test('Teichen: a box for each line of the text, marked by the teacher', () => {
   const st = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents(t)], mine: {[t.id]: {1: 'they will not'}}});
   assert.deepEqual(st.questions[0].lines, t.lines);
   assert.deepEqual(st.mine[t.id], {1: 'they will not'});
+});
+
+test('Amdat (Mishnayos only): the rows are who says it; each boy writes מקרה, דין, טעם; the teacher marks it', () => {
+  assert.equal(Q.makeQuestion('amdat', {rows: ['בית שמאי']}, {textKind: 'chumash'}), null);
+  const a = Q.makeQuestion('amdat', {prompt: '', rows: [' בית שמאי ', '', 'בית הלל']}, {textKind: 'mishna'});
+  assert.deepEqual(a.rows, ['בית שמאי', 'בית הלל']);
+  assert.ok(Q.MARKED_KINDS.includes('amdat'));
+  assert.deepEqual(Q.AMDAT_COLS.map(c => c.he), ['אומר', 'מקרה', 'דין', 'טעם']);
+  assert.deepEqual(Q.cleanAnswer(a, {'0.1': ' soaking ink ', '1.3': 'x', '2.1': 'no such row', '0.0': 'the name is given', '0.2': ''}), {'0.1': 'soaking ink', '1.3': 'x'});
+  assert.equal(Q.check(a, {'0.1': 'x'}), null);
+  assert.deepEqual(Q.cleanSaved([Q.forFile(a)], {textKind: 'mishna'})[0].rows, a.rows);
+  assert.equal(Q.cleanSaved([Q.forFile(a)], {textKind: 'chumash'}).length, 0);
+  assert.deepEqual(Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents(a)]}).questions[0].rows, a.rows);
 });
