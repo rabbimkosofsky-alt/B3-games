@@ -157,3 +157,15 @@ test("Timeline and Family tree become the Classroom's, with the same relationshi
   const g = gradeItem(items[1], {people: [{id: "a", name: "Amram", parent: null}, {id: "m", name: "Moshe", parent: "a"}]});
   assert.equal(g.earned, 1);
 });
+
+test("Rashi becomes the Classroom's Rashi: the same comment in its copy, the same parts", () => {
+  // Class Pointer opened 4:3–5, so the Classroom's Rashi on 4:3 (segment 2) is its pasuk 0.
+  const all = shemos4.commentaries.find(c => c.name === "Rashi").items, i = all.findIndex(c => c.segment === 2);
+  const words = all[i].he.split(/\s+/).flatMap(t => t.split(/(?<=־)/)).filter(Boolean);
+  const q = {id: "r1", kind: "rashi", prompt: "Mark it", rashi: {seg: 0, words}, key: [{cat: "question", ids: ["r:0", "r:1"]}]};
+  const {items, skipped} = liveToItems({lesson, text: shemos4, questions: [q, {...q, id: "r2", rashi: {seg: 1, words}}]});
+  assert.equal(items.length, 1);
+  assert.match(skipped[0].why, /different/);
+  assert.deepEqual(items[0].config, {comment: i});
+  assert.deepEqual(items[0].key.spans, [{cat: "question", words: ["r:0", "r:1"]}]);
+});

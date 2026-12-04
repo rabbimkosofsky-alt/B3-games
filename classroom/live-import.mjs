@@ -8,6 +8,7 @@
 //   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
 //   match  → "Match translations", wordbox → "Wordboxes" (the same words, parts and meanings),
 //   trope  → "Marking trope" (the same stops and groups, at the same level),
+//   rashi  → "Rashi" (the same Rashi, found in the Classroom's copy, and the same parts),
 //   timeline → "Timeline", family_tree → "Family tree" (the same relationships to check),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare, joinWords} from "./texts.mjs";
@@ -76,6 +77,12 @@ export function liveToItems({lesson, questions, text}) {
       if (pairs.some(p => !p.ids || !p.opt)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
       items.push(syncConfig({id, type: "match_translations", prompt: q.prompt, config: {},
         key: {pairs: pairs.map(p => ({word: p.ids[0], text: joinWords(p.ids.map(textOf)), option: p.opt.id, label: p.opt.text}))}}, textOf));
+    } else if (q.kind === "rashi") {
+      // The same Rashi in the Classroom's text (same pasuk, same words), so its word ids (r:n) are the same.
+      const all = (text.commentaries ?? []).find(c => c.name === "Rashi")?.items ?? [], mine = q.rashi?.words ?? [];
+      const comment = all.findIndex(c => c.segment === where.offset + (q.rashi?.seg ?? -99) && words(c.he).length === mine.length && words(c.he).every((w, i) => same(w, mine[i])));
+      if (comment < 0) { skipped.push({prompt: q.prompt, why: "this Rashi is different in the Classroom's copy"}); continue; }
+      items.push({id, type: "rashi", prompt: q.prompt, config: {comment}, key: {spans: (q.key ?? []).map(s => ({cat: s.cat, words: [...s.ids]}))}});
     } else if (q.kind === "timeline") {
       items.push({id, type: "timeline", prompt: q.prompt, config: {points: 5}, key: {}});
     } else if (q.kind === "family_tree") {

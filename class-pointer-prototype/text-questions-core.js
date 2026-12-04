@@ -6,6 +6,8 @@
    - flow:   shakla v'tarya (Gemara): students mark each part of the sugya with its Gemara Brura shape.
    - trope:  (Chumash) each student connects the words that go together and marks the stops; the answer comes from
              the trope marks (as the Classroom's "Marking trope"), at the level the teacher picks.
+   - rashi:  (Chumash) the teacher picks a Rashi on the pesukim (from Sefaria); each student marks its question, answers
+             and proof on it, in his questions window (as the Classroom's Rashi).
    - timeline: each student adds the events (date or year, what happened, a picture); the teacher marks it.
    - family_tree: each student adds the people and who is whose child; the teacher's relationships (if any) are checked.
    - wordbox: the teacher taps words on the text and splits each into its parts; each student builds the parts from
@@ -17,7 +19,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope',timeline:'Timeline',family_tree:'Family tree'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope',timeline:'Timeline',family_tree:'Family tree',rashi:'Rashi'};
   // Amdat (Mishnayos), as in the Classroom app: אומר (the row's name) · מקרה · דין · טעם.
   const AMDAT_COLS=[{id:'omer',he:'אומר',en:'Who says it'},{id:'mikre',he:'מקרה',en:'Case'},{id:'din',he:'דין',en:'Ruling'},{id:'taam',he:'טעם',en:'Reason'}];
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
@@ -35,16 +37,19 @@
   // Quote and narration, and Mark words: the Classroom app's kinds (worktypes/core.mjs QUOTE_CATS, reading.mjs mark), with its colors.
   const QUOTE_PARTS=[{id:'quote',he:'Quote',label:'Quote: what someone says',color:'#f9a8d4',text:'#111'},{id:'narration',he:'Narration',label:'Narration: the Torah telling the story',color:'#93c5fd',text:'#111'}];
   const MARK_PARTS=[{id:'mark',he:'',label:'Mark',color:'#fca5a5',text:'#111'}];
+  // Rashi: the Classroom's parts and colors (worktypes/core.mjs RASHI_CATS).
+  const RASHI_PARTS=[{id:'question',he:'Question',label:'Rashi’s question',color:'#7c3aed',text:'#fff'},{id:'answer1',he:'Answer 1',label:'His answer',color:'#059669',text:'#fff'},
+    {id:'answer2',he:'Answer 2',label:'A second answer',color:'#0284c7',text:'#fff'},{id:'answer3',he:'Answer 3',label:'A third answer',color:'#d97706',text:'#fff'},{id:'proof',he:'Proof',label:'The proof',color:'#dc2626',text:'#fff'}];
   // Kinds where each student marks parts of the text (a part is a category and its words).
   const PART_SETS={flow:SUGYA_PARTS,quote:QUOTE_PARTS,mark:MARK_PARTS},SPAN_KINDS=Object.keys(PART_SETS);
   const partsFor=kind=>PART_SETS[kind]||[];
   const DEFAULT_PROMPT={flow:'Mark each part of the sugya with its shape.',quote:'Mark what is said (the quote) and the narration.'};
-  const PART=Object.fromEntries([...SUGYA_PARTS,...QUOTE_PARTS,...MARK_PARTS].map(p=>[p.id,p]));
+  const PART=Object.fromEntries([...SUGYA_PARTS,...QUOTE_PARTS,...MARK_PARTS,...RASHI_PARTS].map(p=>[p.id,p]));
   // One color per question (as in the Classroom app's "select the words" questions).
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14,groups:120,events:12,date:20,event:120,picture:8,people:20,person:30,relations:12};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14,groups:120,events:12,date:20,event:120,picture:8,people:20,person:30,relations:12,rashiWords:250,rashiWord:40,rashiText:2000};
   // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
   const MARKED_KINDS=['typed','teichen','amdat','wordbox','timeline','family_tree'];
   const cleanRows=rows=>(Array.isArray(rows)?rows:[]).map(r=>line(r,LIMITS.name)).filter(Boolean).slice(0,LIMITS.rows);
@@ -235,6 +240,27 @@
     const key=q.key||[];
     return {found:key.filter(r=>have.has(personName(r.child)+'<'+personName(r.parent))).length,of:key.length};
   }
+  // ---------- Rashi ----------
+  // Its words as the Classroom splits them (a maqaf ends a word), each with the id r:<n>.
+  const rashiWords=he=>String(he??'').split(/\s+/).flatMap(t=>t.split(/(?<=\u05BE)/)).filter(Boolean);
+  // {seg (which pasuk of the lesson), he} → {seg, he, words}; null when there is nothing.
+  function cleanRashi(r){
+    const he=line(String(r?.he??'').replace(/<[^>]+>/g,''),LIMITS.rashiText),seg=Math.floor(Number(r?.seg));
+    const words=Array.isArray(r?.words)&&!he?r.words.map(w=>line(w,LIMITS.rashiWord)).filter(Boolean):rashiWords(he).map(w=>w.slice(0,LIMITS.rashiWord));
+    return words.length&&seg>=0&&seg<1000?{seg,he,words:words.slice(0,LIMITS.rashiWords)}:null;
+  }
+  const rashiIds=q=>(q?.rashi?.words||[]).map((_,i)=>'r:'+i);
+  // Parts marked on a Rashi: [{cat, ids:['r:3',…]}], one part per word (a later one takes the word over).
+  function cleanRashiSpans(spans,n){
+    if(!Array.isArray(spans))return [];
+    const ok=id=>{const m=/^r:(\d{1,3})$/.exec(String(id));return !!m&&+m[1]<n},taken=new Set(),out=[];
+    for(let i=spans.length-1;i>=0;i--){
+      const s=spans[i];if(!s||!RASHI_PARTS.some(p=>p.id===s.cat)||!Array.isArray(s.ids))continue;
+      const ids=[...new Set(s.ids.map(String))].filter(id=>ok(id)&&!taken.has(id));if(!ids.length)continue;
+      ids.forEach(id=>taken.add(id));out.unshift({cat:s.cat,ids});
+    }
+    return out.slice(-LIMITS.spans);
+  }
   function shuffled(list,rnd=Math.random){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
   // "Who said it, and to whom?" choices: the right one, the other way round, then other pairs (earlier questions, then
   // people who often speak in this kind of text). Four at most.
@@ -264,6 +290,7 @@
       words.forEach((w,i)=>{key[w.id]=opts[i].id});
       return {id,kind,prompt:prompt||'Match each word to its translation.',color,open:true,shown:false,words,options:shuffled(opts,rnd),key};
     }
+    if(kind==='rashi'){if(textKind!=='chumash')return null;const rashi=cleanRashi(data?.rashi);return rashi?{id,kind,prompt:prompt||'Mark Rashi’s question, his answer and the proof.',color,open:true,shown:false,rashi,key:[]}:null}
     if(kind==='timeline')return {id,kind,prompt:prompt||'Make a timeline: the date or year of each event, what happened, and a picture.',color,open:true,shown:false,key:''};
     if(kind==='family_tree')return {id,kind,prompt:prompt||'Build the family tree.',color,open:true,shown:false,key:Array.isArray(data?.relations)?cleanRelations(data.relations):parseRelations(data?.relations)};
     if(kind==='trope'){
@@ -334,6 +361,7 @@
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
     if(q.kind==='wordbox')out.boxes=q.boxes;
     if(q.kind==='trope')out.level=q.level;
+    if(q.kind==='rashi')out.rashi={seg:q.rashi.seg,he:'',words:q.rashi.words};
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -347,6 +375,7 @@
     if(q.kind==='amdat')return cleanAmdat(answer,q.rows);
     if(q.kind==='wordbox')return cleanWordboxes(answer,q.boxes);
     if(q.kind==='trope')return cleanTrope(answer,known);
+    if(q.kind==='rashi')return cleanRashiSpans(answer,q.rashi?.words?.length||0);
     if(q.kind==='timeline')return cleanTimeline(answer);
     if(q.kind==='family_tree')return cleanPeople(answer);
     if(q.kind==='match')return cleanPlace(answer,q.words,(q.options||[]).map(o=>({id:o.id})));
@@ -381,6 +410,7 @@
     if(answer==null)return null;
     if(q.kind==='who')return answer===q.key;
     if(q.kind==='order')return Array.isArray(answer)&&answer.join()===(q.key||[]).join();
+    if(q.kind==='rashi'){if(!q.key?.length||!answer.length)return null;const key=new Map(q.key.flatMap(s=>s.ids.map(id=>[id,s.cat])));return answer.every(s=>s.ids.every(id=>key.get(id)===s.cat))&&[...key.keys()].every(id=>answer.some(s=>s.ids.includes(id)))}
     if(q.kind==='trope'){if(tropeEmpty(answer))return null;const s=tropeScore(q,answer);return s.stops===s.of&&!s.extra&&s.groups===s.groupsOf&&answer.groups.length===s.groupsOf}
     if(q.kind==='sort'||q.kind==='match'){const k=q.key||{},ids=Object.keys(k);return ids.length>0&&ids.every(id=>answer?.[id]===k[id])}
     if(q.kind==='select'){if(!q.key?.length)return null;const a=new Set(answer);return a.size===q.key.length&&q.key.every(id=>a.has(id))}
@@ -403,6 +433,7 @@
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
     if(q.kind==='wordbox')out.boxes=q.boxes;
     if(q.kind==='trope')out.level=q.level;
+    if(q.kind==='rashi')out.rashi=q.rashi;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -416,6 +447,7 @@
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||'Match each word to its translation.',words,options,key})}
+      if(q.kind==='rashi'){const rashi=cleanRashi(q.rashi);if(!rashi||textKind!=='chumash')continue;Object.assign(base,{prompt:base.prompt||'Mark Rashi’s question, his answer and the proof.',rashi,key:cleanRashiSpans(q.key,rashi.words.length)})}
       if(q.kind==='timeline'){base.prompt=base.prompt||'Make a timeline: the date or year of each event, what happened, and a picture.';base.key=''}
       if(q.kind==='family_tree'){base.prompt=base.prompt||'Build the family tree.';base.key=cleanRelations(q.key)}
       if(q.kind==='trope'){const key=cleanTrope(q.key,known);if(textKind!=='chumash'||!key.stops.length)continue;Object.assign(base,{prompt:base.prompt||'Connect the words that go together, and mark the stops.',level:TROPE_LEVELS[q.level]?+q.level:2,key})}
@@ -446,11 +478,12 @@
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='wordbox')out.boxes=cleanBoxes(q.boxes);
       if(q.kind==='trope')out.level=TROPE_LEVELS[q.level]?+q.level:2;
+      if(q.kind==='rashi')out.rashi=cleanRashi({seg:q.rashi?.seg,words:q.rashi?.words})||{seg:0,he:'',words:[]};
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
-      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='trope'?cleanTrope(q.key):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='trope'?cleanTrope(q.key):q.kind==='rashi'?cleanRashiSpans(q.key,out.rashi.words.length):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
       return out;
     });
-    const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[],boxes:q.boxes||[]},a);if(c!==undefined)mine[q.id]=c}}
+    const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[],boxes:q.boxes||[],rashi:q.rashi||{words:[]}},a);if(c!==undefined)mine[q.id]=c}}
     const shownWords=(Array.isArray(m.board)?m.board:[]).slice(0,8).map(b=>({name:line(b?.name,40),color:/^#[0-9a-f]{6}$/i.test(b?.color||'')?b.color:'#2563eb',ids:cleanIds(b?.ids),spans:cleanSpans(b?.spans)}));
     // The teacher's marks on open answers: right, partly right or not right.
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
@@ -473,5 +506,5 @@
     }
     return out;
   }
-  return {cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {RASHI_PARTS,cleanRashi,rashiIds,cleanRashiSpans,cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

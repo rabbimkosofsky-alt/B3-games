@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox', 'trope', 'timeline', 'family_tree']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox', 'trope', 'timeline', 'family_tree', 'rashi']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -320,4 +320,30 @@ test('Timeline and Family tree: each boy makes his own; the teacher marks it (th
   const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(f), Q.forFile(t)])), {known: new Set(order)});
   assert.deepEqual(back.map(q => q.kind), ['family_tree', 'timeline']);
   assert.deepEqual(back[0].key, f.key);
+});
+
+test('Rashi (Chumash): the teacher picks a Rashi; each boy marks its question, answers and proof on it', () => {
+  const he = '<b>מזה בידך.</b> לְכָךְ נִכְתַּב תֵּבָה אַחַת, לִדְרֹשׁ: מִזֶּה שֶׁבְּיָדְךָ אַתָּה חַיָּב לִלְקוֹת';
+  assert.equal(Q.makeQuestion('rashi', {rashi: {seg: 1, he}}, {order, textKind: 'mishna'}), null, 'Chumash only');
+  assert.equal(Q.makeQuestion('rashi', {rashi: {seg: 1, he: ''}}, {order, textKind: 'chumash'}), null, 'a Rashi is needed');
+  const q = Q.makeQuestion('rashi', {rashi: {seg: 1, he}}, {order, textKind: 'chumash'});
+  assert.equal(q.rashi.words[0], 'מזה', 'the bold of the dibur hamaschil is taken off');
+  assert.equal(q.rashi.words.length, 12);
+  assert.ok(Q.PART.proof && Q.RASHI_PARTS.length === 5);
+  const ids = Q.rashiIds(q);
+  let a = Q.markSpan([], ids, 'r:2', 'r:5', 'question');
+  a = Q.markSpan(a, ids, 'r:6', 'r:11', 'answer1');
+  assert.deepEqual(a.map(s => [s.cat, s.ids.length]), [['question', 4], ['answer1', 6]]);
+  q.key = a;
+  assert.equal(Q.check(q, a), true);
+  assert.equal(Q.check(q, Q.markSpan(a, ids, 'r:6', 'r:6', 'proof')), false);
+  assert.deepEqual(Q.cleanAnswer(q, [{cat: 'proof', ids: ['r:1', 'r:99', '0:1']}, {cat: 'opening', ids: ['r:3']}]), [{cat: 'proof', ids: ['r:1']}], 'its own words and parts only');
+  const st = Q.forStudents(q);
+  assert.ok(!('key' in st) && st.rashi.words.length === 12);
+  const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...q, shown: true})], mine: {[q.id]: a}});
+  assert.deepEqual(s.questions[0].rashi.words, q.rashi.words);
+  assert.deepEqual(s.questions[0].key, a);
+  assert.deepEqual(s.mine[q.id], a);
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(q)])), {known: new Set(order), textKind: 'chumash'});
+  assert.deepEqual([back[0].rashi.words, back[0].key], [q.rashi.words, a]);
 });

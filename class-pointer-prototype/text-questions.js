@@ -26,6 +26,30 @@
   // Kinds where each boy marks parts of the text: Shakla v'tarya, Quote and narration, Mark words.
   const isSpan=q=>Q.SPAN_KINDS.includes(q?.kind);
   const partName=cat=>{const p=Q.PART[cat];return p?(p.he||''):''};
+  // Rashi: the parts to mark, and the Rashi itself (in the questions window, not on the page): each word in the color of
+  // its part; the first word tapped is outlined until the last is tapped.
+  const rashiChips=(cur,attr)=>'<div class="cp-q-chips">'+Q.RASHI_PARTS.map(p=>'<button type="button" '+attr+'="cat" data-cat="'+p.id+'" class="'+(cur===p.id?'on':'')+'" title="'+esc(p.label)+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he)+'</span></button>').join('')+'</div>';
+  let rAnchor=null;
+  function rashiHtml(q,spans,picking){
+    const cat=new Map();(spans||[]).forEach(s=>s.ids.forEach(id=>cat.set(id,s.cat)));
+    return '<div class="cp-q-rashi'+(picking?' picking':'')+'" dir="rtl" lang="he">'+q.rashi.words.map((w,i)=>{const id='r:'+i,p=Q.PART[cat.get(id)];
+      return '<span class="cp-r-w'+(picking&&rAnchor?.qid===q.id&&rAnchor.id===id?' anchor':'')+'" data-r="'+id+'"'+(p?' style="'+partStyle(p)+'"':'')+'>'+esc(w)+'</span>'}).join(' ')+'</div>';
+  }
+  const rashiText=(q,spans)=>(spans||[]).map(s=>(Q.PART[s.cat]?.he||'')+': '+s.ids.slice(0,6).map(id=>q.rashi.words[+id.slice(2)]||'').join(' ')+(s.ids.length>6?' …':'')).join(' · ');
+  // Rashi on the lesson's pesukim, from Sefaria (public domain), once for each lesson: [{seg, he, dibur}].
+  async function loadRashi(){
+    const key=T.lesson?.key;if(!key||T.rashi.key===key&&(T.rashi.list||T.rashi.loading))return;
+    T.rashi={key,list:null,error:'',loading:true};T.rashiPick=0;
+    try{
+      const TC=window.ClassPointerTextCore,ref=TC?.refFor?.(TX.lessonInfo()?.choice)?.ref;if(!ref)throw Error('this text has no Rashi');
+      const res=await fetch(TC.apiUrl('Rashi on '+ref,'hebrew'),{credentials:'omit'});if(!res.ok)throw Error('Sefaria answered '+res.status);
+      let text=(await res.json())?.versions?.[0]?.text??[];if(!Array.isArray(text))text=[text];
+      if(text.every(x=>typeof x==='string'))text=[text];
+      const list=text.flatMap((cs,seg)=>(Array.isArray(cs)?cs:[cs]).map(c=>{const he=TC.clean(c).replace(/\s+/g,' ').trim();return {seg,he,dibur:(/^(.{1,60}?)\.\s/.exec(he)||[,he.split(' ').slice(0,4).join(' ')])[1]}}).filter(c=>c.he));
+      if(T.rashi.key===key)T.rashi={key,list,error:'',loading:false};
+    }catch(error){if(T.rashi.key===key)T.rashi={key,list:null,error:error.message||String(error),loading:false}}
+    if(T.kind==='rashi')renderComposer();
+  }
   // Trope: Connect words (a group) or Stop (after a word).
   const TROPE_HELP='Connect words: tap the first and last word that go together. Stop: tap the word a stop comes after. Tap again to take it off.';
   const tropeChips=(cur,attr)=>'<div class="cp-q-chips">'+[['group','Connect words','#0f766e'],['stop','Stop','#dc2626']].map(([c,l,col])=>'<button type="button" '+attr+'="cat" data-cat="'+c+'" class="'+(cur===c?'on':'')+'"><span class="cp-q-chip" style="background:'+col+';color:#fff">'+l+'</span></button>').join('')+'</div>';
@@ -190,7 +214,7 @@
   }
 
   // ---------- teacher ----------
-  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],kind:'select',past:[],activity:new Map()};
+  const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],kind:'select',past:[],activity:new Map(),rashi:{key:null,list:null,error:'',loading:false},rashiPick:0};
   // answers: qid -> Map(studentKey -> {answer, name, color})
   function lessonChanged(info){
     if(!isTeacher)return;
@@ -245,7 +269,7 @@
     return card;
   }
   function renderCard(){renderSettings();renderComposer();renderList()}
-  function lessonKinds(){return Object.entries(Q.KINDS).filter(([k])=>(k!=='flow'||T.lesson.kind==='gemara')&&(k!=='amdat'||T.lesson.kind==='mishna')&&(k!=='trope'||T.lesson.kind==='chumash'))}
+  function lessonKinds(){return Object.entries(Q.KINDS).filter(([k])=>(k!=='flow'||T.lesson.kind==='gemara')&&(k!=='amdat'||T.lesson.kind==='mishna')&&(k!=='trope'&&k!=='rashi'||T.lesson.kind==='chumash'))}
   // Add questions to Ready to ask (the class does not see them until Ask now). list: [{kind, prompt}]; returns how many were added.
   function addReady(list){
     if(!T.lesson)return 0;let n=0;
@@ -302,6 +326,15 @@
         +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="Its translation" aria-label="Its translation"><button type="button" data-q="pair-add">Add</button></div>':'')
         +(T.draftPairs.length?'<ul class="cp-q-pairs">'+T.draftPairs.map((p,i)=>'<li><span dir="rtl" lang="he">'+esc(wordsText(p.ids,8))+'</span> → <span dir="auto">'+esc(p.text)+'</span><button type="button" data-q="pair-x" data-i="'+i+'" aria-label="Take this one out">✕</button></li>').join('')+'</ul>':'');
     }
+    if(T.kind==='rashi'){
+      const R=T.rashi,ready=R.key===T.lesson.key&&!R.loading;if(!ready&&!R.loading)setTimeout(loadRashi);
+      const segs=TX.lessonInfo?.()?.segments||[];
+      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark Rashi’s question, his answer and the proof." aria-label="The question"></textarea>'
+        +(!ready?'<p class="helper">Getting Rashi on these pesukim from Sefaria…</p>':R.error?'<p class="helper">Rashi could not be read: '+esc(R.error)+'. <button type="button" class="cp-q-link" data-q="rashi-again">Try again</button></p>':!R.list.length?'<p class="helper">There is no Rashi on these pesukim.</p>'
+          :'<label class="cp-q-level">Which Rashi <select data-q="rashi">'+R.list.map((c,i)=>'<option value="'+i+'"'+(i===T.rashiPick?' selected':'')+'>'+esc('Pasuk '+(segs[c.seg]?.n||c.seg+1)+': '+c.dibur)+'</option>').join('')+'</select></label>'
+            +'<p class="cp-q-rashi-prev" dir="rtl" lang="he">'+esc(R.list[T.rashiPick]?.he||'')+'</p>')
+        +'<p class="helper">Each boy gets this Rashi in his questions window and marks its question, answer (or answers) and proof. After asking, you can mark the answer yourself.</p>';
+    }
     if(T.kind==='timeline')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Make a timeline of the makkos" aria-label="The question"></textarea><p class="helper">Each boy adds the events: the date or year, what happened, and a picture (an emoji). They are shown in date order. You mark each boy’s timeline.</p>';
     if(T.kind==='family_tree')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Build the family tree of Moshe" aria-label="The question"></textarea>'
       +'<textarea data-q="relations" rows="3" maxlength="800" dir="auto" placeholder="Optional: who is whose child, one on each line, e.g. Moshe → Amram" aria-label="Relationships the tree must show"></textarea>'
@@ -342,6 +375,7 @@
     if(q.kind==='select')return wordsText(a);
     if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
     if(q.kind==='match'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(w=>a[w]===k[w]).length;return n+' of '+q.words.length+' matched · '+good+' right'}
+    if(q.kind==='rashi')return rashiText(q,a);
     if(q.kind==='timeline')return a.length+' event'+(a.length===1?'':'s')+(a.length?': '+Q.sortTimeline(a).slice(0,3).map(e=>[e.date,e.picture,e.text].filter(Boolean).join(' ')).join(' · ')+(a.length>3?' …':''):'');
     if(q.kind==='family_tree'){const s=Q.familyScore(q,a),by=Object.fromEntries(a.map(p=>[p.id,p]));return (s.of?s.found+' of '+s.of+' relationships · ':'')+a.length+' people'+(a.length?': '+a.filter(p=>p.parent&&by[p.parent]).slice(0,3).map(p=>p.name+' ← '+by[p.parent].name).join(' · '):'')}
     if(q.kind==='trope'){const s=Q.tropeScore(q,a);return s.stops+' of '+s.of+' stops'+(s.extra?' (+'+s.extra+' extra)':'')+' · '+s.groups+' of '+s.groupsOf+' groups right'}
@@ -366,7 +400,7 @@
         const tm=Q.MARKED_KINDS.includes(q.kind)?T.marks.get(q.id)?.get(key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
         const markBtns=Q.MARKED_KINDS.includes(q.kind)&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
-          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='trope'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='trope'||q.kind==='rashi'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
           +(Q.MARKED_KINDS.includes(q.kind)?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=activityKey(q)||(q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
@@ -377,13 +411,14 @@
         +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
         +right
         +'<div class="cp-q-tools">'
-        +((q.kind==='select'||isSpan(q)||q.kind==='trope')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+        +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
         +((q.kind!=='typed'||q.key)&&!['teichen','amdat','timeline','family_tree'].includes(q.kind)?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
         +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
         +(marking&&q.kind==='trope'?'<p class="helper">'+TROPE_HELP+'</p>'+tropeChips(T.mode.cat,'data-q'):'')
+        +(marking&&q.kind==='rashi'?'<p class="helper">Pick a part, then tap its first and last word in the Rashi above.</p>'+rashiChips(T.mode.cat,'data-q'):'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     }).join('');
     // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
@@ -396,6 +431,7 @@
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   // Put in order / Sort into columns: the teacher's answer, for the teacher only (until Show the answer).
   function activityKey(q){
+    if(q.kind==='rashi')return rashiHtml(q,q.key,T.mode?.qid===q.id)+'<p class="cp-q-key">'+(q.key.length?'Your marking: '+esc(rashiText(q,q.key)):'No answer marked yet: press Mark the answer.')+'</p>';
     if(q.kind==='timeline')return '<p class="cp-q-key">Each boy makes his own timeline. You mark it.</p>';
     if(q.kind==='family_tree')return '<p class="cp-q-key">'+(q.key?.length?'Checked: <span dir="auto">'+q.key.map(r=>esc(r.child)+' → '+esc(r.parent)).join(' · ')+'</span>':'You mark each boy’s tree.')+'</p>';
     if(q.kind==='trope')return '<p class="cp-q-key">The answer: '+q.key.stops.length+' stops, '+q.key.groups.length+' groups ('+esc((Q.TROPE_LEVELS[q.level]||'').toLowerCase())+').</p>';
@@ -408,7 +444,7 @@
     return '';
   }
   function keyText(q){
-    if(['order','sort','match','wordbox','trope','timeline','family_tree'].includes(q.kind))return activityKey(q);
+    if(['order','sort','match','wordbox','trope','timeline','family_tree','rashi'].includes(q.kind))return activityKey(q);
     if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
     return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
@@ -421,14 +457,19 @@
     return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+' · ready</span></header>'
       +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
       +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
-      +((q.kind==='select'||isSpan(q)||q.kind==='trope')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+      +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
       +'<button type="button" data-q="remove" data-qid="'+q.id+'">Remove</button></div>'
       +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
       +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
       +(marking&&q.kind==='trope'?'<p class="helper">'+TROPE_HELP+'</p>'+tropeChips(T.mode.cat,'data-q'):'')
+      +(marking&&q.kind==='rashi'?'<p class="helper">Pick a part, then tap its first and last word in the Rashi above.</p>'+rashiChips(T.mode.cat,'data-q'):'')
       +'</article>';
   }
   function onCardClick(event){
+    const r=event.target.closest('[data-r]');
+    if(r){const q=T.questions.find(x=>x.id===r.closest('[data-qid]')?.dataset.qid);if(!q||T.mode?.qid!==q.id)return;
+      if(rAnchor?.qid!==q.id){rAnchor={qid:q.id,id:r.dataset.r};renderList();return}
+      const a=rAnchor.id;rAnchor=null;q.key=Q.markSpan(q.key,Q.rashiIds(q),a,r.dataset.r,T.mode.cat);changed();return}
     const t=event.target.closest('button');if(!t)return;
     const what=t.dataset.q,q=T.questions.find(x=>x.id===t.dataset.qid);
     if(what==='fold'){$('cpQPanel').classList.toggle('collapsed');return}
@@ -439,6 +480,7 @@
     if(what==='keep')return ask(true);
     if(what==='pick-pair'){T.mode=T.mode?.type==='pair'?null:{type:'pair'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='pair-add'){const inp=$('cpQPanel').querySelector('[data-q="pair-text"]'),text=inp?.value.trim();if(!T.draftPair?.ids?.length||!text){inp?.focus();return}if(T.draftPairs.length>=Q.LIMITS.pairs)return;T.draftPairs.push({ids:T.draftPair.ids,text});T.draftPair=null;renderComposer();refreshMarks();repaint();return}
+    if(what==='rashi-again'){T.rashi={key:null,list:null,error:'',loading:false};loadRashi();renderComposer();return}
     if(what==='pick-wb'){T.mode=T.mode?.type==='wbword'?null:{type:'wbword'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='wb-x'){T.draftBoxes.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='pair-x'){T.draftPairs.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
@@ -447,7 +489,7 @@
     if(what==='daily-sets'){window.ClassPointerDailySets?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
-    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:q.kind==='trope'?'group':Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
+    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:q.kind==='trope'?'group':q.kind==='rashi'?'question':Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
     if(what==='show'){q.shown=!q.shown;changed();return}
     if(what==='ask-ready'){
       // Asked now: it goes after the questions already asked (their numbers stay), and the class gets it.
@@ -469,6 +511,7 @@
     const t=event.target;
     if(t.name==='cpQLayout'){T.layout=t.value;publish();return}
     if(t.dataset.q==='follow'){T.follow=t.checked;renderSettings();publish();return}
+    if(t.dataset.q==='rashi'){T.rashiPick=+t.value||0;renderComposer();return}
     if(t.name==='cpQKind'){T.kind=t.value;if(T.mode?.type==='quote'||T.mode?.type==='wbword')T.mode=null;renderComposer();refreshMarks();repaint()}
   }
   function onCardInput(event){
@@ -479,10 +522,10 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),rashi:T.kind==='rashi'?T.rashi.list?.[T.rashiPick]:null,words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
-    if(!q){err.textContent=T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
+    if(!q){err.textContent=T.kind==='rashi'?'Choose a Rashi first (wait for it to come from Sefaria).':T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
     if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
     if(keep){q.ready=true;q.open=false}
     T.questions.push(q);
@@ -619,6 +662,12 @@
       h+='<table class="cp-q-teichen"><tbody>'+q.lines.map((ids,i)=>'<tr><td class="he" dir="rtl" lang="he" data-ids="'+esc(ids.join(' '))+'">'+esc(wordsText(ids,40))+'</td><td><input data-a="tline" data-i="'+i+'" maxlength="200" dir="auto" value="'+esc(mine[i]||'')+'" aria-label="Teichen of line '+(i+1)+'"'+(q.open?'':' disabled')+'></td></tr>').join('')+'</tbody></table>'
         +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
     }
+    if(q.kind==='rashi'){
+      const cat=S.mode?.qid===q.id?S.mode.cat:null,mine=Array.isArray(a)?a:[];
+      h+=(q.open?'<p class="cp-q-help">Pick a part, then tap its first and last word in the Rashi. Tap them again to take them off.</p>'+rashiChips(cat,'data-a'):'')
+        +rashiHtml(q,mine,q.open&&!!cat)
+        +(q.shown?'<p class="cp-q-key">'+(Q.check(q,mine)?'<b class="cp-q-ok">✓ All right.</b> ':'')+'Your teacher’s marking:</p>'+rashiHtml(q,q.key||[],false):'');
+    }
     if(q.kind==='timeline'){
       const list=Array.isArray(a)?a:[],dis=q.open?'':' disabled';
       h+='<ul class="cp-q-acts">'+list.map((e,i)=>'<li><input data-a="tl" data-k="date" data-i="'+i+'" maxlength="20" class="cp-q-date" placeholder="Year or date" aria-label="Date of event '+(i+1)+'" value="'+esc(e.date)+'"'+dis+'>'
@@ -712,7 +761,7 @@
     S.mine[q.id]=all;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:S.mine[q.id]}),500);
   }
   function onPaneClick(event){
-    const t=event.target.closest('button,[data-a="wbslot"]');if(!t)return;
+    const t=event.target.closest('button,[data-a="wbslot"],[data-r]');if(!t)return;
     const card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
     if(t.dataset.a==='mark'){S.mode=S.mode?.qid===q.id?null:{qid:q.id};anchor=null;refreshMarks();repaint();renderStudentCards();return}
     if(t.dataset.a==='clear'){S.mode=null;anchor=null;answer(q,[]);renderStudentCards();return}
@@ -733,6 +782,9 @@
       if(t.dataset.a==='wbtile'){const on=S.wbPart[q.id+bid]||0;wbChange(q,bid,box=>{box.parts[on].push(t.dataset.t)});pane().querySelector('.cp-q-card[data-qid="'+q.id+'"] .cp-wb[data-b="'+bid+'"] .cp-wb-tiles button')?.focus();return}
       if(t.dataset.a==='wbback'){wbChange(q,bid,box=>{box.parts=box.parts.map(p=>p.filter(id=>id!==t.dataset.t))});return}
     }
+    if(t.dataset.r&&q.kind==='rashi'){if(!q.open||S.mode?.qid!==q.id)return;
+      if(rAnchor?.qid!==q.id){rAnchor={qid:q.id,id:t.dataset.r};renderStudentCard(q);return}
+      const a0=rAnchor.id;rAnchor=null;answer(q,Q.markSpan(S.mine[q.id]||[],Q.rashiIds(q),a0,t.dataset.r,S.mode.cat));return}
     if(t.dataset.a==='unpart'){const list=(S.mine[q.id]||[]).slice();list.splice(+t.dataset.i,1);answer(q,list);return}
   }
   function onPaneChange(event){
