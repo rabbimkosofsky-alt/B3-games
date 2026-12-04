@@ -288,7 +288,9 @@
       if(pairs.length<2)return null;
       const tag=()=>Math.random().toString(36).slice(2,7),words=pairs.map((p,i)=>({id:'w'+(i+1),ids:p.ids})),opts=pairs.map(p=>({id:'o'+tag(),text:p.text})),key={};
       words.forEach((w,i)=>{key[w.id]=opts[i].id});
-      return {id,kind,prompt:prompt||'Match each word to its translation.',color,open:true,shown:false,words,options:shuffled(opts,rnd),key};
+      // pictures: each word's match is a picture (an emoji), as the Classroom's Match pictures.
+      const pictures=!!data?.pictures;
+      return {id,kind,prompt:prompt||(pictures?'Match each word to its picture.':'Match each word to its translation.'),color,open:true,shown:false,words,options:shuffled(opts,rnd),key,pictures};
     }
     if(kind==='rashi'){if(textKind!=='chumash')return null;const rashi=cleanRashi(data?.rashi);return rashi?{id,kind,prompt:prompt||'Mark Rashi’s question, his answer and the proof.',color,open:true,shown:false,rashi,key:[]}:null}
     if(kind==='timeline')return {id,kind,prompt:prompt||'Make a timeline: the date or year of each event, what happened, and a picture.',color,open:true,shown:false,key:''};
@@ -358,7 +360,7 @@
     if(q.kind==='sort')out.columns=q.columns;
     if(q.kind==='teichen')out.lines=q.lines;
     if(q.kind==='amdat')out.rows=q.rows;
-    if(q.kind==='match'){out.words=q.words;out.options=q.options}
+    if(q.kind==='match'){out.words=q.words;out.options=q.options;out.pictures=!!q.pictures}
     if(q.kind==='wordbox')out.boxes=q.boxes;
     if(q.kind==='trope')out.level=q.level;
     if(q.kind==='rashi')out.rashi={seg:q.rashi.seg,he:'',words:q.rashi.words};
@@ -430,7 +432,7 @@
     if(q.kind==='sort')out.columns=q.columns;
     if(q.kind==='teichen')out.lines=q.lines;
     if(q.kind==='amdat')out.rows=q.rows;
-    if(q.kind==='match'){out.words=q.words;out.options=q.options}
+    if(q.kind==='match'){out.words=q.words;out.options=q.options;out.pictures=!!q.pictures}
     if(q.kind==='wordbox')out.boxes=q.boxes;
     if(q.kind==='trope')out.level=q.level;
     if(q.kind==='rashi')out.rashi=q.rashi;
@@ -446,7 +448,7 @@
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
-      if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||'Match each word to its translation.',words,options,key})}
+      if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||(q.pictures?'Match each word to its picture.':'Match each word to its translation.'),words,options,key,pictures:q.pictures===true})}
       if(q.kind==='rashi'){const rashi=cleanRashi(q.rashi);if(!rashi||textKind!=='chumash')continue;Object.assign(base,{prompt:base.prompt||'Mark Rashi’s question, his answer and the proof.',rashi,key:cleanRashiSpans(q.key,rashi.words.length)})}
       if(q.kind==='timeline'){base.prompt=base.prompt||'Make a timeline: the date or year of each event, what happened, and a picture.';base.key=''}
       if(q.kind==='family_tree'){base.prompt=base.prompt||'Build the family tree.';base.key=cleanRelations(q.key)}
@@ -474,7 +476,7 @@
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
       if(q.kind==='teichen')out.lines=cleanLines(q.lines);
       if(q.kind==='amdat')out.rows=cleanRows(q.rows);
-      if(q.kind==='match'){out.words=cleanWordItems(q.words);out.options=cleanItems(q.options,LIMITS.pairs)}
+      if(q.kind==='match'){out.words=cleanWordItems(q.words);out.options=cleanItems(q.options,LIMITS.pairs);out.pictures=q.pictures===true}
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='wordbox')out.boxes=cleanBoxes(q.boxes);
       if(q.kind==='trope')out.level=TROPE_LEVELS[q.level]?+q.level:2;

@@ -320,10 +320,11 @@
     if(T.kind==='mark')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Mark the words Hashem says to Moshe" aria-label="The question"></textarea><p class="helper">Each boy taps the first and last word of what fits, as many times as he needs. You can mark the answer yourself.</p>';
     if(T.kind==='match'){
       const pick=T.mode?.type==='pair';
-      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Match each word to its translation." aria-label="The question"></textarea>'
+      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="'+(T.matchPictures?'Match each word to its picture.':'Match each word to its translation.')+'" aria-label="The question"></textarea>'
+        +'<label class="cp-switch-row"><span>Pictures instead of translations (an emoji for each word)</span><input type="checkbox" role="switch" data-q="pictures"'+(T.matchPictures?' checked':'')+'></label>'
         +'<p class="helper">Choose a word on the text (tap it, or tap the first and last word of a few), write its translation and press Add. Two to eight.</p>'
         +'<button type="button" data-q="pick-pair" class="'+(pick?'on':'')+'">'+(pick?'Tap the first word, then the last…':T.draftPair?.ids?.length?'Choose other words':'Choose words on the text')+'</button>'
-        +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="Its translation" aria-label="Its translation"><button type="button" data-q="pair-add">Add</button></div>':'')
+        +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="'+(T.matchPictures?'Its picture, e.g. 🐍':'Its translation')+'" aria-label="'+(T.matchPictures?'Its picture (an emoji)':'Its translation')+'"><button type="button" data-q="pair-add">Add</button></div>':'')
         +(T.draftPairs.length?'<ul class="cp-q-pairs">'+T.draftPairs.map((p,i)=>'<li><span dir="rtl" lang="he">'+esc(wordsText(p.ids,8))+'</span> → <span dir="auto">'+esc(p.text)+'</span><button type="button" data-q="pair-x" data-i="'+i+'" aria-label="Take this one out">✕</button></li>').join('')+'</ul>':'');
     }
     if(T.kind==='rashi'){
@@ -407,7 +408,7 @@
         :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
         :isSpan(q)?'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' part'+(q.key.length===1?'':'s'):'No answer marked yet.')+'</p>':'');
       const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
-      return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span></header>'
+      return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span></header>'
         +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
         +right
         +'<div class="cp-q-tools">'
@@ -454,7 +455,7 @@
   function readyItem(q){
     const marking=T.mode?.qid===q.id;
     const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
-    return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+' · ready</span></header>'
+    return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+' · ready</span></header>'
       +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
       +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
       +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
@@ -511,6 +512,7 @@
     const t=event.target;
     if(t.name==='cpQLayout'){T.layout=t.value;publish();return}
     if(t.dataset.q==='follow'){T.follow=t.checked;renderSettings();publish();return}
+    if(t.dataset.q==='pictures'){T.matchPictures=t.checked;renderComposer();return}
     if(t.dataset.q==='rashi'){T.rashiPick=+t.value||0;renderComposer();return}
     if(t.name==='cpQKind'){T.kind=t.value;if(T.mode?.type==='quote'||T.mode?.type==='wbword')T.mode=null;renderComposer();refreshMarks();repaint()}
   }
@@ -522,7 +524,7 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),rashi:T.kind==='rashi'?T.rashi.list?.[T.rashiPick]:null,words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,pictures:T.kind==='match'&&!!T.matchPictures,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),rashi:T.kind==='rashi'?T.rashi.list?.[T.rashiPick]:null,words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
     if(!q){err.textContent=T.kind==='rashi'?'Choose a Rashi first (wait for it to come from Sefaria).':T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
@@ -724,7 +726,7 @@
     }
     if(q.kind==='match'){
       const mine=a&&typeof a==='object'?a:{},key=q.shown?q.key||{}:null;
-      h+='<div class="cp-q-match">'+q.words.map(w=>'<label class="cp-q-matchrow'+(key&&mine[w.id]?(mine[w.id]===key[w.id]?' right':' wrong'):'')+'"><span class="he" dir="rtl" lang="he" data-ids="'+esc(w.ids.join(' '))+'">'+esc(wordsText(w.ids,8))+'</span>'
+      h+='<div class="cp-q-match'+(q.pictures?' pics':'')+'">'+q.words.map(w=>'<label class="cp-q-matchrow'+(key&&mine[w.id]?(mine[w.id]===key[w.id]?' right':' wrong'):'')+'"><span class="he" dir="rtl" lang="he" data-ids="'+esc(w.ids.join(' '))+'">'+esc(wordsText(w.ids,8))+'</span>'
         +'<select data-a="match" data-w="'+w.id+'"'+(q.open?'':' disabled')+'><option value="">Choose…</option>'+q.options.map(o=>'<option value="'+o.id+'"'+(mine[w.id]===o.id?' selected':'')+'>'+esc(o.text)+'</option>').join('')+'</select></label>').join('')+'</div>'
         +(key?'<p class="cp-q-key">'+(Q.check(q,mine)?'<b class="cp-q-ok">✓ All right.</b>':'Green: right. Red: another translation.')+'</p>':'');
     }

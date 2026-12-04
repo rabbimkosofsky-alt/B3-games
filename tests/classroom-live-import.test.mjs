@@ -169,3 +169,11 @@ test("Rashi becomes the Classroom's Rashi: the same comment in its copy, the sam
   assert.deepEqual(items[0].config, {comment: i});
   assert.deepEqual(items[0].key.spans, [{cat: "question", words: ["r:0", "r:1"]}]);
 });
+
+test("Match pictures becomes the Classroom's Match pictures", async () => {
+  await import("../classroom/worktypes/advanced.mjs");
+  const q = {id: "p1", kind: "match", pictures: true, prompt: "Pictures", words: [{id: "w1", ids: ["0:0"]}, {id: "w2", ids: ["1:0"]}], options: [{id: "oa", text: "🐍"}, {id: "ob", text: "✋"}], key: {w1: "oa", w2: "ob"}};
+  const {items} = liveToItems({lesson, text: shemos4, questions: [q]});
+  assert.equal(items[0].type, "match_pictures");
+  assert.deepEqual(items[0].key.pairs.map(p => p.label), ["🐍", "✋"]);
+});

@@ -11,8 +11,8 @@
   if(!B?.isTeacher||!TX)return;
   const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope',timeline:'Timeline',family_tree:'Family tree',rashi:'Rashi'};
   // The Classroom's kinds → the live ones. Kinds not live yet are asked as a typed answer (and say so).
-  const FROM_CLASSROOM={typed:'typed',select:'select',quote:'quote',mark:'mark',flowchart:'flow',teichen:'teichen',amdat:'amdat',sequence:'order',categorizer:'sort',match_translations:'match',wordbox:'wordbox',trope:'trope',timeline:'timeline',family_tree:'family_tree',rashi:'rashi',task:'typed'};
-  const NOT_LIVE={match_pictures:'Match pictures'};
+  const FROM_CLASSROOM={typed:'typed',select:'select',quote:'quote',mark:'mark',flowchart:'flow',teichen:'teichen',amdat:'amdat',sequence:'order',categorizer:'sort',match_translations:'match',wordbox:'wordbox',trope:'trope',timeline:'timeline',family_tree:'family_tree',rashi:'rashi',match_pictures:'match',task:'typed'};
+  const NOT_LIVE={};
   // These are ready as soon as there is a question; the others need something more in Ask a question.
   const READY_KINDS=['typed','select','quote','mark','flow','teichen','trope','timeline','family_tree'];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -347,3 +347,13 @@ test('Rashi (Chumash): the teacher picks a Rashi; each boy marks its question, a
   const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(q)])), {known: new Set(order), textKind: 'chumash'});
   assert.deepEqual([back[0].rashi.words, back[0].key], [q.rashi.words, a]);
 });
+
+test('Match pictures: Match translations with a picture (an emoji) for each word', () => {
+  const m = Q.makeQuestion('match', {pictures: true, pairs: [{ids: ['0:1'], text: '🐍'}, {ids: ['0:2'], text: '✋'}]}, {order});
+  assert.equal(m.prompt, 'Match each word to its picture.');
+  assert.equal(Q.forStudents(m).pictures, true);
+  assert.equal(Q.cleanSaved([Q.forFile(m)], {known: new Set(order)})[0].pictures, true);
+  assert.equal(Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents(m)]}).questions[0].pictures, true);
+  assert.equal(Q.makeQuestion('match', {pairs: [{ids: ['0:1'], text: 'a'}, {ids: ['0:2'], text: 'b'}]}, {order}).pictures, false);
+  assert.match(read('class-pointer-prototype/worksheet-questions.js'), /match_pictures:'match'/);
+});

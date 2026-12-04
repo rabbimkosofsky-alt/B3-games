@@ -269,3 +269,5 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-r-w.anchor{outline:2px dashed #2563eb;outline-offset:1px}
 .cp-q-rashi-prev{margin:4px 0;padding:6px 8px;max-height:130px;overflow:auto;border:1px solid #e3ddc8;border-radius:8px;background:#fffdf6;font-size:15px;line-height:1.7}
 .cp-q-level{display:grid;gap:4px;font-size:13px;color:#4b5d53;margin:6px 0}.cp-q-level select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px}
+/* Match pictures: the pictures (emoji) big enough to see. */
+.cp-q-match.pics select{font-size:22px;min-height:40px}

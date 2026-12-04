@@ -73,5 +73,27 @@ await page.click('.cp-assign-dialog button[value="keep"]');
 await page.waitForSelector(".cp-assign-done", {timeout: 15000});
 const it = await page.evaluate(async () => { const {data} = await import(new URL("../classroom/setup.mjs", location.href).href); const v = await data.profile("teacher-a"); const list = await data.library(v, {teacherId: "teacher-a", folderId: null}); const a = list.map(r => r.assignment).find(x => /questions/.test(x.title)); return a ? a.items.map(i => i.type + ":" + i.key.pairs.map(p => p.word + "=" + p.label).join("+")) : []; });
 check(it.join() === "match_translations:0:0=answered+0:1=Moshe+0:2=and said", "kept in the Classroom library as Match translations: " + it.join());
+// Match pictures: the same, with an emoji for each word.
+await page.click(".cp-assign-dialog [data-x]");
+await page.click('#cpQPanel [data-q="remove"]');
+await page.click('#cpQPanel input[name="pictures"], #cpQPanel [data-q="pictures"]');
+for (const [id, text] of [["1:0", "🗣️"], ["1:5", "✋"]]) {
+  await page.click('#cpQPanel [data-q="pick-pair"]'); await tap(page, id); await tap(page, id);
+  await page.fill('#cpQPanel [data-q="pair-text"]', text); await page.click('#cpQPanel [data-q="pair-add"]');
+}
+await page.click('#cpQPanel [data-q="ask"]');
+check(/Match pictures/.test(await page.textContent("#cpQPanel .cp-q-list")), "Pictures instead of translations: asked as Match pictures");
+await stu.bringToFront();
+await stu.waitForSelector("#cpQuestions .cp-q-match.pics", {timeout: 10000}).catch(() => {});
+const pics = await stu.$$eval("#cpQuestions .cp-q-match.pics .cp-q-matchrow:first-child option", l => l.slice(1).map(x => x.textContent).sort().join(" "));
+check(pics === ["🗣️", "✋"].sort().join(" "), "the boy chooses a picture for each word: " + pics);
+await shot(stu, "2-pictures");
+await page.bringToFront();
+await page.click('#cpQPanel [data-q="assign"]');
+await page.waitForSelector(".cp-assign-dialog [data-pick]", {timeout: 20000});
+await page.click('.cp-assign-dialog button[value="keep"]');
+await page.waitForSelector(".cp-assign-done", {timeout: 15000});
+const it2 = await page.evaluate(async () => { const {data} = await import(new URL("../classroom/setup.mjs", location.href).href); const v = await data.profile("teacher-a"); const list = await data.library(v, {teacherId: "teacher-a", folderId: null}); return list.map(r => r.assignment).flatMap(a => a.items.map(i => i.type)); });
+check(it2.includes("match_pictures"), "kept in the Classroom library as Match pictures");
 console.log(logs.join("\n"));
 await browser.close();
