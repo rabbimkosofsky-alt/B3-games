@@ -9,12 +9,12 @@
   'use strict';
   const B=window.ClassPointerBridge,TX=window.ClassPointerText;
   if(!B?.isTeacher||!TX)return;
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope'};
   // The Classroom's kinds → the live ones. Kinds not live yet are asked as a typed answer (and say so).
-  const FROM_CLASSROOM={typed:'typed',select:'select',quote:'quote',mark:'mark',flowchart:'flow',teichen:'teichen',amdat:'amdat',sequence:'order',categorizer:'sort',match_translations:'match',wordbox:'wordbox',task:'typed'};
-  const NOT_LIVE={trope:'Trope',rashi:'Rashi',timeline:'Timeline',family_tree:'Family tree',match_pictures:'Match pictures'};
+  const FROM_CLASSROOM={typed:'typed',select:'select',quote:'quote',mark:'mark',flowchart:'flow',teichen:'teichen',amdat:'amdat',sequence:'order',categorizer:'sort',match_translations:'match',wordbox:'wordbox',trope:'trope',task:'typed'};
+  const NOT_LIVE={rashi:'Rashi',timeline:'Timeline',family_tree:'Family tree',match_pictures:'Match pictures'};
   // These are ready as soon as there is a question; the others need something more in Ask a question.
-  const READY_KINDS=['typed','select','quote','mark','flow','teichen'];
+  const READY_KINDS=['typed','select','quote','mark','flow','teichen','trope'];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let mods=null;
   const load=()=>mods||(mods=Promise.all([import(new URL('../classroom/smart-import.mjs',location.href).href),import(new URL('../classroom/pdf-pages.mjs',location.href).href)]).catch(error=>{mods=null;throw error}));

@@ -44,7 +44,7 @@
     let set;
     try{set=(await load()).find(s=>s.id===id)}catch(error){B.status('The daily sets could not be read: '+(error.message||error));return}
     if(!set){B.status('That daily set is not in My files any more.');return}
-    const kinds=api.kinds(),ready=window.ClassPointerWorksheet?.READY_KINDS||['typed','select','quote','mark','flow','teichen'];
+    const kinds=api.kinds(),ready=window.ClassPointerWorksheet?.READY_KINDS||['typed','select','quote','mark','flow','teichen','trope'];
     const now=[],later=[];
     for(const q of set.questions){
       const kind=kinds.includes(q.kind)?q.kind:'typed';

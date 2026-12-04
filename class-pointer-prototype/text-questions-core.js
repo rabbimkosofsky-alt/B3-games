@@ -4,6 +4,8 @@
    - who:    "Who said it, and to whom?" The teacher picks the quote on the text and the two people; students choose.
    - typed:  a question; each student types an answer.
    - flow:   shakla v'tarya (Gemara): students mark each part of the sugya with its Gemara Brura shape.
+   - trope:  (Chumash) each student connects the words that go together and marks the stops; the answer comes from
+             the trope marks (as the Classroom's "Marking trope"), at the level the teacher picks.
    - wordbox: the teacher taps words on the text and splits each into its parts; each student builds the parts from
              letter tiles and writes what each part, and the whole word, means. The teacher marks them.
    The teacher's screen is authoritative: everything a student sends is checked here before it is kept. */
@@ -13,7 +15,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope'};
   // Amdat (Mishnayos), as in the Classroom app: אומר (the row's name) · מקרה · דין · טעם.
   const AMDAT_COLS=[{id:'omer',he:'אומר',en:'Who says it'},{id:'mikre',he:'מקרה',en:'Case'},{id:'din',he:'דין',en:'Ruling'},{id:'taam',he:'טעם',en:'Reason'}];
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
@@ -40,7 +42,7 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14,groups:120};
   // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
   const MARKED_KINDS=['typed','teichen','amdat','wordbox'];
   const cleanRows=rows=>(Array.isArray(rows)?rows:[]).map(r=>line(r,LIMITS.name)).filter(Boolean).slice(0,LIMITS.rows);
@@ -145,6 +147,54 @@
     for(const b of q.boxes||[]){const a=answer?.[b.id],k=q.key?.[b.id];for(let i=0;i<b.count;i++){total++;const t=(a?.parts?.[i]||[]).map(id=>b.tiles.find(x=>x.id===id)?.t||'').join('');if(k&&sameLetters(t,k.parts[i]))right++}}
     return {right,total};
   }
+  // ---------- Trope (as the Classroom's "Marking trope", worktypes/core.mjs suggestTrope and its grading) ----------
+  // The stops at each level, strongest first. 1: sof pasuk and etnachta. 2: also segol, shalshelet, zakef, tipcha, revia. 3: every disjunctive.
+  const TROPE_LEVELS={1:'Sof pasuk and etnachta',2:'Main stops (also zakef, segol, shalshelet, tipcha, revia)',3:'Every stop (each disjunctive)'};
+  const TROPE_RE={1:/[\u0591]/,2:/[\u0591\u0596\u0592\u0593\u0594\u0595\u0597]/,3:/[\u0591-\u05A1\u05AD\u05AE]/};
+  // words: [{id, seg, text (with its trope)}] in reading order. A stop after each word with a stop at that level (and at the
+  // end of each pasuk); the words between two stops are one group.
+  function tropeKey(words,level=2){
+    const stops=[],groups=[];let cur=[];
+    (words||[]).forEach((w,i,all)=>{
+      cur.push(w.id);
+      const last=i===all.length-1||all[i+1].seg!==w.seg;
+      if(last||TROPE_RE[level]?.test(w.text)){stops.push(w.id);groups.push(cur);cur=[]}
+    });
+    return {stops,groups};
+  }
+  // A boy's (or the teacher's) marking: {groups:[[ids]…] (no word in two), stops:[ids]}.
+  function cleanTrope(answer,known){
+    const taken=new Set(),groups=[];
+    for(const g of Array.isArray(answer?.groups)?answer.groups:[]){
+      if(groups.length>=LIMITS.groups)break;
+      const ids=cleanIds(g,known).filter(id=>!taken.has(id));if(!ids.length)continue;
+      ids.forEach(id=>taken.add(id));groups.push(ids);
+    }
+    return {groups,stops:cleanIds(answer?.stops,known)};
+  }
+  const tropeEmpty=a=>!a||(!a.groups?.length&&!a.stops?.length);
+  // Connect the words a..b: one group (taken out of any other); the same words again: the group comes off.
+  function tropeGroup(answer,order,a,b){
+    const range=rangeIds(order,a,b),cur=cleanTrope(answer);if(!range.length)return cur;
+    const same=cur.groups.some(g=>g.length===range.length&&g.every(id=>range.includes(id)));
+    const groups=cur.groups.map(g=>g.filter(id=>!range.includes(id))).filter(g=>g.length);
+    if(!same)groups.push(range);
+    groups.sort((x,y)=>order.indexOf(x[0])-order.indexOf(y[0]));
+    return {groups,stops:cur.stops};
+  }
+  // A stop after this word, or taken off when it is there.
+  function tropeStop(answer,order,id){
+    const cur=cleanTrope(answer),set=new Set(cur.stops);
+    if(set.has(id))set.delete(id);else set.add(id);
+    return {groups:cur.groups,stops:order.filter(x=>set.has(x))};
+  }
+  // As the Classroom marks it: stops found (half a point off for each extra), and groups exactly right.
+  function tropeScore(q,answer){
+    const key=q.key||{stops:[],groups:[]},mine=new Set(answer?.stops||[]),ks=new Set(key.stops);
+    const hits=key.stops.filter(id=>mine.has(id)).length,extra=[...mine].filter(id=>!ks.has(id)).length;
+    const groups=key.groups.filter(g=>(answer?.groups||[]).some(a=>a.length===g.length&&a.every(id=>g.includes(id)))).length;
+    return {stops:hits,extra,of:key.stops.length,groups,groupsOf:key.groups.length};
+  }
   function shuffled(list,rnd=Math.random){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
   // "Who said it, and to whom?" choices: the right one, the other way round, then other pairs (earlier questions, then
   // people who often speak in this kind of text). Four at most.
@@ -173,6 +223,14 @@
       const tag=()=>Math.random().toString(36).slice(2,7),words=pairs.map((p,i)=>({id:'w'+(i+1),ids:p.ids})),opts=pairs.map(p=>({id:'o'+tag(),text:p.text})),key={};
       words.forEach((w,i)=>{key[w.id]=opts[i].id});
       return {id,kind,prompt:prompt||'Match each word to its translation.',color,open:true,shown:false,words,options:shuffled(opts,rnd),key};
+    }
+    if(kind==='trope'){
+      // data.words: the text's words with their trope ({id, seg, text}); data.level: which stops (1–3).
+      if(textKind!=='chumash')return null;
+      const level=TROPE_LEVELS[data?.level]?+data.level:2,known=order.length?new Set(order):null;
+      const words=(Array.isArray(data?.words)?data.words:[]).filter(w=>w&&idOk(w.id)&&(!known||known.has(String(w.id)))).map(w=>({id:String(w.id),seg:Number(w.seg),text:String(w.text??'')}));
+      const key=tropeKey(words,level);
+      return key.stops.length?{id,kind,prompt:prompt||'Connect the words that go together, and mark the stops.',color,open:true,shown:false,level,key}:null;
     }
     if(kind==='wordbox'){
       // data.boxes: [{word (its id on the text), text, parts:[…], meanings:[…], whole}]. Every word's parts must be its letters.
@@ -233,6 +291,7 @@
     if(q.kind==='amdat')out.rows=q.rows;
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
     if(q.kind==='wordbox')out.boxes=q.boxes;
+    if(q.kind==='trope')out.level=q.level;
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -245,6 +304,7 @@
     if(q.kind==='teichen')return cleanTeichen(answer,q.lines);
     if(q.kind==='amdat')return cleanAmdat(answer,q.rows);
     if(q.kind==='wordbox')return cleanWordboxes(answer,q.boxes);
+    if(q.kind==='trope')return cleanTrope(answer,known);
     if(q.kind==='match')return cleanPlace(answer,q.words,(q.options||[]).map(o=>({id:o.id})));
     if(q.kind==='order')return cleanOrder(answer,q.items);
     if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
@@ -277,6 +337,7 @@
     if(answer==null)return null;
     if(q.kind==='who')return answer===q.key;
     if(q.kind==='order')return Array.isArray(answer)&&answer.join()===(q.key||[]).join();
+    if(q.kind==='trope'){if(tropeEmpty(answer))return null;const s=tropeScore(q,answer);return s.stops===s.of&&!s.extra&&s.groups===s.groupsOf&&answer.groups.length===s.groupsOf}
     if(q.kind==='sort'||q.kind==='match'){const k=q.key||{},ids=Object.keys(k);return ids.length>0&&ids.every(id=>answer?.[id]===k[id])}
     if(q.kind==='select'){if(!q.key?.length)return null;const a=new Set(answer);return a.size===q.key.length&&q.key.every(id=>a.has(id))}
     if(SPAN_KINDS.includes(q.kind)){
@@ -297,6 +358,7 @@
     if(q.kind==='amdat')out.rows=q.rows;
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
     if(q.kind==='wordbox')out.boxes=q.boxes;
+    if(q.kind==='trope')out.level=q.level;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -310,6 +372,7 @@
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||'Match each word to its translation.',words,options,key})}
+      if(q.kind==='trope'){const key=cleanTrope(q.key,known);if(textKind!=='chumash'||!key.stops.length)continue;Object.assign(base,{prompt:base.prompt||'Connect the words that go together, and mark the stops.',level:TROPE_LEVELS[q.level]?+q.level:2,key})}
       if(q.kind==='wordbox'){const boxes=cleanBoxes(q.boxes,known),key=cleanWbKey(q.key,boxes);if(!boxes.length||Object.keys(key).length!==boxes.length)continue;Object.assign(base,{prompt:base.prompt||'Break each word into its parts and write what each part means.',boxes,key})}
       if(q.kind==='amdat'){const rows=cleanRows(q.rows);if(!rows.length||textKind!=='mishna')continue;Object.assign(base,{prompt:base.prompt||'Fill in the amdat table.',rows,key:''})}
       if(q.kind==='teichen'){const lines=cleanLines(q.lines,known);if(!lines.length)continue;Object.assign(base,{prompt:base.prompt||'Write the teichen of each line.',lines,key:''})}
@@ -336,8 +399,9 @@
       if(q.kind==='match'){out.words=cleanWordItems(q.words);out.options=cleanItems(q.options,LIMITS.pairs)}
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='wordbox')out.boxes=cleanBoxes(q.boxes);
+      if(q.kind==='trope')out.level=TROPE_LEVELS[q.level]?+q.level:2;
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
-      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='trope'?cleanTrope(q.key):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
       return out;
     });
     const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[],boxes:q.boxes||[]},a);if(c!==undefined)mine[q.id]=c}}
@@ -363,5 +427,5 @@
     }
     return out;
   }
-  return {wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox', 'trope']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -261,4 +261,42 @@ test('Wordboxes: words on the text split into parts; each boy builds them from l
   // In a daily set it is kept by kind and wording only, and listed to finish (its words are the day's).
   assert.deepEqual(Q.dailySetFrom([q]), [{kind: 'wordbox', prompt: q.prompt}]);
   assert.match(read('class-pointer-prototype/worksheet-questions.js'), /match_translations:'match',wordbox:'wordbox'/);
+});
+
+test('Trope (Chumash): the answer from the trope marks; each boy connects the words and marks the stops', () => {
+  const TC = require('../class-pointer-prototype/text-lesson-core.js');
+  // Shemos 4:1–2 (from the Classroom's copy of the text).
+  const he = JSON.parse(read('classroom/texts/shemos-4.json')).segments.slice(0, 2).map(s => s.he);
+  const words = he.flatMap((s, i) => TC.words(s).map((w, k) => ({id: TC.wordId(i, k), seg: i, text: w})));
+  const ord = words.map(w => w.id);
+  const q1 = Q.makeQuestion('trope', {level: 1, words}, {order: ord, textKind: 'chumash'});
+  assert.deepEqual(q1.key.stops, ['0:9', '0:15', '1:6', '1:8'], 'etnachta and sof pasuk in each pasuk');
+  assert.deepEqual(q1.key.groups[0], ord.slice(0, 10), 'the words up to the etnachta are one group');
+  const q = Q.makeQuestion('trope', {words}, {order: ord, textKind: 'chumash'});
+  assert.equal(q.level, 2);
+  assert.ok(q.key.stops.length > q1.key.stops.length);
+  assert.equal(Q.makeQuestion('trope', {words}, {order: ord, textKind: 'mishna'}), null, 'Chumash only');
+  assert.equal(Q.makeQuestion('trope', {words: []}, {order: ord, textKind: 'chumash'}), null);
+  assert.ok(!('key' in Q.forStudents(q)) && Q.forStudents(q).level === 2);
+  // Connecting overlapping words moves them to the new group; the same words again take it off. A stop toggles.
+  let a = Q.tropeGroup({}, ord, '0:0', '0:2');
+  a = Q.tropeGroup(a, ord, '0:3', '0:1');
+  assert.deepEqual(a.groups, [['0:0'], ['0:1', '0:2', '0:3']]);
+  assert.deepEqual(Q.tropeGroup(a, ord, '0:1', '0:3').groups, [['0:0']]);
+  a = Q.tropeStop(a, ord, '0:3');
+  assert.deepEqual(a.stops, ['0:3']);
+  assert.deepEqual(Q.tropeStop(a, ord, '0:3').stops, []);
+  // Right when every stop and group is the answer; scored as the Classroom marks it.
+  assert.equal(Q.check(q, q.key), true);
+  assert.equal(Q.check(q, {groups: [], stops: []}), null, 'nothing done yet');
+  const part = {groups: [q.key.groups[0]], stops: [...q.key.stops.slice(1), '0:0']};
+  assert.equal(Q.check(q, part), false);
+  assert.deepEqual(Q.tropeScore(q, part), {stops: q.key.stops.length - 1, extra: 1, of: q.key.stops.length, groups: 1, groupsOf: q.key.groups.length});
+  assert.deepEqual(Q.cleanAnswer(q, {groups: [['0:0', '0:1'], ['0:1', '9:9']], stops: ['0:1', 'x']}, new Set(ord)), {groups: [['0:0', '0:1']], stops: ['0:1']});
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(q)])), {known: new Set(ord), textKind: 'chumash'});
+  assert.deepEqual([back[0].key, back[0].level], [q.key, 2]);
+  const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...q, shown: true})], mine: {[q.id]: part}});
+  assert.deepEqual(s.questions[0].key, q.key);
+  assert.deepEqual(s.mine[q.id].stops, part.stops);
+  assert.match(read('class-pointer-prototype/worksheet-questions.js'), /READY_KINDS=\['typed','select','quote','mark','flow','teichen','trope'\]/, 'ready from a worksheet or a daily set');
 });

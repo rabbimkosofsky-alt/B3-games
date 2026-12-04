@@ -245,3 +245,4 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-wb-tile:disabled{cursor:default}
 .cp-wb-means input,.cp-wb-whole{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;box-sizing:border-box}
 .cp-wb-whole{width:100%}
+.cp-q-count{margin:6px 0;font-size:14px;color:#4b5d53}

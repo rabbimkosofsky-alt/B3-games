@@ -7,6 +7,7 @@
 //   quote  → "Quote and narration", mark → "Mark words" (highlight),
 //   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
 //   match  → "Match translations", wordbox → "Wordboxes" (the same words, parts and meanings),
+//   trope  → "Marking trope" (the same stops and groups, at the same level),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare, joinWords} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
@@ -74,6 +75,10 @@ export function liveToItems({lesson, questions, text}) {
       if (pairs.some(p => !p.ids || !p.opt)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
       items.push(syncConfig({id, type: "match_translations", prompt: q.prompt, config: {},
         key: {pairs: pairs.map(p => ({word: p.ids[0], text: joinWords(p.ids.map(textOf)), option: p.opt.id, label: p.opt.text}))}}, textOf));
+    } else if (q.kind === "trope") {
+      const stops = mapAll(q.key?.stops), groups = (q.key?.groups ?? []).map(mapAll);
+      if (!stops || groups.some(g => !g)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push({id, type: "trope", prompt: q.prompt, config: {level: [1, 2, 3].includes(+q.level) ? +q.level : 2}, key: {stops, groups: groups.map(words => ({cat: "group", words}))}});
     } else if (q.kind === "wordbox") {
       // Wordboxes: the same words with the teacher's parts and meanings (the Classroom makes its own letter tiles).
       const boxes = (q.boxes ?? []).map(b => ({b, word: map(b.word), k: q.key?.[b.id]}));

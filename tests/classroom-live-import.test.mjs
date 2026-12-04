@@ -138,3 +138,14 @@ test("Wordboxes become the Classroom's Wordboxes, with the teacher's parts and m
   const g = gradeItem(items[0], {boxes: {"2:0": {parts: [[{t: "ו"}], ["י", "א", "מ", "ר"].map(t => ({t}))], meanings: ["and", "said"], whole: "and He said"}}});
   assert.equal(g.earned, g.possible);
 });
+
+test("Trope becomes the Classroom's Marking trope, at the same level", () => {
+  const q = {id: "t1", kind: "trope", prompt: "Stops", level: 1, key: {stops: ["0:3", "1:2"], groups: [["0:0", "0:1", "0:2", "0:3"], ["1:0", "1:1", "1:2"]]}};
+  const {items} = liveToItems({lesson, text: shemos4, questions: [q]});
+  assert.equal(items[0].type, "trope");
+  assert.deepEqual(items[0].config, {level: 1});
+  assert.deepEqual(items[0].key.stops, ["2:3", "3:2"]);
+  assert.deepEqual(items[0].key.groups[1], {cat: "group", words: ["3:0", "3:1", "3:2"]});
+  const g = gradeItem(items[0], {stops: ["2:3", "3:2"], groups: items[0].key.groups});
+  assert.equal(g.earned, g.possible);
+});

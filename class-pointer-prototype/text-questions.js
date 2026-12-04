@@ -26,6 +26,11 @@
   // Kinds where each boy marks parts of the text: Shakla v'tarya, Quote and narration, Mark words.
   const isSpan=q=>Q.SPAN_KINDS.includes(q?.kind);
   const partName=cat=>{const p=Q.PART[cat];return p?(p.he||''):''};
+  // Trope: Connect words (a group) or Stop (after a word).
+  const TROPE_HELP='Connect words: tap the first and last word that go together. Stop: tap the word a stop comes after. Tap again to take it off.';
+  const tropeChips=(cur,attr)=>'<div class="cp-q-chips">'+[['group','Connect words','#0f766e'],['stop','Stop','#dc2626']].map(([c,l,col])=>'<button type="button" '+attr+'="cat" data-cat="'+c+'" class="'+(cur===c?'on':'')+'"><span class="cp-q-chip" style="background:'+col+';color:#fff">'+l+'</span></button>').join('')+'</div>';
+  // The text's words with their trope marks, for the answer (whatever the page shows: with or without nekudos).
+  function tropeWords(){const info=TX.lessonInfo?.(),TC=window.ClassPointerTextCore;if(!info||!TC)return [];return info.segments.flatMap((s,i)=>TC.words(s.he).map((w,k)=>({id:TC.wordId(i,k),seg:i,text:w})))}
   const pickHelp=q=>q.kind==='flow'?'Pick a shape, then tap the first and last word of that part of the sugya.':q.kind==='quote'?'Pick Quote or Narration, then tap the first and last word of that part.':'Tap the first and last word of what fits. Tap them again to take them off.';
 
   // ---------- painting on the page (both screens) ----------
@@ -37,6 +42,7 @@
     +'.cp-q-m.cp-q-quote{text-decoration:underline 3px var(--qc);text-underline-offset:7px}'
     +'.cp-q-m.cp-q-anchor{outline:2px dashed var(--qc);outline-offset:2px}'
     +'.cp-q-m.cp-q-part{background-image:linear-gradient(color-mix(in srgb,var(--qc) 30%,transparent),color-mix(in srgb,var(--qc) 30%,transparent))}'
+    +'.cp-q-m.cp-q-group{background-image:linear-gradient(color-mix(in srgb,var(--qc) 18%,transparent),color-mix(in srgb,var(--qc) 18%,transparent));box-shadow:inset 0 -3px 0 var(--qc)}'
     +'.cp-q-tag{display:inline-block;font:600 12px system-ui,"Segoe UI",sans-serif;padding:1px 7px;border-radius:99px;margin:0 2px;vertical-align:middle;direction:rtl}';
   function paintDoc(doc){
     if(!doc.getElementById('cp-q-style')){const st=doc.createElement('style');st.id='cp-q-style';st.textContent=STYLE;doc.head.appendChild(st)}
@@ -46,8 +52,8 @@
     for(const m of marks){
       m.ids.forEach((id,i)=>{
         const w=doc.querySelector('.w[data-w="'+id+'"]');if(!w)return;
-        w.classList.add('cp-q-m','cp-q-'+m.kind);w.style.setProperty('--qc',m.color);
-        if(i===0&&m.label&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag';tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';w.before(tag)}
+        if(m.kind!=='stop'){w.classList.add('cp-q-m','cp-q-'+m.kind);w.style.setProperty('--qc',m.color)} // a stop is only its tag
+        if(i===0&&m.label&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag';tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';if(m.after)w.after(tag);else w.before(tag)}
       });
     }
   }
@@ -129,12 +135,14 @@
       if(m.type==='wbword'){toggleBox(id);return}
       if(m.type==='quote')return rangeTap(id,(a,b)=>{T.draftQuote=Q.rangeIds(T.order,a,b);T.mode=null;renderComposer();refreshMarks();repaint()});
       const q=T.questions.find(x=>x.id===m.qid);if(!q)return;
+      if(q.kind==='trope'){if(m.cat==='stop'){q.key=Q.tropeStop(q.key,T.order,id);changed();return}return rangeTap(id,(a,b)=>{q.key=Q.tropeGroup(q.key,T.order,a,b);changed()})}
       if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,T.order,a,b);changed()});
       if(isSpan(q))return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,T.order,a,b,m.cat);changed()});
       return;
     }
     const q=S.questions.find(x=>x.id===S.mode.qid);if(!q||!q.open){S.mode=null;return}
     const order=TX.pageOrder();
+    if(q.kind==='trope'){if(S.mode.cat==='stop')answer(q,Q.tropeStop(S.mine[q.id],order,id));else rangeTap(id,(a,b)=>answer(q,Q.tropeGroup(S.mine[q.id],order,a,b)));return}
     if(q.kind==='select')rangeTap(id,(a,b)=>answer(q,Q.toggleRange(S.mine[q.id]||[],order,a,b)));
     if(isSpan(q))rangeTap(id,(a,b)=>answer(q,Q.markSpan(S.mine[q.id]||[],order,a,b,S.mode.cat)));
   }
@@ -150,12 +158,16 @@
   function refreshMarks(){
     marks=[];
     const add=(ids,color,kind,extra)=>{if(ids?.length)marks.push({ids,color,kind,...extra})};
+    // Trope: groups in two colors by turns (so two groups side by side are told apart), a stop after its word.
+    // The answer shown to a boy: its stops only (they show where each group ends), so his own groups stay in view.
+    const trope=(t,isKey)=>{if(!isKey)(t?.groups||[]).forEach((g,i)=>add(g,i%2?'#7e22ce':'#0f766e','group'));(t?.stops||[]).forEach(id=>add([id],isKey?'#16a34a':'#dc2626','stop',{label:isKey?'✓ stop':'stop',after:true,tagStyle:isKey?'background:#dcfce7;color:#15803d;border:1px solid #16a34a':'background:#dc2626;color:#fff'}))};
     const parts=(spans,kind)=>(spans||[]).forEach(s=>{const p=Q.PART[s.cat];if(p)add(s.ids,p.color,kind||'part',{label:p.he,tagStyle:partStyle(p)})});
     if(isTeacher){
       if(!T.lesson)return;
       for(const q of T.questions){
         if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
         if(q.kind==='wordbox'&&q.open)add(q.boxes.map(b=>b.word),q.color,'anchor');
+        if(q.kind==='trope'&&(q.shown||T.mode?.qid===q.id))trope(q.key);
         if(q.kind==='select'&&(q.shown||T.mode?.qid===q.id))add(q.key,'#16a34a','key');
         if(isSpan(q)&&(q.shown||T.mode?.qid===q.id))parts(q.key);
       }
@@ -168,6 +180,7 @@
         if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
         if(q.kind==='match'&&q.open)for(const w of q.words)add(w.ids,q.color,'anchor');
         if(q.kind==='wordbox'&&q.open)add(q.boxes.map(b=>b.word),q.color,'anchor');
+        if(q.kind==='trope'){trope(S.mine[q.id]);if(q.shown)trope(q.key,true)}
         if(q.kind==='select'){add(S.mine[q.id],q.color,'sel');if(q.shown)add(q.key,'#16a34a','key')}
         if(isSpan(q)){parts(S.mine[q.id]);if(q.shown)(q.key||[]).forEach(s=>add(s.ids,'#16a34a','key'))}
       }
@@ -205,7 +218,7 @@
     const a=Q.cleanAnswer(q,m.answer,new Set(T.order));
     if(a===undefined){sendTo(member);return true}
     if(!T.answers.has(q.id))T.answers.set(q.id,new Map());
-    const empty=Array.isArray(a)?!a.length:!a;
+    const empty=Array.isArray(a)?!a.length:q.kind==='trope'?Q.tropeEmpty(a):!a;
     T.activity.set(key,Date.now());
     if(empty)T.answers.get(q.id).delete(key);else T.answers.get(q.id).set(key,{answer:a,name:member.name||'',color:member.color||'#2563eb'});
     // A student's answer that is on the board follows his changes.
@@ -232,13 +245,13 @@
     return card;
   }
   function renderCard(){renderSettings();renderComposer();renderList()}
-  function lessonKinds(){return Object.entries(Q.KINDS).filter(([k])=>(k!=='flow'||T.lesson.kind==='gemara')&&(k!=='amdat'||T.lesson.kind==='mishna'))}
+  function lessonKinds(){return Object.entries(Q.KINDS).filter(([k])=>(k!=='flow'||T.lesson.kind==='gemara')&&(k!=='amdat'||T.lesson.kind==='mishna')&&(k!=='trope'||T.lesson.kind==='chumash'))}
   // Add questions to Ready to ask (the class does not see them until Ask now). list: [{kind, prompt}]; returns how many were added.
   function addReady(list){
     if(!T.lesson)return 0;let n=0;
     for(const it of Array.isArray(list)?list:[]){
       if(T.questions.length>=Q.LIMITS.questions)break;
-      const q=Q.makeQuestion(it?.kind,{prompt:it?.prompt,lines:TX.lessonInfo?.()?.rows||[]},{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
+      const q=Q.makeQuestion(it?.kind,{prompt:it?.prompt,lines:TX.lessonInfo?.()?.rows||[],words:it?.kind==='trope'?tropeWords():[]},{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
       if(!q)continue;q.ready=true;q.open=false;T.questions.push(q);n++;
     }
     if(n){$('cpQPanel')&&renderList();changed()}
@@ -289,6 +302,9 @@
         +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="Its translation" aria-label="Its translation"><button type="button" data-q="pair-add">Add</button></div>':'')
         +(T.draftPairs.length?'<ul class="cp-q-pairs">'+T.draftPairs.map((p,i)=>'<li><span dir="rtl" lang="he">'+esc(wordsText(p.ids,8))+'</span> → <span dir="auto">'+esc(p.text)+'</span><button type="button" data-q="pair-x" data-i="'+i+'" aria-label="Take this one out">✕</button></li>').join('')+'</ul>':'');
     }
+    if(T.kind==='trope')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Connect the words that go together, and mark the stops." aria-label="The question"></textarea>'
+      +'<label class="cp-q-level">Stops to mark <select data-q="level">'+Object.entries(Q.TROPE_LEVELS).map(([k,v])=>'<option value="'+k+'"'+(k==='2'?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
+      +'<p class="helper">The answer comes from the trope marks: a stop after each word with a stop at this level, and the words between two stops connected. You can change it with Mark the answer. Each boy connects the words and marks the stops on the text.</p>';
     if(T.kind==='wordbox'){
       const pick=T.mode?.type==='wbword';
       h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Break each word into its parts and write what each part means." aria-label="The question"></textarea>'
@@ -322,6 +338,7 @@
     if(q.kind==='select')return wordsText(a);
     if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
     if(q.kind==='match'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(w=>a[w]===k[w]).length;return n+' of '+q.words.length+' matched · '+good+' right'}
+    if(q.kind==='trope'){const s=Q.tropeScore(q,a);return s.stops+' of '+s.of+' stops'+(s.extra?' (+'+s.extra+' extra)':'')+' · '+s.groups+' of '+s.groupsOf+' groups right'}
     if(q.kind==='wordbox'){const s=Q.wordboxParts(q,a),done=q.boxes.filter(b=>a[b.id]);return s.right+' of '+s.total+' parts right'+(done.length?': '+done.slice(0,2).map(b=>{const x=a[b.id],t=id=>b.tiles.find(y=>y.id===id)?.t||'';return x.parts.map(p=>p.map(t).join('')).join('|')+(x.meanings.some(Boolean)?' = '+x.meanings.join(' | '):'')+(x.whole?' · '+x.whole:'')}).join(' / ')+(done.length>2?' …':''):'')}
     if(q.kind==='amdat'){const n=Object.keys(a).length;return n+' of '+(q.rows.length*3)+' boxes'+(n?': '+Object.keys(a).sort().slice(0,3).map(k=>a[k]).join(' / ')+(n>3?' …':''):'')}
     if(q.kind==='teichen'){const n=Object.keys(a).length;return n+' of '+q.lines.length+' lines'+(n?': '+Object.keys(a).sort((x,y)=>x-y).slice(0,3).map(i=>a[i]).join(' / ')+(n>3?' …':''):'')}
@@ -343,7 +360,7 @@
         const tm=Q.MARKED_KINDS.includes(q.kind)?T.marks.get(q.id)?.get(key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
         const markBtns=Q.MARKED_KINDS.includes(q.kind)&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
-          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='trope'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
           +(Q.MARKED_KINDS.includes(q.kind)?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=activityKey(q)||(q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
@@ -354,12 +371,13 @@
         +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
         +right
         +'<div class="cp-q-tools">'
-        +((q.kind==='select'||isSpan(q))?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+        +((q.kind==='select'||isSpan(q)||q.kind==='trope')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
         +((q.kind!=='typed'||q.key)&&q.kind!=='teichen'&&q.kind!=='amdat'?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
         +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
+        +(marking&&q.kind==='trope'?'<p class="helper">'+TROPE_HELP+'</p>'+tropeChips(T.mode.cat,'data-q'):'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     }).join('');
     // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
@@ -372,6 +390,7 @@
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   // Put in order / Sort into columns: the teacher's answer, for the teacher only (until Show the answer).
   function activityKey(q){
+    if(q.kind==='trope')return '<p class="cp-q-key">The answer: '+q.key.stops.length+' stops, '+q.key.groups.length+' groups ('+esc((Q.TROPE_LEVELS[q.level]||'').toLowerCase())+').</p>';
     if(q.kind==='wordbox')return '<div class="cp-q-key">'+q.boxes.map(b=>{const k=q.key?.[b.id]||{parts:[],meanings:[]};return '<p><span dir="rtl" lang="he">'+esc(b.text)+': '+esc(k.parts.join(' | '))+'</span> → <span dir="auto">'+esc(k.meanings.join(' | '))+(k.whole?' · '+esc(k.whole):'')+'</span></p>'}).join('')+'</div>';
     if(q.kind==='match')return '<div class="cp-q-key">'+q.words.map(w=>'<p><span dir="rtl" lang="he">'+esc(wordsText(w.ids,8))+'</span> → <span dir="auto">'+esc(q.options.find(o=>o.id===q.key[w.id])?.text||'')+'</span></p>').join('')+'</div>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
@@ -381,7 +400,7 @@
     return '';
   }
   function keyText(q){
-    if(q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='wordbox')return activityKey(q);
+    if(q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='wordbox'||q.kind==='trope')return activityKey(q);
     if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
     return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
@@ -394,10 +413,11 @@
     return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(Q.KINDS[q.kind])+' · ready</span></header>'
       +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
       +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
-      +((q.kind==='select'||isSpan(q))?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
+      +((q.kind==='select'||isSpan(q)||q.kind==='trope')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
       +'<button type="button" data-q="remove" data-qid="'+q.id+'">Remove</button></div>'
       +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
       +(marking&&isSpan(q)?'<p class="helper">'+pickHelp(q)+'</p>'+chips:'')
+      +(marking&&q.kind==='trope'?'<p class="helper">'+TROPE_HELP+'</p>'+tropeChips(T.mode.cat,'data-q'):'')
       +'</article>';
   }
   function onCardClick(event){
@@ -419,7 +439,7 @@
     if(what==='daily-sets'){window.ClassPointerDailySets?.open?.();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
-    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
+    if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:q.kind==='trope'?'group':Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
     if(what==='show'){q.shown=!q.shown;changed();return}
     if(what==='ask-ready'){
       // Asked now: it goes after the questions already asked (their numbers stay), and the class gets it.
@@ -451,10 +471,10 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      pairs:T.draftPairs,boxes:T.draftBoxes,lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
-    if(!q){err.textContent=T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
+    if(!q){err.textContent=T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
     if(T.questions.length>=Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
     if(keep){q.ready=true;q.open=false}
     T.questions.push(q);
@@ -590,6 +610,13 @@
       const mine=a&&typeof a==='object'?a:{};
       h+='<table class="cp-q-teichen"><tbody>'+q.lines.map((ids,i)=>'<tr><td class="he" dir="rtl" lang="he" data-ids="'+esc(ids.join(' '))+'">'+esc(wordsText(ids,40))+'</td><td><input data-a="tline" data-i="'+i+'" maxlength="200" dir="auto" value="'+esc(mine[i]||'')+'" aria-label="Teichen of line '+(i+1)+'"'+(q.open?'':' disabled')+'></td></tr>').join('')+'</tbody></table>'
         +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
+    }
+    if(q.kind==='trope'){
+      const cat=S.mode?.qid===q.id?S.mode.cat:null,mine=Q.cleanTrope(a),s=q.shown?Q.tropeScore(q,mine):null;
+      h+=(q.open?'<p class="cp-q-help">'+TROPE_HELP+'</p>'+tropeChips(cat,'data-a'):'')
+        +'<p class="cp-q-count">'+mine.groups.length+' group'+(mine.groups.length===1?'':'s')+' connected · '+mine.stops.length+' stop'+(mine.stops.length===1?'':'s')+'</p>'
+        +(q.open&&!Q.tropeEmpty(mine)?'<div class="cp-q-tools"><button type="button" data-a="clear">Clear</button></div>':'')
+        +(s?'<p class="cp-q-key">'+(Q.check(q,mine)?'<b class="cp-q-ok">✓ All right.</b> ':s.stops+' of '+s.of+' stops'+(s.extra?' (and '+s.extra+' extra)':'')+' and '+s.groups+' of '+s.groupsOf+' groups right. ')+'The answer is in green on the text.</p>':'');
     }
     if(q.kind==='wordbox'){
       // Each word: its part boxes (the one he fills is lit), the letter tiles, a meaning under each part and the whole word.
