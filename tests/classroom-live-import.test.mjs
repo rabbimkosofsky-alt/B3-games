@@ -123,3 +123,18 @@ test("Match translations becomes the Classroom's Match translations", async () =
   assert.equal(items[0].config.options.length, 2);
   assert.equal(gradeItem(items[0], {matches: {"2:0": "oa", "3:0": "ob"}}).earned, 2);
 });
+
+test("Wordboxes become the Classroom's Wordboxes, with the teacher's parts and meanings", () => {
+  // Class Pointer's 0:0 is the first word of Shemos 4:3 (the Classroom's 2:0).
+  const he = shemos4.segments[2].he.split(/\s+/)[0].replace(/[֑-֯׃]/g, "");
+  const q = {id: "w1", kind: "wordbox", prompt: "Break it up", boxes: [{id: "b1", word: "0:0", text: he, count: 2, tiles: []}],
+    key: {b1: {parts: ["ו", "יאמר"], meanings: ["and", "said"], whole: "and He said"}}};
+  const {items, skipped} = liveToItems({lesson, text: shemos4, questions: [q, {...q, id: "w2", boxes: [{...q.boxes[0], word: "99:0"}]}]});
+  assert.equal(items.length, 1);
+  assert.equal(skipped.length, 1, "a word not in the Classroom's copy is not sent");
+  assert.equal(items[0].type, "wordbox");
+  assert.deepEqual(items[0].config.words, [{word: "2:0", text: he, count: 2, extra: 3}]);
+  assert.deepEqual(items[0].key.boxes, [{word: "2:0", text: he, parts: ["ו", "יאמר"], meanings: ["and", "said"], whole: "and He said"}]);
+  const g = gradeItem(items[0], {boxes: {"2:0": {parts: [[{t: "ו"}], ["י", "א", "מ", "ר"].map(t => ({t}))], meanings: ["and", "said"], whole: "and He said"}}});
+  assert.equal(g.earned, g.possible);
+});

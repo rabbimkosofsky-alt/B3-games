@@ -4,6 +4,8 @@
    - who:    "Who said it, and to whom?" The teacher picks the quote on the text and the two people; students choose.
    - typed:  a question; each student types an answer.
    - flow:   shakla v'tarya (Gemara): students mark each part of the sugya with its Gemara Brura shape.
+   - wordbox: the teacher taps words on the text and splits each into its parts; each student builds the parts from
+             letter tiles and writes what each part, and the whole word, means. The teacher marks them.
    The teacher's screen is authoritative: everything a student sends is checked here before it is kept. */
 (function(root,factory){
   const api=factory();
@@ -11,7 +13,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes'};
   // Amdat (Mishnayos), as in the Classroom app: אומר (the row's name) · מקרה · דין · טעם.
   const AMDAT_COLS=[{id:'omer',he:'אומר',en:'Who says it'},{id:'mikre',he:'מקרה',en:'Case'},{id:'din',he:'דין',en:'Ruling'},{id:'taam',he:'טעם',en:'Reason'}];
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
@@ -38,9 +40,9 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14};
   // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
-  const MARKED_KINDS=['typed','teichen','amdat'];
+  const MARKED_KINDS=['typed','teichen','amdat','wordbox'];
   const cleanRows=rows=>(Array.isArray(rows)?rows:[]).map(r=>line(r,LIMITS.name)).filter(Boolean).slice(0,LIMITS.rows);
   // A boy's amdat: {"row.col": text} for the columns he writes (1 מקרה, 2 דין, 3 טעם).
   function cleanAmdat(answer,rows){const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;for(const [k,v] of Object.entries(answer)){const m=/^(\d)\.([123])$/.exec(k),t=line(v,LIMITS.cell);if(m&&+m[1]<(rows||[]).length&&t)out[k]=t}return out}
@@ -61,6 +63,87 @@
     const range=rangeIds(order,a,b),set=new Set(ids||[]);
     if(range.length&&range.every(id=>set.has(id)))range.forEach(id=>set.delete(id));else range.forEach(id=>set.add(id));
     return order.filter(id=>set.has(id));
+  }
+  // ---------- Wordboxes (as in the Classroom app, worktypes/core.mjs: the same letter tiles and the same first guess) ----------
+  // A word as written in a box: no trope or punctuation (its nekudos stay).
+  const wordOnly=s=>line(String(s??'').replace(/[\u0591-\u05AF\u05C0\u05C3]/g,'').replace(/[.,:;?!\u05BE]/g,''),30);
+  const TROPE_VOWELS=/[\u0591-\u05BD\u05AF]/g;
+  // The letters of a word as tiles: a letter with its shin/sin dot is one tile (as the Classroom's tiles).
+  function graphemes(word){
+    const out=[];
+    for(const ch of String(word??'').replace(TROPE_VOWELS,'').replace(/[\u05C3\u05C0\u05BE.,:;?!]/g,'')){if(/[\u05D0-\u05EA]/.test(ch)||!out.length)out.push(ch);else out[out.length-1]+=ch}
+    return out.filter(g=>/[\u05D0-\u05EA]/.test(g));
+  }
+  const FINALS={'\u05DA':'\u05DB','\u05DD':'\u05DE','\u05DF':'\u05E0','\u05E3':'\u05E4','\u05E5':'\u05E6'};
+  // The bare letters (final letters as the ordinary ones), to compare parts however they were typed.
+  const letters=s=>graphemes(s).map(g=>FINALS[g[0]]||g[0]).join('');
+  const sameLetters=(a,b)=>!!letters(a)&&letters(a)===letters(b);
+  const WB_PREFIX={'\u05D5':'and','\u05D4':'the','\u05D1':'in','\u05DB':'like','\u05DC':'to','\u05DE':'from','\u05E9':'that'};
+  const WB_SUFFIXES=[['\u05D9\u05D4\u05DD',['\u05D9','\u05D4\u05DD'],['S','their']],['\u05D9\u05D4\u05DF',['\u05D9','\u05D4\u05DF'],['S','their']],['\u05D9\u05DB\u05DD',['\u05D9','\u05DB\u05DD'],['S','your']],['\u05D9\u05E0\u05D5',['\u05D9','\u05E0\u05D5'],['S','our']],
+    ['\u05D9\u05D4',['\u05D9','\u05D4'],['S','her']],['\u05D9\u05D5',['\u05D9','\u05D5'],['S','his']],['\u05D9\u05DA',['\u05D9','\u05DA'],['S','your']],['\u05D4\u05DD',['\u05D4\u05DD'],['their']],['\u05DB\u05DD',['\u05DB\u05DD'],['your']],
+    ['\u05E0\u05D5',['\u05E0\u05D5'],['our']],['\u05D9\u05DD',['\u05D9\u05DD'],['S']],['\u05D5\u05EA',['\u05D5\u05EA'],['S']]];
+  // The first guess at the parts: prefixes and suffixes only. The teacher always checks and fixes it.
+  function suggestWordbox(word){
+    const g=graphemes(word),ls=g.map(x=>x[0]),parts=[],meanings=[];
+    let start=0,end=g.length;
+    while(start<2&&end-start>3&&WB_PREFIX[ls[start]]){parts.push(g[start]);meanings.push(WB_PREFIX[ls[start]]);start++}
+    const tail=[],rest=ls.slice(start,end).join('');
+    for(const [suf,split,mean] of WB_SUFFIXES){
+      if(rest.length-suf.length>=2&&rest.endsWith(suf)){
+        let cut=end;
+        const pieces=split.map(p=>p.length).reverse().map(len=>{const piece=g.slice(cut-len,cut).join('');cut-=len;return piece}).reverse();
+        end=cut;tail.push(...pieces.map((p,i)=>[p,mean[i]]));break;
+      }
+    }
+    parts.push(g.slice(start,end).join(''));meanings.push('');
+    for(const [p,m] of tail){parts.push(p);meanings.push(m)}
+    return {parts,meanings,whole:''};
+  }
+  // The tiles a boy gets: the word's own letters and a few others, mixed up.
+  function wordTiles(word,extra=3,rnd=Math.random){
+    const own=graphemes(word).slice(0,LIMITS.tiles-extra);
+    const pool='\u05D0\u05D1\u05D2\u05D3\u05D4\u05D5\u05D6\u05D7\u05D8\u05D9\u05DB\u05DC\u05DE\u05E0\u05E1\u05E2\u05E4\u05E6\u05E7\u05E8\u05E9\u05EA'.split('').filter(l=>!own.some(g=>g[0]===l));
+    const extras=Array.from({length:extra},()=>pool.splice(Math.floor(rnd()*pool.length),1)[0]).filter(Boolean);
+    return shuffled([...own.map((t,i)=>({id:'t'+i,t})),...extras.map((t,i)=>({id:'x'+i,t}))],rnd);
+  }
+  // The teacher's parts for a word: one to five, together exactly its letters. null when they are not.
+  function wordParts(parts,text){
+    const list=(Array.isArray(parts)?parts:[]).map(p=>line(p,LIMITS.part)).filter(Boolean);
+    return list.length&&list.length<=LIMITS.parts&&letters(list.join(''))===letters(text)?list:null;
+  }
+  const cleanTiles=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^[tx]\d{1,2}$/.test(String(t.id))&&/^[\u05D0-\u05EA][\u05B0-\u05C2]{0,3}$/.test(String(t.t))).map(t=>({id:String(t.id),t:String(t.t)})).slice(0,LIMITS.tiles);
+  function cleanBoxes(list,known){
+    const out=[],seen=new Set();
+    for(const b of Array.isArray(list)?list:[]){
+      if(out.length>=LIMITS.boxes)break;
+      const id=String(b?.id??''),word=String(b?.word??''),text=wordOnly(b?.text),tiles=cleanTiles(b?.tiles),count=Math.floor(Number(b?.count));
+      if(!/^b[1-6]$/.test(id)||seen.has(id)||!idOk(word)||(known&&!known.has(word))||!letters(text)||!(count>=1&&count<=LIMITS.parts)||tiles.length<count)continue;
+      seen.add(id);out.push({id,word,text,count,tiles});
+    }
+    return out;
+  }
+  function cleanWbKey(key,boxes){
+    const out={};
+    for(const b of boxes||[]){const k=key?.[b.id];if(!k)continue;const parts=Array.from({length:b.count},(_,i)=>line(k.parts?.[i],LIMITS.part));out[b.id]={parts,meanings:Array.from({length:b.count},(_,i)=>line(k.meanings?.[i],LIMITS.meaning)),whole:line(k.whole,LIMITS.whole)}}
+    return out;
+  }
+  // A boy's wordboxes: {b1:{parts:[[tile ids]…], meanings:[…], whole}}; each tile in one part at most.
+  function cleanWordboxes(answer,boxes){
+    const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;
+    for(const b of boxes||[]){
+      const a=answer[b.id];if(!a||typeof a!=='object')continue;
+      const ids=new Set(b.tiles.map(t=>t.id)),used=new Set();
+      const parts=Array.from({length:b.count},(_,i)=>(Array.isArray(a.parts?.[i])?a.parts[i]:[]).map(String).filter(id=>ids.has(id)&&!used.has(id)&&!!used.add(id)));
+      const meanings=Array.from({length:b.count},(_,i)=>line(a.meanings?.[i],LIMITS.meaning)),whole=line(a.whole,LIMITS.whole);
+      if(used.size||meanings.some(Boolean)||whole)out[b.id]={parts,meanings,whole};
+    }
+    return out;
+  }
+  // How many parts a boy built with the right letters (the meanings are the teacher's to mark).
+  function wordboxParts(q,answer){
+    let right=0,total=0;
+    for(const b of q.boxes||[]){const a=answer?.[b.id],k=q.key?.[b.id];for(let i=0;i<b.count;i++){total++;const t=(a?.parts?.[i]||[]).map(id=>b.tiles.find(x=>x.id===id)?.t||'').join('');if(k&&sameLetters(t,k.parts[i]))right++}}
+    return {right,total};
   }
   function shuffled(list,rnd=Math.random){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
   // "Who said it, and to whom?" choices: the right one, the other way round, then other pairs (earlier questions, then
@@ -90,6 +173,20 @@
       const tag=()=>Math.random().toString(36).slice(2,7),words=pairs.map((p,i)=>({id:'w'+(i+1),ids:p.ids})),opts=pairs.map(p=>({id:'o'+tag(),text:p.text})),key={};
       words.forEach((w,i)=>{key[w.id]=opts[i].id});
       return {id,kind,prompt:prompt||'Match each word to its translation.',color,open:true,shown:false,words,options:shuffled(opts,rnd),key};
+    }
+    if(kind==='wordbox'){
+      // data.boxes: [{word (its id on the text), text, parts:[…], meanings:[…], whole}]. Every word's parts must be its letters.
+      const known=order.length?new Set(order):null,boxes=[],key={},seen=new Set();
+      for(const b of Array.isArray(data?.boxes)?data.boxes:[]){
+        if(boxes.length>=LIMITS.boxes)break;
+        const word=String(b?.word??''),text=wordOnly(b?.text);
+        if(!idOk(word)||(known&&!known.has(word))||seen.has(word)||!letters(text))continue;
+        const parts=wordParts(b?.parts,text);if(!parts)return null;
+        seen.add(word);const bid='b'+(boxes.length+1);
+        boxes.push({id:bid,word,text,count:parts.length,tiles:wordTiles(text,3,rnd)});
+        key[bid]={parts,meanings:parts.map((_,i)=>line(b?.meanings?.[i],LIMITS.meaning)),whole:line(b?.whole,LIMITS.whole)};
+      }
+      return boxes.length?{id,kind,prompt:prompt||'Break each word into its parts and write what each part means.',color,open:true,shown:false,boxes,key}:null;
     }
     if(kind==='amdat'){if(textKind!=='mishna')return null;const rows=cleanRows(data?.rows);return rows.length?{id,kind,prompt:prompt||'Fill in the amdat table.',color,open:true,shown:false,key:'',rows}:null}
     if(kind==='teichen'){const lines=cleanLines(data?.lines,order.length?new Set(order):null);return lines.length?{id,kind,prompt:prompt||'Write the teichen of each line.',color,open:true,shown:false,key:'',lines}:null}
@@ -135,6 +232,7 @@
     if(q.kind==='teichen')out.lines=q.lines;
     if(q.kind==='amdat')out.rows=q.rows;
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
+    if(q.kind==='wordbox')out.boxes=q.boxes;
     if(q.shown)out.key=q.key;
     return out;
   }
@@ -146,6 +244,7 @@
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
     if(q.kind==='teichen')return cleanTeichen(answer,q.lines);
     if(q.kind==='amdat')return cleanAmdat(answer,q.rows);
+    if(q.kind==='wordbox')return cleanWordboxes(answer,q.boxes);
     if(q.kind==='match')return cleanPlace(answer,q.words,(q.options||[]).map(o=>({id:o.id})));
     if(q.kind==='order')return cleanOrder(answer,q.items);
     if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
@@ -197,6 +296,7 @@
     if(q.kind==='teichen')out.lines=q.lines;
     if(q.kind==='amdat')out.rows=q.rows;
     if(q.kind==='match'){out.words=q.words;out.options=q.options}
+    if(q.kind==='wordbox')out.boxes=q.boxes;
     return out;
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
@@ -210,6 +310,7 @@
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||'Match each word to its translation.',words,options,key})}
+      if(q.kind==='wordbox'){const boxes=cleanBoxes(q.boxes,known),key=cleanWbKey(q.key,boxes);if(!boxes.length||Object.keys(key).length!==boxes.length)continue;Object.assign(base,{prompt:base.prompt||'Break each word into its parts and write what each part means.',boxes,key})}
       if(q.kind==='amdat'){const rows=cleanRows(q.rows);if(!rows.length||textKind!=='mishna')continue;Object.assign(base,{prompt:base.prompt||'Fill in the amdat table.',rows,key:''})}
       if(q.kind==='teichen'){const lines=cleanLines(q.lines,known);if(!lines.length)continue;Object.assign(base,{prompt:base.prompt||'Write the teichen of each line.',lines,key:''})}
       if(q.kind==='order'){const items=cleanItems(q.items,LIMITS.events),key=cleanOrder(q.key,items);if(items.length<2||!key)continue;Object.assign(base,{prompt:base.prompt||'Put these in order.',items,key})}
@@ -234,11 +335,12 @@
       if(q.kind==='amdat')out.rows=cleanRows(q.rows);
       if(q.kind==='match'){out.words=cleanWordItems(q.words);out.options=cleanItems(q.options,LIMITS.pairs)}
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
+      if(q.kind==='wordbox')out.boxes=cleanBoxes(q.boxes);
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
-      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
+      if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
       return out;
     });
-    const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[]},a);if(c!==undefined)mine[q.id]=c}}
+    const mine={};for(const q of qs){const a=m.mine?.[q.id];if(a!==undefined){const c=cleanAnswer({...q,open:true,choices:q.choices||[],boxes:q.boxes||[]},a);if(c!==undefined)mine[q.id]=c}}
     const shownWords=(Array.isArray(m.board)?m.board:[]).slice(0,8).map(b=>({name:line(b?.name,40),color:/^#[0-9a-f]{6}$/i.test(b?.color||'')?b.color:'#2563eb',ids:cleanIds(b?.ids),spans:cleanSpans(b?.spans)}));
     // The teacher's marks on open answers: right, partly right or not right.
     const marked={};for(const q of qs){const v=m.marked?.[q.id];if(MARKS[v])marked[q.id]=v}
@@ -261,5 +363,5 @@
     }
     return out;
   }
-  return {SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

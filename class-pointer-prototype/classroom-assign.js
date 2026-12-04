@@ -10,7 +10,7 @@
   const B=window.ClassPointerBridge,TX=window.ClassPointerText;
   if(!B?.isTeacher||!TX)return;
   const FICTIONAL_TEACHER='teacher-a';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes'};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let mods=null;
   const load=()=>mods||(mods=Promise.all([import(new URL('../classroom/setup.mjs',location.href).href),import(new URL('../classroom/live-import.mjs',location.href).href)]).catch(error=>{mods=null;throw error}));

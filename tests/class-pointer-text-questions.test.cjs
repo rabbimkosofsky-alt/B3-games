@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -223,4 +223,42 @@ test('Match translations: words on the text, each matched to its translation (mi
   const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...m, shown: true})], mine: {[m.id]: right}});
   assert.deepEqual(s.questions[0].key, m.key);
   assert.deepEqual(s.mine[m.id], right);
+});
+
+test('Wordboxes: words on the text split into parts; each boy builds them from letter tiles and writes the meanings', () => {
+  // The first guess at the parts, as the Classroom's (prefixes and suffixes only).
+  assert.deepEqual(Q.suggestWordbox('וַיֹּ֥אמֶר'), {parts: ['ו', 'יאמר'], meanings: ['and', ''], whole: ''});
+  assert.deepEqual(Q.suggestWordbox('בְּנֵיהֶם').parts, ['ב', 'ני', 'הם']);
+  assert.equal(Q.wordOnly('וַיֹּ֥אמֶר׃'), 'וַיֹּאמֶר', 'no trope or sof pasuk; the nekudos stay');
+  assert.ok(Q.sameLetters('לכם', 'לָכֶ֖ם') && Q.sameLetters('כמ', 'כם'), 'final letters and nekudos do not matter');
+  const box = {word: '0:1', text: 'וַיֹּ֥אמֶר', parts: ['ו', 'יאמר'], meanings: ['and', 'said'], whole: 'and he said'};
+  assert.equal(Q.makeQuestion('wordbox', {boxes: [{...box, parts: ['ו', 'אמר']}]}, {order}), null, 'the parts must be the word\'s letters');
+  assert.equal(Q.makeQuestion('wordbox', {boxes: [{...box, word: '9:9'}]}, {order}), null, 'a word that is not on the text');
+  const q = Q.makeQuestion('wordbox', {boxes: [box, {...box}]}, {order});
+  assert.equal(q.boxes.length, 1, 'the same word once');
+  assert.equal(q.prompt, 'Break each word into its parts and write what each part means.');
+  const b = q.boxes[0];
+  assert.equal(b.count, 2);
+  assert.equal(b.tiles.length, 8, 'its five letters and three others');
+  assert.ok(Q.MARKED_KINDS.includes('wordbox'), 'the teacher marks the meanings');
+  const st = Q.forStudents(q);
+  assert.ok(!('key' in st) && st.boxes[0].tiles.length === 8);
+  const id = t => b.tiles.find(x => x.t === t && x.id[0] === 't').id;
+  const right = {b1: {parts: [[id('ו')], ['י', 'א', 'מ', 'ר'].map(id)], meanings: ['and', 'said'], whole: 'and he said'}};
+  assert.deepEqual(Q.cleanAnswer(q, right), right);
+  assert.deepEqual(Q.wordboxParts(q, right), {right: 2, total: 2});
+  assert.deepEqual(Q.wordboxParts(q, {b1: {parts: [['י', 'ו'].map(id), []]}}), {right: 0, total: 2});
+  // A tile in two parts, a tile that is not his, a box that is not there: left out.
+  const odd = Q.cleanAnswer(q, {b1: {parts: [[id('ו'), 'x9'], [id('ו'), id('י')]], meanings: ['and'], whole: ''}, b7: {whole: 'x'}});
+  assert.deepEqual(odd, {b1: {parts: [[id('ו')], [id('י')]], meanings: ['and', ''], whole: ''}});
+  assert.deepEqual(Q.cleanAnswer(q, {b1: {parts: [[], []]}}), {}, 'nothing done is no answer');
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(q)])), {known: new Set(order)});
+  assert.deepEqual([back[0].boxes, back[0].key], [q.boxes, q.key]);
+  const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...q, shown: true})], mine: {[q.id]: right}});
+  assert.deepEqual(s.questions[0].boxes, q.boxes);
+  assert.deepEqual(s.questions[0].key, q.key);
+  assert.deepEqual(s.mine[q.id], right);
+  // In a daily set it is kept by kind and wording only, and listed to finish (its words are the day's).
+  assert.deepEqual(Q.dailySetFrom([q]), [{kind: 'wordbox', prompt: q.prompt}]);
+  assert.match(read('class-pointer-prototype/worksheet-questions.js'), /match_translations:'match',wordbox:'wordbox'/);
 });

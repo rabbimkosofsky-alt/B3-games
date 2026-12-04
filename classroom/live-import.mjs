@@ -6,7 +6,7 @@
 //   who    → "Multiple choice" with the quote, flow → "Gemara flowchart" (Shakla v'tarya),
 //   quote  → "Quote and narration", mark → "Mark words" (highlight),
 //   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
-//   match  → "Match translations",
+//   match  → "Match translations", wordbox → "Wordboxes" (the same words, parts and meanings),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare, joinWords} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
@@ -33,7 +33,7 @@ function idMapper(segments, text, offset) {
     const s = +m[1], w = +m[2];
     if (!ok.has(s)) {
       const mine = words(segments[s]?.he), theirs = words(text.segments[s + offset]?.he);
-      ok.set(s, mine.length === theirs.length && mine.every((x, i) => same(x, theirs[i])));
+      ok.set(s, mine.length > 0 && mine.length === theirs.length && mine.every((x, i) => same(x, theirs[i])));
     }
     return ok.get(s) ? `${s + offset}:${w}` : null;
   };
@@ -74,6 +74,12 @@ export function liveToItems({lesson, questions, text}) {
       if (pairs.some(p => !p.ids || !p.opt)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
       items.push(syncConfig({id, type: "match_translations", prompt: q.prompt, config: {},
         key: {pairs: pairs.map(p => ({word: p.ids[0], text: joinWords(p.ids.map(textOf)), option: p.opt.id, label: p.opt.text}))}}, textOf));
+    } else if (q.kind === "wordbox") {
+      // Wordboxes: the same words with the teacher's parts and meanings (the Classroom makes its own letter tiles).
+      const boxes = (q.boxes ?? []).map(b => ({b, word: map(b.word), k: q.key?.[b.id]}));
+      if (!boxes.length || boxes.some(x => !x.word || !x.k)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
+      items.push({id, type: "wordbox", prompt: q.prompt, config: {words: boxes.map(({b, word}) => ({word, text: b.text, count: b.count, extra: 3}))},
+        key: {boxes: boxes.map(({b, word, k}) => ({word, text: b.text, parts: [...k.parts], meanings: [...k.meanings], whole: k.whole ?? ""}))}});
     } else if (q.kind === "amdat") {
       // Amdat: the same rows (who says it); the teacher can add the answers in the Classroom.
       const rows = (q.rows ?? []).map(label => ({label}));

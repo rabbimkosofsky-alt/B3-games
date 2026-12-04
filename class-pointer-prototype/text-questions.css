@@ -224,3 +224,24 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-sets-dialog fieldset label{display:grid;gap:4px}
 .cp-daily-pick{display:grid;gap:4px}
 .cp-daily-pick small{color:#66756d;font-weight:400}
+/* Wordboxes (as in the Classroom): the teacher's words with their parts; on a boy's screen, the part boxes, the letter
+   tiles, a meaning under each part and the whole word. */
+.cp-q-wbs{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.cp-q-wbs li{display:grid;gap:4px;padding:8px;border:1px solid #e3ebe6;border-radius:10px;background:#fbfdfc}
+.cp-q-wbhead{display:flex;align-items:center;gap:6px}.cp-q-wbhead b{font-size:19px;flex:1}
+.cp-q-wbhead button{border:0;background:none;cursor:pointer}
+.cp-q-wbs label{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:6px;font-size:13px;color:#4b5d53}
+.cp-q-wbs input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;min-width:0}
+.cp-wbs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:6px 0}
+.cp-wb{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px;padding:8px;border:1px solid #d6dfd9;border-radius:12px;background:#fff}
+.cp-wb-word{font-size:24px;text-align:center;font-weight:600}
+.cp-wb-slots,.cp-wb-means{display:flex;gap:6px}
+.cp-wb-slot{flex:1;min-width:0;min-height:42px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;padding:4px;border:2px dashed #b9c9bf;border-radius:10px;background:#fbfdfc;cursor:pointer}
+.cp-wb-slot.on{border-style:solid;border-color:var(--qc,#2f7d4f);background:#f0f7f3}
+.cp-wb-slot.right{border-color:#16a34a;background:#ecfdf3}.cp-wb-slot.wrong{border-color:#dc2626;background:#fef2f2}
+.cp-wb-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:4px 0}
+.cp-wb-tile{min-width:36px;min-height:36px;padding:0 6px;border:1px solid #c9d6ce;border-radius:8px;background:#fff;box-shadow:0 1px 0 #c9d6ce;font:600 20px "Frank Ruhl Libre","Noto Serif Hebrew",serif;cursor:pointer}
+.cp-wb-slot .cp-wb-tile{min-width:30px;min-height:32px;font-size:18px;background:#fff}
+.cp-wb-tile:disabled{cursor:default}
+.cp-wb-means input,.cp-wb-whole{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;box-sizing:border-box}
+.cp-wb-whole{width:100%}
