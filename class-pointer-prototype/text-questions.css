@@ -246,3 +246,19 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-wb-means input,.cp-wb-whole{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;box-sizing:border-box}
 .cp-wb-whole{width:100%}
 .cp-q-count{margin:6px 0;font-size:14px;color:#4b5d53}
+/* Timeline and Family tree: a row for each event or person, then the timeline in date order or the tree. */
+.cp-q-acts{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.cp-q-acts li{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px;border:1px solid #e3ebe6;border-radius:10px;background:#fbfdfc}
+.cp-q-acts input,.cp-q-acts select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;min-width:0;box-sizing:border-box}
+.cp-q-acts input{flex:1 1 120px}.cp-q-acts .cp-q-date{flex:0 1 92px}.cp-q-acts .cp-q-pic{flex:0 0 52px;text-align:center}
+.cp-q-acts button{border:0;background:none;cursor:pointer;min-width:28px;min-height:28px}
+.cp-q-childof{display:flex;align-items:center;gap:4px;font-size:13px;color:#4b5d53;flex:1 1 150px}.cp-q-childof select{flex:1}
+.cp-q-timeline{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:3px solid #2f7d4f;display:grid;gap:6px}
+.cp-q-timeline li{position:relative;display:flex;gap:6px;align-items:baseline;font-size:14px}
+.cp-q-timeline li::before{content:"";position:absolute;left:-20px;top:5px;width:9px;height:9px;border-radius:50%;background:#2f7d4f}
+.cp-q-timeline b{min-width:44px;color:#24603d}.cp-q-picshow{font-size:18px}
+.cp-q-tree{margin:8px 0 0;font-size:14px}
+.cp-q-tree ul{list-style:none;margin:0;padding-inline-start:18px;border-inline-start:2px solid #cfe0d6}
+.cp-q-tree>ul{border:0;padding:0}
+.cp-q-tree li{margin:4px 0}
+.cp-q-node{display:inline-block;padding:3px 10px;border:1px solid #2f7d4f;border-radius:99px;background:#fff;font-weight:600}

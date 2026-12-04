@@ -8,6 +8,7 @@
 //   teichen → "Teichen" (the same lines), amdat → "Amdat" (the same rows),
 //   match  → "Match translations", wordbox → "Wordboxes" (the same words, parts and meanings),
 //   trope  → "Marking trope" (the same stops and groups, at the same level),
+//   timeline → "Timeline", family_tree → "Family tree" (the same relationships to check),
 //   order  → "Sequence of events", sort → "Categorizer" (these need no text).
 import {words, bare, joinWords} from "./texts.mjs";
 import {syncConfig} from "./worktypes/advanced.mjs";
@@ -75,6 +76,10 @@ export function liveToItems({lesson, questions, text}) {
       if (pairs.some(p => !p.ids || !p.opt)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
       items.push(syncConfig({id, type: "match_translations", prompt: q.prompt, config: {},
         key: {pairs: pairs.map(p => ({word: p.ids[0], text: joinWords(p.ids.map(textOf)), option: p.opt.id, label: p.opt.text}))}}, textOf));
+    } else if (q.kind === "timeline") {
+      items.push({id, type: "timeline", prompt: q.prompt, config: {points: 5}, key: {}});
+    } else if (q.kind === "family_tree") {
+      items.push({id, type: "family_tree", prompt: q.prompt, config: {points: 3}, key: {relations: (q.key ?? []).map(r => ({child: r.child, parent: r.parent}))}});
     } else if (q.kind === "trope") {
       const stops = mapAll(q.key?.stops), groups = (q.key?.groups ?? []).map(mapAll);
       if (!stops || groups.some(g => !g)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }

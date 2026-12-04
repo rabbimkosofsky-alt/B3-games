@@ -302,6 +302,10 @@
         +(T.draftPair?.ids?.length?'<div class="cp-q-pairnew"><span dir="rtl" lang="he">'+esc(wordsText(T.draftPair.ids,8))+'</span><input data-q="pair-text" maxlength="80" dir="auto" placeholder="Its translation" aria-label="Its translation"><button type="button" data-q="pair-add">Add</button></div>':'')
         +(T.draftPairs.length?'<ul class="cp-q-pairs">'+T.draftPairs.map((p,i)=>'<li><span dir="rtl" lang="he">'+esc(wordsText(p.ids,8))+'</span> → <span dir="auto">'+esc(p.text)+'</span><button type="button" data-q="pair-x" data-i="'+i+'" aria-label="Take this one out">✕</button></li>').join('')+'</ul>':'');
     }
+    if(T.kind==='timeline')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Make a timeline of the makkos" aria-label="The question"></textarea><p class="helper">Each boy adds the events: the date or year, what happened, and a picture (an emoji). They are shown in date order. You mark each boy’s timeline.</p>';
+    if(T.kind==='family_tree')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Build the family tree of Moshe" aria-label="The question"></textarea>'
+      +'<textarea data-q="relations" rows="3" maxlength="800" dir="auto" placeholder="Optional: who is whose child, one on each line, e.g. Moshe → Amram" aria-label="Relationships the tree must show"></textarea>'
+      +'<p class="helper">Each boy adds the people and picks whose child each one is; the tree is drawn as he goes. You see how many of your relationships his tree shows, and you mark it.</p>';
     if(T.kind==='trope')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Connect the words that go together, and mark the stops." aria-label="The question"></textarea>'
       +'<label class="cp-q-level">Stops to mark <select data-q="level">'+Object.entries(Q.TROPE_LEVELS).map(([k,v])=>'<option value="'+k+'"'+(k==='2'?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
       +'<p class="helper">The answer comes from the trope marks: a stop after each word with a stop at this level, and the words between two stops connected. You can change it with Mark the answer. Each boy connects the words and marks the stops on the text.</p>';
@@ -338,6 +342,8 @@
     if(q.kind==='select')return wordsText(a);
     if(isSpan(q))return a.map(s=>(partName(s.cat)?partName(s.cat)+': ':'')+wordsText(s.ids,6)).join(' · ');
     if(q.kind==='match'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(w=>a[w]===k[w]).length;return n+' of '+q.words.length+' matched · '+good+' right'}
+    if(q.kind==='timeline')return a.length+' event'+(a.length===1?'':'s')+(a.length?': '+Q.sortTimeline(a).slice(0,3).map(e=>[e.date,e.picture,e.text].filter(Boolean).join(' ')).join(' · ')+(a.length>3?' …':''):'');
+    if(q.kind==='family_tree'){const s=Q.familyScore(q,a),by=Object.fromEntries(a.map(p=>[p.id,p]));return (s.of?s.found+' of '+s.of+' relationships · ':'')+a.length+' people'+(a.length?': '+a.filter(p=>p.parent&&by[p.parent]).slice(0,3).map(p=>p.name+' ← '+by[p.parent].name).join(' · '):'')}
     if(q.kind==='trope'){const s=Q.tropeScore(q,a);return s.stops+' of '+s.of+' stops'+(s.extra?' (+'+s.extra+' extra)':'')+' · '+s.groups+' of '+s.groupsOf+' groups right'}
     if(q.kind==='wordbox'){const s=Q.wordboxParts(q,a),done=q.boxes.filter(b=>a[b.id]);return s.right+' of '+s.total+' parts right'+(done.length?': '+done.slice(0,2).map(b=>{const x=a[b.id],t=id=>b.tiles.find(y=>y.id===id)?.t||'';return x.parts.map(p=>p.map(t).join('')).join('|')+(x.meanings.some(Boolean)?' = '+x.meanings.join(' | '):'')+(x.whole?' · '+x.whole:'')}).join(' / ')+(done.length>2?' …':''):'')}
     if(q.kind==='amdat'){const n=Object.keys(a).length;return n+' of '+(q.rows.length*3)+' boxes'+(n?': '+Object.keys(a).sort().slice(0,3).map(k=>a[k]).join(' / ')+(n>3?' …':''):'')}
@@ -372,7 +378,7 @@
         +right
         +'<div class="cp-q-tools">'
         +((q.kind==='select'||isSpan(q)||q.kind==='trope')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
-        +((q.kind!=='typed'||q.key)&&q.kind!=='teichen'&&q.kind!=='amdat'?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
+        +((q.kind!=='typed'||q.key)&&!['teichen','amdat','timeline','family_tree'].includes(q.kind)?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
@@ -390,6 +396,8 @@
   // A question prepared before class (or kept for later): the class does not see it until "Ask now".
   // Put in order / Sort into columns: the teacher's answer, for the teacher only (until Show the answer).
   function activityKey(q){
+    if(q.kind==='timeline')return '<p class="cp-q-key">Each boy makes his own timeline. You mark it.</p>';
+    if(q.kind==='family_tree')return '<p class="cp-q-key">'+(q.key?.length?'Checked: <span dir="auto">'+q.key.map(r=>esc(r.child)+' → '+esc(r.parent)).join(' · ')+'</span>':'You mark each boy’s tree.')+'</p>';
     if(q.kind==='trope')return '<p class="cp-q-key">The answer: '+q.key.stops.length+' stops, '+q.key.groups.length+' groups ('+esc((Q.TROPE_LEVELS[q.level]||'').toLowerCase())+').</p>';
     if(q.kind==='wordbox')return '<div class="cp-q-key">'+q.boxes.map(b=>{const k=q.key?.[b.id]||{parts:[],meanings:[]};return '<p><span dir="rtl" lang="he">'+esc(b.text)+': '+esc(k.parts.join(' | '))+'</span> → <span dir="auto">'+esc(k.meanings.join(' | '))+(k.whole?' · '+esc(k.whole):'')+'</span></p>'}).join('')+'</div>';
     if(q.kind==='match')return '<div class="cp-q-key">'+q.words.map(w=>'<p><span dir="rtl" lang="he">'+esc(wordsText(w.ids,8))+'</span> → <span dir="auto">'+esc(q.options.find(o=>o.id===q.key[w.id])?.text||'')+'</span></p>').join('')+'</div>';
@@ -400,7 +408,7 @@
     return '';
   }
   function keyText(q){
-    if(q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='wordbox'||q.kind==='trope')return activityKey(q);
+    if(['order','sort','match','wordbox','trope','timeline','family_tree'].includes(q.kind))return activityKey(q);
     if(q.kind==='teichen')return '<p class="cp-q-key">'+q.lines.length+' lines to translate.</p>';
     if(q.kind==='amdat')return '<p class="cp-q-key">Rows: <span dir="rtl">'+q.rows.map(esc).join(' · ')+'</span></p>';
     return q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'?(q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>':'')
@@ -471,7 +479,7 @@
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
     if(!q){err.textContent=T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
@@ -584,7 +592,7 @@
       // Keep typing undisturbed: only the teacher's mark under the box changes.
       const mk=S.marked[q.id];let p=card.querySelector('.cp-q-tmark');
       if(!mk){p?.remove();return}
-      if(!p){p=el('p');card.querySelector('textarea, .cp-q-teichen, .cp-q-amdat, .cp-wbs')?.after(p)}
+      if(!p){p=el('p');card.querySelector('textarea, .cp-q-teichen, .cp-q-amdat, .cp-wbs, .cp-q-acts')?.after(p)}
       p.className='cp-q-tmark '+mk;p.textContent='Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[mk];
       return;
     }
@@ -609,6 +617,25 @@
     if(q.kind==='teichen'){
       const mine=a&&typeof a==='object'?a:{};
       h+='<table class="cp-q-teichen"><tbody>'+q.lines.map((ids,i)=>'<tr><td class="he" dir="rtl" lang="he" data-ids="'+esc(ids.join(' '))+'">'+esc(wordsText(ids,40))+'</td><td><input data-a="tline" data-i="'+i+'" maxlength="200" dir="auto" value="'+esc(mine[i]||'')+'" aria-label="Teichen of line '+(i+1)+'"'+(q.open?'':' disabled')+'></td></tr>').join('')+'</tbody></table>'
+        +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
+    }
+    if(q.kind==='timeline'){
+      const list=Array.isArray(a)?a:[],dis=q.open?'':' disabled';
+      h+='<ul class="cp-q-acts">'+list.map((e,i)=>'<li><input data-a="tl" data-k="date" data-i="'+i+'" maxlength="20" class="cp-q-date" placeholder="Year or date" aria-label="Date of event '+(i+1)+'" value="'+esc(e.date)+'"'+dis+'>'
+        +'<input data-a="tl" data-k="text" data-i="'+i+'" maxlength="120" dir="auto" placeholder="What happened" aria-label="Event '+(i+1)+'" value="'+esc(e.text)+'"'+dis+'>'
+        +'<input data-a="tl" data-k="picture" data-i="'+i+'" maxlength="8" class="cp-q-pic" placeholder="🖼️" aria-label="Picture for event '+(i+1)+' (an emoji)" value="'+esc(e.picture)+'"'+dis+'>'
+        +(q.open?'<button type="button" data-a="tl-x" data-i="'+i+'" aria-label="Take out event '+(i+1)+'">✕</button>':'')+'</li>').join('')+'</ul>'
+        +(q.open&&list.length<Q.LIMITS.events?'<div class="cp-q-tools"><button type="button" data-a="tl-add">＋ Event</button></div>':'')
+        +timelineHtml(list)
+        +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
+    }
+    if(q.kind==='family_tree'){
+      const list=Array.isArray(a)?a:[],dis=q.open?'':' disabled';
+      h+='<ul class="cp-q-acts">'+list.map((p,i)=>'<li><input data-a="ft-name" data-i="'+i+'" maxlength="30" dir="auto" placeholder="Name" aria-label="Person '+(i+1)+'" value="'+esc(p.name)+'"'+dis+'>'
+        +'<label class="cp-q-childof">child of <select data-a="ft-parent" data-i="'+i+'"'+dis+'><option value="">(top of the tree)</option>'+list.filter(o=>o.id!==p.id).map(o=>'<option value="'+esc(o.id)+'"'+(p.parent===o.id?' selected':'')+'>'+esc(o.name||'?')+'</option>').join('')+'</select></label>'
+        +(q.open?'<button type="button" data-a="ft-x" data-i="'+i+'" aria-label="Take out '+esc(p.name||'this person')+'">✕</button>':'')+'</li>').join('')+'</ul>'
+        +(q.open&&list.length<Q.LIMITS.people?'<div class="cp-q-tools"><button type="button" data-a="ft-add">＋ Person</button></div>':'')
+        +'<div class="cp-q-tree" dir="auto">'+treeHtml(Q.buildTree(list))+'</div>'
         +(S.marked[q.id]?'<p class="cp-q-tmark '+S.marked[q.id]+'">Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[S.marked[q.id]]+'</p>':'');
     }
     if(q.kind==='trope'){
@@ -670,6 +697,11 @@
     card.innerHTML=h;card.classList.toggle('closed',!q.open);card.style.setProperty('--qc',q.color);card.dataset.shown=String(q.shown);card.dataset.open=String(q.open);
     if(was?.sel){const back=card.querySelector((was.b?'.cp-wb[data-b="'+was.b+'"] ':'')+was.sel);if(back&&!back.disabled){back.focus();try{back.setSelectionRange(was.at,was.at)}catch{}}}
   }
+  // Timeline (in date order) and family tree, drawn from what he has written so far.
+  const timelineHtml=list=>'<ol class="cp-q-timeline">'+Q.sortTimeline(list.filter(e=>e.date||e.text)).map(e=>'<li><b>'+esc(e.date)+'</b>'+(e.picture?'<span class="cp-q-picshow">'+esc(e.picture)+'</span>':'')+'<span dir="auto">'+esc(e.text)+'</span></li>').join('')+'</ol>';
+  const treeHtml=nodes=>nodes.length?'<ul>'+nodes.map(n=>'<li><span class="cp-q-node">'+esc(n.name||'?')+'</span>'+treeHtml(n.children)+'</li>').join('')+'</ul>':'';
+  // Typing: kept and sent after a moment (the card is not drawn again, so the cursor stays); the picture of it is.
+  function later(q,list){S.mine[q.id]=list;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:S.mine[q.id]}),500)}
   // A boy's wordbox, changed: fn gets a copy of that box ({parts, meanings, whole}).
   function wbChange(q,bid,fn,later){
     const b=q.boxes.find(x=>x.id===bid);if(!b)return;
@@ -690,6 +722,11 @@
       if(j<0||j>=cur.length)return;[cur[i],cur[j]]=[cur[j],cur[i]];answer(q,cur);return;
     }
     if(t.dataset.a==='col'){answer(q,{...(S.mine[q.id]||{}),[t.dataset.item]:t.dataset.col});return}
+    if(q.open&&(t.dataset.a==='tl-add'||t.dataset.a==='tl-x')){const list=(Array.isArray(S.mine[q.id])?S.mine[q.id]:[]).map(e=>({...e}));if(t.dataset.a==='tl-add')list.push({date:'',text:'',picture:''});else list.splice(+t.dataset.i,1);answer(q,list);if(t.dataset.a==='tl-add')pane().querySelector('.cp-q-card[data-qid="'+q.id+'"] .cp-q-acts li:last-child input')?.focus();return}
+    if(q.open&&(t.dataset.a==='ft-add'||t.dataset.a==='ft-x')){let list=(Array.isArray(S.mine[q.id])?S.mine[q.id]:[]).map(p=>({...p}));
+      if(t.dataset.a==='ft-add')list.push({id:'p'+Math.random().toString(36).slice(2,8),name:'',parent:null});
+      else{const [gone]=list.splice(+t.dataset.i,1);list=list.map(p=>p.parent===gone.id?{...p,parent:gone.parent??null}:p)}
+      answer(q,list);if(t.dataset.a==='ft-add')pane().querySelector('.cp-q-card[data-qid="'+q.id+'"] .cp-q-acts li:last-child input')?.focus();return}
     const bid=t.closest('.cp-wb')?.dataset.b;
     if(q.kind==='wordbox'&&bid&&q.open){
       if(t.dataset.a==='wbslot'){S.wbPart[q.id+bid]=+t.dataset.i;renderStudentCard(q);pane().querySelector('.cp-q-card[data-qid="'+q.id+'"] .cp-wb[data-b="'+bid+'"] .cp-wb-tiles button')?.focus();return}
@@ -701,12 +738,17 @@
   function onPaneChange(event){
     const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
     if(q.kind==='who'&&t.type==='radio')answer(q,t.value);
+    if(q.kind==='family_tree'&&t.dataset.a==='ft-parent'){const list=(S.mine[q.id]||[]).map(p=>({...p}));list[+t.dataset.i].parent=t.value||null;answer(q,list);return}
+    // A name, once written: the other boxes' choices and the tree have it.
+    if(q.kind==='family_tree'&&t.dataset.a==='ft-name'){const p=(S.mine[q.id]||[])[+t.dataset.i];if(p)card.querySelectorAll('select[data-a="ft-parent"] option[value="'+p.id+'"]').forEach(o=>{o.textContent=p.name||'?'});return}
     if(q.kind==='match'&&t.dataset.a==='match'){const m={...(S.mine[q.id]||{})};if(t.value)m[t.dataset.w]=t.value;else delete m[t.dataset.w];answer(q,m)}
   }
   function onPaneInput(event){
     const t=event.target,card=t.closest('.cp-q-card'),q=S.questions.find(x=>x.id===card?.dataset.qid);if(!q)return;
     if(q.kind==='amdat'&&t.dataset.a==='acell'){const m={...(S.mine[q.id]||{})};if(t.value.trim())m[t.dataset.k]=t.value;else delete m[t.dataset.k];S.mine[q.id]=m;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:S.mine[q.id]}),500);return}
     if(q.kind==='teichen'&&t.dataset.a==='tline'){const m={...(S.mine[q.id]||{})};if(t.value.trim())m[t.dataset.i]=t.value;else delete m[t.dataset.i];S.mine[q.id]=m;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:S.mine[q.id]}),500);return}
+    if(q.kind==='timeline'&&t.dataset.a==='tl'){const list=(S.mine[q.id]||[]).map(e=>({...e}));if(!list[+t.dataset.i])return;list[+t.dataset.i][t.dataset.k]=t.value;later(q,list);const ol=card.querySelector('.cp-q-timeline');if(ol)ol.outerHTML=timelineHtml(list);return}
+    if(q.kind==='family_tree'&&t.dataset.a==='ft-name'){const list=(S.mine[q.id]||[]).map(p=>({...p}));if(!list[+t.dataset.i])return;list[+t.dataset.i].name=t.value;later(q,list);const tr=card.querySelector('.cp-q-tree');if(tr)tr.innerHTML=treeHtml(Q.buildTree(list));return}
     if(q.kind==='wordbox'&&(t.dataset.a==='wbmean'||t.dataset.a==='wbwhole')){const bid=t.closest('.cp-wb')?.dataset.b;wbChange(q,bid,box=>{if(t.dataset.a==='wbwhole')box.whole=t.value;else box.meanings[+t.dataset.i]=t.value},true);return}
     if(q.kind==='typed'&&t.dataset.a==='typed'){S.mine[q.id]=t.value;clearTimeout(sendTimers[q.id]);sendTimers[q.id]=setTimeout(()=>TX.send({type:'text-q-answer',lessonId:S.lessonId,qid:q.id,answer:t.value}),500)}
   }

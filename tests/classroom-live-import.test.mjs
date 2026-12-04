@@ -149,3 +149,11 @@ test("Trope becomes the Classroom's Marking trope, at the same level", () => {
   const g = gradeItem(items[0], {stops: ["2:3", "3:2"], groups: items[0].key.groups});
   assert.equal(g.earned, g.possible);
 });
+
+test("Timeline and Family tree become the Classroom's, with the same relationships to check", () => {
+  const {items} = liveToItems({lesson, text: shemos4, questions: [{id: "a", kind: "timeline", prompt: "When?", key: ""}, {id: "b", kind: "family_tree", prompt: "Tree", key: [{child: "Moshe", parent: "Amram"}]}]});
+  assert.deepEqual(items.map(i => i.type), ["timeline", "family_tree"]);
+  assert.deepEqual(items[1].key.relations, [{child: "Moshe", parent: "Amram"}]);
+  const g = gradeItem(items[1], {people: [{id: "a", name: "Amram", parent: null}, {id: "m", name: "Moshe", parent: "a"}]});
+  assert.equal(g.earned, 1);
+});

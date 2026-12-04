@@ -6,6 +6,8 @@
    - flow:   shakla v'tarya (Gemara): students mark each part of the sugya with its Gemara Brura shape.
    - trope:  (Chumash) each student connects the words that go together and marks the stops; the answer comes from
              the trope marks (as the Classroom's "Marking trope"), at the level the teacher picks.
+   - timeline: each student adds the events (date or year, what happened, a picture); the teacher marks it.
+   - family_tree: each student adds the people and who is whose child; the teacher's relationships (if any) are checked.
    - wordbox: the teacher taps words on the text and splits each into its parts; each student builds the parts from
              letter tiles and writes what each part, and the whole word, means. The teacher marks them.
    The teacher's screen is authoritative: everything a student sends is checked here before it is kept. */
@@ -15,7 +17,7 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope'};
+  const KINDS={select:'Select the words',who:'Who said it to whom',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort into columns',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordboxes',trope:'Trope',timeline:'Timeline',family_tree:'Family tree'};
   // Amdat (Mishnayos), as in the Classroom app: אומר (the row's name) · מקרה · דין · טעם.
   const AMDAT_COLS=[{id:'omer',he:'אומר',en:'Who says it'},{id:'mikre',he:'מקרה',en:'Case'},{id:'din',he:'דין',en:'Ruling'},{id:'taam',he:'טעם',en:'Reason'}];
   // The Gemara Brura legend, as in the Classroom app's Gemara flowchart (its shapes, colors and Hebrew names).
@@ -42,9 +44,9 @@
   const COLORS=['#1d4ed8','#c2410c','#15803d','#7e22ce','#be123c','#0e7490','#a16207','#4338ca'];
   const LAYOUTS={side:'Beside the text',below:'Below the text'};
   const MARKS={right:'Right',half:'Partly right',wrong:'Not right'};
-  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14,groups:120};
+  const LIMITS={questions:30,prompt:240,choice:80,typed:600,words:300,spans:40,name:30,events:12,columns:4,items:16,item:80,column:30,lines:80,line:200,rows:6,cell:200,pairs:8,boxes:6,parts:5,part:12,meaning:40,whole:80,tiles:14,groups:120,events:12,date:20,event:120,picture:8,people:20,person:30,relations:12};
   // Kinds the teacher marks by hand (right, partly right, not right): a typed answer, and a teichen.
-  const MARKED_KINDS=['typed','teichen','amdat','wordbox'];
+  const MARKED_KINDS=['typed','teichen','amdat','wordbox','timeline','family_tree'];
   const cleanRows=rows=>(Array.isArray(rows)?rows:[]).map(r=>line(r,LIMITS.name)).filter(Boolean).slice(0,LIMITS.rows);
   // A boy's amdat: {"row.col": text} for the columns he writes (1 מקרה, 2 דין, 3 טעם).
   function cleanAmdat(answer,rows){const out={};if(!answer||typeof answer!=='object'||Array.isArray(answer))return out;for(const [k,v] of Object.entries(answer)){const m=/^(\d)\.([123])$/.exec(k),t=line(v,LIMITS.cell);if(m&&+m[1]<(rows||[]).length&&t)out[k]=t}return out}
@@ -195,6 +197,44 @@
     const groups=key.groups.filter(g=>(answer?.groups||[]).some(a=>a.length===g.length&&a.every(id=>g.includes(id)))).length;
     return {stops:hits,extra,of:key.stops.length,groups,groupsOf:key.groups.length};
   }
+  // ---------- Timeline and Family tree (as the Classroom's, worktypes/activities.mjs) ----------
+  // A boy's timeline: [{date, text, picture}] (a picture is an emoji or two).
+  function cleanTimeline(list){
+    return (Array.isArray(list)?list:[]).slice(0,LIMITS.events).map(e=>({date:line(e?.date,LIMITS.date),text:line(e?.text,LIMITS.event),picture:line(e?.picture,LIMITS.picture)}));
+  }
+  // In date order (numbers or years first, then the rest), as the Classroom shows it.
+  function sortTimeline(events){
+    const n=d=>{const m=/-?\d+/.exec(String(d??''));return m?+m[0]:Infinity};
+    return (events||[]).slice().sort((a,b)=>n(a.date)-n(b.date)||String(a.date).localeCompare(String(b.date)));
+  }
+  // A boy's family tree: [{id, name, parent (another person's id, or null)}].
+  function cleanPeople(list){
+    const out=(Array.isArray(list)?list:[]).filter(p=>p&&/^p[a-z0-9]{1,8}$/.test(String(p.id))).slice(0,LIMITS.people).map(p=>({id:String(p.id),name:line(p.name,LIMITS.person),parent:p.parent==null?null:String(p.parent)}));
+    const ids=new Set(out.map(p=>p.id));
+    return out.filter((p,i)=>out.findIndex(x=>x.id===p.id)===i).map(p=>({...p,parent:ids.has(p.parent)&&p.parent!==p.id?p.parent:null}));
+  }
+  // The tree to draw: people with their children; a loop is broken at the first repeat.
+  function buildTree(people){
+    const by=new Map(),ids=new Set(people.map(p=>p.id));
+    for(const p of people){const k=p.parent&&ids.has(p.parent)&&p.parent!==p.id?p.parent:null;if(!by.has(k))by.set(k,[]);by.get(k).push(p)}
+    const seen=new Set(),walk=p=>{if(seen.has(p.id))return null;seen.add(p.id);return {...p,children:(by.get(p.id)||[]).map(walk).filter(Boolean)}};
+    const roots=(by.get(null)||[]).map(walk).filter(Boolean);
+    for(const p of people)if(!seen.has(p.id))roots.push(walk(p));
+    return roots.filter(Boolean);
+  }
+  // The teacher's relationships: "child → parent", one on each line (-> or => work too).
+  function parseRelations(text){
+    return String(text??'').split('\n').map(l=>l.split(/\s*(?:→|->|=>)\s*/)).filter(x=>x.length===2).map(([c,p])=>({child:line(c,LIMITS.person),parent:line(p,LIMITS.person)})).filter(r=>r.child&&r.parent).slice(0,LIMITS.relations);
+  }
+  const cleanRelations=list=>(Array.isArray(list)?list:[]).map(r=>({child:line(r?.child,LIMITS.person),parent:line(r?.parent,LIMITS.person)})).filter(r=>r.child&&r.parent).slice(0,LIMITS.relations);
+  const personName=s=>String(s??'').replace(/[\u0591-\u05C7]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  // How many of the teacher's relationships a boy's tree shows (names compared without nekudos, case or spaces).
+  function familyScore(q,people){
+    const by=Object.fromEntries((people||[]).map(p=>[p.id,p]));
+    const have=new Set((people||[]).filter(p=>p.parent&&by[p.parent]).map(p=>personName(p.name)+'<'+personName(by[p.parent].name)));
+    const key=q.key||[];
+    return {found:key.filter(r=>have.has(personName(r.child)+'<'+personName(r.parent))).length,of:key.length};
+  }
   function shuffled(list,rnd=Math.random){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
   // "Who said it, and to whom?" choices: the right one, the other way round, then other pairs (earlier questions, then
   // people who often speak in this kind of text). Four at most.
@@ -224,6 +264,8 @@
       words.forEach((w,i)=>{key[w.id]=opts[i].id});
       return {id,kind,prompt:prompt||'Match each word to its translation.',color,open:true,shown:false,words,options:shuffled(opts,rnd),key};
     }
+    if(kind==='timeline')return {id,kind,prompt:prompt||'Make a timeline: the date or year of each event, what happened, and a picture.',color,open:true,shown:false,key:''};
+    if(kind==='family_tree')return {id,kind,prompt:prompt||'Build the family tree.',color,open:true,shown:false,key:Array.isArray(data?.relations)?cleanRelations(data.relations):parseRelations(data?.relations)};
     if(kind==='trope'){
       // data.words: the text's words with their trope ({id, seg, text}); data.level: which stops (1–3).
       if(textKind!=='chumash')return null;
@@ -305,6 +347,8 @@
     if(q.kind==='amdat')return cleanAmdat(answer,q.rows);
     if(q.kind==='wordbox')return cleanWordboxes(answer,q.boxes);
     if(q.kind==='trope')return cleanTrope(answer,known);
+    if(q.kind==='timeline')return cleanTimeline(answer);
+    if(q.kind==='family_tree')return cleanPeople(answer);
     if(q.kind==='match')return cleanPlace(answer,q.words,(q.options||[]).map(o=>({id:o.id})));
     if(q.kind==='order')return cleanOrder(answer,q.items);
     if(q.kind==='sort')return cleanPlace(answer,q.items,q.columns);
@@ -372,6 +416,8 @@
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||'Match each word to its translation.',words,options,key})}
+      if(q.kind==='timeline'){base.prompt=base.prompt||'Make a timeline: the date or year of each event, what happened, and a picture.';base.key=''}
+      if(q.kind==='family_tree'){base.prompt=base.prompt||'Build the family tree.';base.key=cleanRelations(q.key)}
       if(q.kind==='trope'){const key=cleanTrope(q.key,known);if(textKind!=='chumash'||!key.stops.length)continue;Object.assign(base,{prompt:base.prompt||'Connect the words that go together, and mark the stops.',level:TROPE_LEVELS[q.level]?+q.level:2,key})}
       if(q.kind==='wordbox'){const boxes=cleanBoxes(q.boxes,known),key=cleanWbKey(q.key,boxes);if(!boxes.length||Object.keys(key).length!==boxes.length)continue;Object.assign(base,{prompt:base.prompt||'Break each word into its parts and write what each part means.',boxes,key})}
       if(q.kind==='amdat'){const rows=cleanRows(q.rows);if(!rows.length||textKind!=='mishna')continue;Object.assign(base,{prompt:base.prompt||'Fill in the amdat table.',rows,key:''})}
@@ -427,5 +473,5 @@
     }
     return out;
   }
-  return {TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

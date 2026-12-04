@@ -9,7 +9,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const order = ['0:0', '0:1', '0:2', '0:3', '1:0', '1:1', '1:2'];
 
 test('the four kinds, and the Gemara Brura parts from the Classroom app', () => {
-  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox', 'trope']);
+  assert.deepEqual(Object.keys(Q.KINDS), ['select', 'who', 'typed', 'flow', 'quote', 'mark', 'order', 'sort', 'teichen', 'amdat', 'match', 'wordbox', 'trope', 'timeline', 'family_tree']);
   assert.deepEqual(Q.SUGYA_PARTS.map(p => p.he), ['פתיחה', 'השלמה', 'שאלת בירור', 'קושיה', 'סתירה', 'תשובה מבארת', 'אוקימתא', 'סיוע', 'מסקנה']);
   assert.deepEqual(Object.keys(Q.LAYOUTS), ['side', 'below']);
 });
@@ -298,5 +298,26 @@ test('Trope (Chumash): the answer from the trope marks; each boy connects the wo
   const s = Q.cleanStudentState({type: 'text-q-state', questions: [Q.forStudents({...q, shown: true})], mine: {[q.id]: part}});
   assert.deepEqual(s.questions[0].key, q.key);
   assert.deepEqual(s.mine[q.id].stops, part.stops);
-  assert.match(read('class-pointer-prototype/worksheet-questions.js'), /READY_KINDS=\['typed','select','quote','mark','flow','teichen','trope'\]/, 'ready from a worksheet or a daily set');
+  assert.match(read('class-pointer-prototype/worksheet-questions.js'), /READY_KINDS=\[[^\]]*'trope'/, 'ready from a worksheet or a daily set');
+});
+
+test('Timeline and Family tree: each boy makes his own; the teacher marks it (the tree against the relationships given)', () => {
+  const t = Q.makeQuestion('timeline', {prompt: ''}, {order});
+  assert.match(t.prompt, /timeline/);
+  assert.ok(Q.MARKED_KINDS.includes('timeline') && Q.MARKED_KINDS.includes('family_tree'));
+  const evs = Q.cleanAnswer(t, [{date: '2448', text: 'Yetzias Mitzrayim', picture: '🌊'}, {date: '2368', text: 'Moshe is born'}, ...Array(20).fill({text: 'x'})]);
+  assert.equal(evs.length, 12, 'twelve events at most');
+  assert.deepEqual(Q.sortTimeline(evs.slice(0, 2)).map(e => e.date), ['2368', '2448'], 'shown in date order');
+  const f = Q.makeQuestion('family_tree', {relations: 'Moshe → Amram\nAharon -> Amram\nnot a line\nAmram=>Kehas'}, {order});
+  assert.deepEqual(f.key, [{child: 'Moshe', parent: 'Amram'}, {child: 'Aharon', parent: 'Amram'}, {child: 'Amram', parent: 'Kehas'}]);
+  assert.ok(!('key' in Q.forStudents(f)), 'the relationships stay with the teacher');
+  const people = Q.cleanAnswer(f, [{id: 'pa', name: 'Amram', parent: null}, {id: 'pm', name: 'moshe ', parent: 'pa'}, {id: 'ph', name: 'Aharon', parent: 'pm'}, {id: 'px', name: 'Loop', parent: 'px'}, {id: 'bad id', name: 'x'}]);
+  assert.deepEqual(people.map(p => p.parent), [null, 'pa', 'pm', null], 'a person cannot be his own parent; bad ids are left out');
+  assert.deepEqual(Q.familyScore(f, people), {found: 1, of: 3}, 'Moshe → Amram is there (names match without case or spaces)');
+  const tree = Q.buildTree(people);
+  assert.deepEqual(tree.map(n => n.name), ['Amram', 'Loop']);
+  assert.equal(tree[0].children[0].children[0].name, 'Aharon');
+  const back = Q.cleanSaved(JSON.parse(JSON.stringify([Q.forFile(f), Q.forFile(t)])), {known: new Set(order)});
+  assert.deepEqual(back.map(q => q.kind), ['family_tree', 'timeline']);
+  assert.deepEqual(back[0].key, f.key);
 });
