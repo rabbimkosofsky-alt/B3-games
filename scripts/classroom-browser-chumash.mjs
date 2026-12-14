@@ -231,7 +231,7 @@ const tk = await page.evaluate(async () => { const {data, ctx} = window.SchoolCl
   return {account: s.trope_marks, level: it?.config.level, stops: it?.key.stops.length}; });
 check(tk.account?.join() === "etnachta" && tk.level === "mine" && tk.stops > 0 && tk.stops <= 6, "My trope saved on the account; the key has only etnachta and sof pasuk stops: " + JSON.stringify(tk));
 const subtle = await page.evaluate(() => { const w = document.querySelector("#sheet .w.stop"); return w ? getComputedStyle(w, "::after").content : null; });
-check(subtle === '""' || subtle === "none" || subtle === "", "a stop is a small bar, not a big sign: " + subtle);
+check(/🛑/.test(subtle ?? ""), "a stop shows the stop sign: " + subtle);
 await page.screenshot({path: `${shots}/chumash-8-my-trope.png`});
 await page.click(".add-item [data-add=trope]"); await page.click(".pk-choose [data-pick-add]"); await page.waitForTimeout(400);
 check(await page.$eval(".items-editor .item:last-of-type [data-c=level]", s => s.value) === "mine", "a new trope question uses My trope");
