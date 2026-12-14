@@ -4,7 +4,7 @@
 // and for anyone who gives it later (item.verdicts). A question with no answer key yet waits for these marks.
 import {esc, $, $$, attempt, toast, statusChip, kindIcon} from "../ui.mjs";
 import {STATUS_LABELS} from "../model.mjs";
-import {TYPES, gradeAll, answerSig} from "../worktypes/core.mjs";
+import {TYPES, gradeAll, answerSig, questionTitle} from "../worktypes/core.mjs";
 import {wordList} from "../texts.mjs";
 import {answerSummary, answered} from "../marking.mjs";
 
@@ -39,7 +39,7 @@ export default async function mark(ctx, root) {
         const possible = gradeAll([item], {}, {}).possible;
         return `<section class="card mark-q" data-item="${esc(item.id)}">
           <header class="row wrap"><span class="num">${i + 1}</span>${kindIcon(item.type)}
-            <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong><small class="muted">${esc(TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div></header>
+            <div class="grow"><strong>${esc(item.prompt || questionTitle(item))}</strong><small class="muted">${esc(item.prompt ? questionTitle(item) : TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div></header>
           ${rows.length ? `<div class="table-wrap"><table class="mark-table"><thead><tr><th scope="col">Student</th><th scope="col">Answer</th><th scope="col">Points</th><th scope="col"><span class="sr">Full or none</span></th></tr></thead><tbody>
             ${answerGroups(item, rows, grades).map((grp, gi) => {
               const {g, sum, has, needs, people} = grp, key = `${item.id}#${gi}`; groupsByKey.set(key, grp);

@@ -29,9 +29,10 @@ await page.waitForFunction(() => document.querySelectorAll("dialog [data-grid] .
 await page.click("dialog button[value=ok]"); await page.waitForSelector("#sheet .text-page .w"); await page.waitForTimeout(800);
 await page.click(".add-item [data-add=select]"); await page.click(".pk-choose [data-pick-add]"); await page.waitForTimeout(400);
 await page.click(".add-item [data-add=wordbox]"); await page.waitForTimeout(300);
-await page.click(".items-editor [data-wb-later]"); await page.waitForTimeout(200);
-await page.click(".items-editor [data-wb-later]"); await page.waitForTimeout(300);
-check(await page.locator(".items-editor .wb-later").count() === 2, "two wordboxes whose words are chosen later");
+await page.click(".items-editor [data-wb-later]"); await page.waitForTimeout(300); // ＋ Another wordbox
+const titles = async () => page.$$eval(".items-editor [data-fold-title] strong", l => l.map(x => x.textContent.trim()));
+let tl = await titles();
+check(await page.locator(".items-editor .wb-later").count() === 2 && tl.filter(x => x === "Wordbox (word chosen later)").length === 2, "two wordbox questions whose words are chosen later: " + tl.join(" | "));
 await page.screenshot({path: `${shots}/later-1-teacher-blank.png`});
 await page.click("#assign"); await page.waitForSelector("#assign-form");
 await page.check("input[name=class][value=demo-gimmel]");
@@ -70,7 +71,7 @@ await page.screenshot({path: `${shots}/later-3-same-answers.png`, fullPage: true
 await page.locator(`${sel} tbody tr`).first().locator("[data-full]").click(); await page.waitForTimeout(1200);
 const totals = async () => Object.fromEntries(await page.$$eval(".mark-totals tbody tr", r => r.map(x => [x.querySelector("th").textContent.trim(), x.querySelectorAll("td")[1].textContent.trim()])));
 let tt = await totals();
-check(/^1 \/ 2/.test(tt["Gimmel Student 1"] ?? "") && /^1 \/ 2/.test(tt["Gimmel Student 2"] ?? "") && /^0 \/ 2/.test(tt["Gimmel Student 3"] ?? ""), "one ✓ marks both boys with that answer, not the other: " + JSON.stringify(tt));
+check(/^1 \/ 3/.test(tt["Gimmel Student 1"] ?? "") && /^1 \/ 3/.test(tt["Gimmel Student 2"] ?? "") && /^0 \/ 3/.test(tt["Gimmel Student 3"] ?? ""), "one ✓ marks both boys with that answer, not the other: " + JSON.stringify(tt));
 check(await page.locator(`${sel} tbody tr:has(.same-chip) .chip.warn`).count() === 0 && await page.locator(`${sel} tbody tr:not(:has(.same-chip)) .chip.warn`).count() === 1,"their row is no longer 'to check'; the other answer still is");
 
 // 4. A boy who gives the same answer later gets the same mark by himself.
@@ -87,7 +88,7 @@ await page.evaluate(async ({sel, title}) => {
 await openMark();
 const first = (await page.textContent(`${sel} tbody tr:has(.same-chip)`)).replace(/\s+/g, " ");
 tt = await totals();
-check(/3 the same/.test(first) && /^1 \/ 2/.test(tt["Gimmel Student 4"] ?? ""), "boy 4 gave the same answer later: marked too: " + JSON.stringify(tt["Gimmel Student 4"]));
+check(/3 the same/.test(first) && /^1 \/ 3/.test(tt["Gimmel Student 4"] ?? ""), "boy 4 gave the same answer later: marked too: " + JSON.stringify(tt["Gimmel Student 4"]));
 
 // 5. In class: the teacher taps a word for the first wordbox; boy 1's page shows it at once.
 const boy = await context.newPage(); boy.on("pageerror", e => errors.push("boy: " + e.message));
@@ -95,14 +96,30 @@ await as(boy, "student-gimmel-01", "#/home");
 await boy.click(`.recent:has-text('${TITLE}')`); await boy.waitForSelector("#sheet .text-page .w"); await boy.waitForTimeout(900);
 await as(page, "teacher-a", `#/make/${ids.id}`);
 await page.waitForSelector("#sheet .text-page .w"); await page.waitForTimeout(800);
-const wbCard = page.locator(".items-editor .item:has(.kind-icon)").filter({hasText: "Wordbox"}).first();
+if (await page.locator(".q-group-head:not(.open) [data-group-fold]").count()) await page.locator(".q-group-head:not(.open) [data-group-fold]").first().click();
+const wbCard = page.locator(".items-editor .item").filter({hasText: "Wordbox (word chosen later)"}).first();
 if (!(await wbCard.locator("[data-cat=pick]").count())) await wbCard.locator("[data-fold]").first().click();
 await page.locator(".items-editor [data-cat=pick]").click();
+const word = await page.locator("#sheet .w[data-w]").nth(3).textContent();
 await page.locator("#sheet .w[data-w]").nth(3).click(); await page.waitForTimeout(1500);
-check(await page.locator(".items-editor .wb-key").count() === 1 && await page.locator(".items-editor .wb-later").count() === 1, "the teacher taps a word: one wordbox, one still to choose");
+tl = await titles();
+check(tl.some(x => x.startsWith("Wordbox: ")) && tl.filter(x => x === "Wordbox (word chosen later)").length === 1, "the teacher taps a word: it becomes the question: " + tl.join(" | "));
 await boy.waitForFunction(() => document.querySelectorAll(".wb-card:not(.wb-card-later)").length === 1, null, {timeout: 6000}).catch(() => {});
 check(await boy.locator(".wb-card:not(.wb-card-later)").count() === 1 && await boy.locator(".wb-card-later").count() === 1, "boy 1's page shows the new wordbox at once (one more still to come)");
+const boyTitles = await boy.$$eval(".items .item header strong", l => l.map(x => x.textContent.trim()));
+check(boyTitles.some(x => x.startsWith("Wordbox: ")) && boyTitles.includes("Wordbox (word chosen later)"), "the boy sees it as its own question: " + boyTitles.join(" | "));
 await boy.screenshot({path: `${shots}/later-4-boy-wordbox-arrives.png`});
+// More words: the next fills the wordbox still to choose, the one after makes a new wordbox question; a chosen word
+// tapped again is taken off (its question waits for a word again).
+await page.locator("#sheet .w[data-w]").nth(5).click(); await page.waitForTimeout(700);
+await page.locator("#sheet .w[data-w]").nth(7).click(); await page.waitForTimeout(700);
+tl = await titles();
+const wbs = tl.filter(x => x.startsWith("Wordbox"));
+check(wbs.length === 3 && wbs.every(x => x.startsWith("Wordbox: ")), "two more words: the empty one is filled, then a new wordbox question: " + wbs.join(" | "));
+await page.screenshot({path: `${shots}/later-5-teacher-wordbox-questions.png`});
+await page.locator("#sheet .w[data-w]").nth(7).click(); await page.waitForTimeout(700);
+tl = await titles();
+check(tl.filter(x => x.startsWith("Wordbox: ")).length === 2 && tl.includes("Wordbox (word chosen later)"), "the word tapped again is taken off: " + tl.filter(x => x.startsWith("Wordbox")).join(" | "));
 
 console.log(errors.length ? "page errors: " + errors.join(" | ") : "no page errors");
 console.log(failed ? `${failed} FAILED` : "all passed");

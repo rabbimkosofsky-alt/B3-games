@@ -6,7 +6,7 @@ import {wordList, words, joinWords, splitDibur, itemSegs, segsLabel, pasukGate} 
 import {answered} from "../marking.mjs";
 import {wordsMarkup} from "../text-view.mjs";
 import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, optionalCat, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
-  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList} from "./core.mjs";
+  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList, questionTitle} from "./core.mjs";
 
 // ---------- tagging session: one item at a time paints spans on a word container ----------
 // style: box | highlight | circle. cats: [{id, label, color, badge?}]. get() -> {spans, stops?}; set(next) saves.
@@ -229,7 +229,7 @@ const VIEW = {
         ${keyBox ? `<p class="key" dir="rtl">${esc(keyBox.parts.join(" | "))} — ${esc(keyBox.meanings.join(" | "))} — ${esc(keyBox.whole)}</p>` : ""}
       </div>`;
     };
-    const later = Array.from({length: +item.config?.later || 0}, () => `<div class="wb-card wb-card-later"><span class="wb-card-word" aria-hidden="true">?</span><span class="wb-card-state">Your teacher will choose this word.</span></div>`).join("");
+    const later = Array.from({length: Math.max(+item.config?.later || 0, boxes.length ? 0 : 1)}, () => `<div class="wb-card wb-card-later"><span class="wb-card-word" aria-hidden="true">?</span><span class="wb-card-state">Your teacher will choose this word.</span></div>`).join("");
     const html = () => boxes.map(cardHtml).join("") + later;
     return {html: `<p class="muted small">Open a wordbox: tap a box in the second row, then tap letters to put them in it. Tap a letter in a box to take it out.</p><div class="wordboxes">${html()}</div><div class="wb-layer"></div>`, mount(el) {
       const wrap = el.querySelector(".wordboxes"), layer = el.querySelector(".wb-layer");
@@ -321,7 +321,7 @@ workSections.push({id: "items", order: 10, async render(state) {
     const g = reviewing ? gradeItem(item, state.answers[item.id] ?? {}) : grade?.items?.find(x => x.id === item.id);
     const showScore = g && (reviewing || state.submission.status === "returned_marked");
     return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span>${kindIcon(item.type)}
-      <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong>${item.prompt || itemSegs(item) ? `<small>${esc([item.prompt ? TYPES[item.type]?.label : "", segsLabel(itemSegs(item), state.content?.text)].filter(Boolean).join(" · "))}</small>` : ""}</div>
+      <div class="grow"><strong>${esc(item.prompt || questionTitle(item))}</strong>${item.prompt || itemSegs(item) ? `<small>${esc([item.prompt ? questionTitle(item) : "", segsLabel(itemSegs(item), state.content?.text)].filter(Boolean).join(" · "))}</small>` : ""}</div>
       ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}</header>
       <div class="item-body"></div><p class="locked-note" hidden></p></article>`;
   }).join("")}`;
@@ -419,8 +419,12 @@ const EDIT = {
       <button type="button" class="btn ghost small" data-addrow>＋ Add row</button>`};
   },
   wordbox(item) {
-    return {html: `<button type="button" class="btn small cat-chip" data-cat="pick" style="--c:#0f766e">Choose words in the text</button><p class="muted small">Tap words in the text to add or remove wordboxes. The parts and meanings are a suggestion (placeholder for the AI guess); check and fix them.</p>
-      ${(item.key.boxes ?? []).map((b, bi) => { const cfg = item.config.words.find(w => w.word === b.word) ?? {};
+    const boxes = item.key.boxes ?? [], older = boxes.length > 1 || +item.config.later > 0;
+    // Each word is its own wordbox question. (Older questions with several words keep them together.)
+    return {html: `${!older && !boxes.length ? `<div class="wb-later"><span class="wb-later-box" aria-hidden="true">?</span><span class="grow"><b>The word is chosen later.</b> Now or in class: tap “Choose the word”, then a word in the text. Until then the boys see “Your teacher will choose this word.”</span></div>` : ""}
+      <div class="row wrap"><button type="button" class="btn small cat-chip" data-cat="pick" style="--c:#0f766e">${older ? "Choose words in the text" : boxes.length ? "Choose the words in the text" : "Choose the word in the text"}</button></div>
+      <p class="muted small">${older ? "Tap words in the text to add or remove wordboxes." : "Tap a word: it becomes this wordbox question. Tap more words for more wordbox questions, one for each word. Tap a chosen word again to take it off."} The parts and meanings are a suggestion; check and fix them.</p>
+      ${boxes.map((b, bi) => { const cfg = item.config.words.find(w => w.word === b.word) ?? {};
         // The wordbox itself, filled in with the answer: the word, its parts (tap between two letters to split, ⊕ to join),
         // the meaning under each part, the meaning of the whole word.
         const parts = wbParts(b), cut = []; let n = 0; for (const p of parts) { n += p.length; cut.push(n); }
@@ -432,7 +436,7 @@ const EDIT = {
           <div class="wb-row wb-4"><input data-b="${bi}:whole" dir="auto" value="${esc(b.whole ?? "")}" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word"></div>
           <div class="wb-key-foot"><span class="muted small">Tap between two letters to split a part, ⊕ to join two parts.</span><label class="small">Extra letters <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div></div>`; }).join("")}
       ${Array.from({length: +item.config.later || 0}, (_, i) => `<div class="wb-later"><span class="wb-later-box" aria-hidden="true">?</span><span class="grow">Wordbox ${(item.key.boxes ?? []).length + i + 1}: <b>the word is chosen later</b>. Open this assignment in class and tap a word in the text.</span><button type="button" class="btn ghost small" data-wb-later-del aria-label="Remove this space">✕</button></div>`).join("")}
-      <button type="button" class="btn ghost small" data-wb-later>＋ A wordbox whose word I choose later</button>`};
+      <button type="button" class="btn ghost small" data-wb-later>${older ? "＋ A wordbox whose word I choose later" : "＋ Another wordbox (choose its word now or in class)"}</button>`};
   },
   rashi(item, st) {
     const list = rashiItems(st);
@@ -472,6 +476,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
   // Finished questions fold to one line (tap to open and edit), so the next one is easy to reach.
   const folded = new Set((a().items ?? []).map(i => i.id));
   const summary = item => {
+    if (item.type === "wordbox" && !item.prompt?.trim()) { const b = item.key?.boxes?.[0]; return b ? (b.whole ? `means “${esc(b.whole)}”` : `<span class="muted">${(item.key.boxes.length > 1 ? item.key.boxes.length + " words" : "The parts are set")}</span>`) : `<span class="muted">Tap a word in the text, now or in class</span>`; }
     const t = item.prompt?.trim() || (item.type === "select" ? item.config?.questions?.map(q => q.prompt).filter(Boolean).join(" · ") : "") || "";
     return t ? esc(t.length > 90 ? t.slice(0, 90) + "…" : t) : `<span class="muted">No question written yet</span>`;
   };
@@ -498,10 +503,10 @@ builderSections.push({id: "items", order: 10, async render(state) {
         const f = state.editable && folded.has(item.id); return head + `<article class="item card${f ? " folded" : ""}${grouped ? " in-group" : ""}" data-item="${esc(item.id)}"><header>
         <button type="button" class="fold" data-fold aria-expanded="${!f}" aria-label="${f ? "Open" : "Fold"} question ${i + 1}">${f ? "▸" : "▾"}</button>
         <span class="num">${i + 1}</span>${kindIcon(item.type)}
-        <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${itemSegs(item) ? `<small class="seg-label">${esc(segsLabel(itemSegs(item), t))}</small>` : ""}${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
+        <span class="grow" data-fold-title><strong>${esc(questionTitle(item))}</strong>${itemSegs(item) ? `<small class="seg-label">${esc(segsLabel(itemSegs(item), t))}</small>` : ""}${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
         ${f ? `<button type="button" class="btn ghost small" data-fold>Edit</button>` : `<button type="button" class="btn ghost small" data-move="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn ghost small" data-move="1" aria-label="Move down" ${i < items.length - 1 ? "" : "disabled"}>↓</button>`}
         <button type="button" class="btn ghost small" data-del aria-label="Delete" title="Delete">${ICONS.trash}</button></header>
-        ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label>${hasText && t ? segPicker(item, t, c) : ""}<div class="item-edit"></div>
+        ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label>${hasText && t && item.type !== "wordbox" ? segPicker(item, t, c) : ""}<div class="item-edit"></div>
           <div class="row end"><button type="button" class="btn small" data-fold>✓ Done with this question</button></div>` : `<p>${esc(item.prompt ?? "")}</p>`}</article>`; }).join("")}
       ${state.editable ? addGrid(hasText, t, c) : ""}`;
     if (!state.editable) return;
@@ -553,6 +558,20 @@ builderSections.push({id: "items", order: 10, async render(state) {
     const mine = new Set(itemSegs(item) ?? []), segs = []; for (let i = c.from; i <= c.to; i++) segs.push(i);
     return `<div class="seg-picker"><span class="muted small">For pesukim</span>${segs.map(i => `<button type="button" class="pk small${mine.has(i) ? " on" : ""}" data-item-seg="${i}" aria-pressed="${mine.has(i)}" title="pasuk ${esc(t.segments[i].n)}">${esc(t.segments[i].n)}</button>`).join("")}<span class="muted small">${mine.size ? "" : "all"}</span></div>`;
   }
+  // Wordbox questions made together are a group: their words are tapped in the text, one word for each question.
+  const wbGroup = item => { const items = a().items ?? []; return item.group ? items.filter(q => q.type === "wordbox" && q.group === item.group) : [item]; };
+  function wbQuestion(after) {
+    after.group ??= "g" + newId();
+    const items = a().items, last = items.lastIndexOf(wbGroup(after).at(-1));
+    const q = {id: "i" + newId(), type: "wordbox", prompt: "", ...DEFAULTS.wordbox(state), group: after.group};
+    items.splice(last + 1, 0, q); return q;
+  }
+  function wbSetWord(q, id, text) {
+    if (!id) { q.key.boxes = []; q.config.words = []; delete q.segs; return; }
+    const clean = text.replace(/[֑-֯׃]/g, ""), sug = suggestWordbox(text);
+    q.key.boxes = [{word: id, text: clean, ...sug}]; q.config.words = [{word: id, text: clean, count: sug.parts.length, extra: 3}]; q.config.later = 0;
+    q.segs = [+String(id).split(":")[0]]; // its pasuk (one pasuk at a time opens it with its pasuk)
+  }
   function addItems(type, segsList) {
     for (const it of a().items ?? []) folded.add(it.id);
     // The groups already there fold up; the new one stays open.
@@ -562,6 +581,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     a().items = [...(a().items ?? []), ...made];
     if (made.length > 1) for (const it of made.slice(0, -1)) folded.add(it.id);
     save(); redraw(); el.querySelector(".item:last-of-type")?.scrollIntoView({block: "nearest"});
+    if (type === "wordbox" && made.length === 1) el.querySelector(`[data-item="${CSS.escape(made[0].id)}"] [data-cat=pick]`)?.click();
   }
   const itemOf = node => a().items.find(i => i.id === node.closest("[data-item]")?.dataset.item);
   const save = () => { for (const it of a().items ?? []) for (const h of syncHooks) h(it, state); state.update({items: a().items}); };
@@ -639,7 +659,10 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (wc) { const [bi, at] = (wc.dataset.wsplit ?? wc.dataset.wjoin).split(":").map(Number), b = item.key.boxes[bi];
       wbToggleCut(b, at); const w = item.config.words.find(x => x.word === b.word); if (w) w.count = b.parts.length;
       save(); redraw(); return; }
-    if (e.target.closest("[data-wb-later]")) { item.config.later = (+item.config.later || 0) + 1; save(); redraw(); return; }
+    if (e.target.closest("[data-wb-later]")) {
+      if ((item.key.boxes ?? []).length > 1 || +item.config.later > 0) { item.config.later = (+item.config.later || 0) + 1; save(); redraw(); return; }
+      wbQuestion(item); save(); redraw(); return;
+    }
     if (e.target.closest("[data-wb-later-del]")) { item.config.later = Math.max(0, (+item.config.later || 0) - 1); save(); redraw(); return; }
     const db = e.target.closest("[data-delbox]");
     if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
@@ -674,6 +697,17 @@ builderSections.push({id: "items", order: 10, async render(state) {
         // Wordbox: tap words to add or remove a box.
         const s = startSession({container: textPage(state), style: "box", cats: [{id: "pick", color: "#0f766e"}], get: () => ({spans: item.config.words.map(w => ({cat: "pick", words: [w.word]}))}), set: () => {}});
         s.setCat("pick");
+        const older = item.key.boxes.length > 1 || +item.config.later > 0;
+        if (!older) {
+          s.get = () => ({spans: wbGroup(item).flatMap(q => q.config.words.map(w => ({cat: "pick", words: [w.word]})))});
+          s.onPick = (id, text) => {
+            const group = wbGroup(item), has = group.find(q => q.key.boxes.some(b => b.word === id));
+            if (has) wbSetWord(has, null);
+            else wbSetWord((item.key.boxes.length ? group.find(q => !q.key.boxes.length) : item) ?? wbQuestion(item), id, text);
+            save(); draw(); s.render(); el.querySelector(`[data-item="${CSS.escape(item.id)}"] [data-cat=pick]`)?.classList.add("on");
+          };
+          s.render(); chip.classList.add("on"); return;
+        }
         s.onPick = (id, text) => {
           const k = item.key.boxes.findIndex(b => b.word === id);
           if (k >= 0) { item.key.boxes.splice(k, 1); item.config.words = item.config.words.filter(w => w.word !== id); }

@@ -219,6 +219,17 @@ function sum(parts) {
   return {earned: parts.reduce((t, p) => t + p.earned, 0), possible: parts.reduce((t, p) => t + p.possible, 0), review: parts.some(p => p.review), parts};
 }
 
+// A question's name: its kind, or for a wordbox its word ("Wordbox: וַיֹּאמֶר"; no word yet: chosen later).
+export function questionTitle(item) {
+  if (item?.type === "wordbox") {
+    // The words are in the config (students' copies have no key).
+    const boxes = item.config?.words?.length ? item.config.words : item.key?.boxes ?? [];
+    if (boxes.length === 1) return `Wordbox: ${boxes[0].text}`;
+    if (!boxes.length) return "Wordbox (word chosen later)";
+  }
+  return TYPES[item?.type]?.label ?? item?.type ?? "";
+}
+
 // One answer's fingerprint: two students with the same answer get the same string (words in any order, typed text
 // without extra spaces, any letter case). The teacher's mark for an answer (item.verdicts[sig]) goes to all of them.
 export function answerSig(item, a) {
