@@ -46,7 +46,7 @@ check(/Use pesukim 1–4/.test(await page.textContent("dialog button[value=ok]")
 await page.click("dialog button[value=ok]");
 await page.waitForSelector("#sheet .text-page .w");
 await page.waitForTimeout(900);
-check(await page.locator("#sheet .text-page.look-chumash .ch-he .seg").count() === 4 && await page.locator("#sheet .ch-en .seg-en").count() === 4, "it looks like a Chumash: 4 pesukim run together, the translation beside them");
+check(await page.locator("#sheet .text-page.look-chumash .ch-he .seg").count() === 4 && await page.locator("#sheet .ch-en").count() === 0, "it looks like a Chumash: 4 pesukim run together, no translation by default");
 check(/Shemos 4 · pesukim 1–4/.test(await page.textContent("#src-tag")), "the top line shows the pesukim: " + (await page.textContent("#src-tag")).trim());
 check(await page.locator(".mat-rail #rail-pesukim").count() === 1 && await page.locator(".mat-rail #spot").count() === 1 && await page.locator(".mat-rail [data-fit]").count() === 1, "the material's buttons are in the rail beside it");
 await page.click("#save"); await page.waitForFunction(() => /Saved/.test(document.querySelector("#save-state")?.textContent));
@@ -102,11 +102,46 @@ const keys = await page.evaluate(async () => {
   return a ? a.items.map(i => (i.segs ?? []).join() + ":" + (i.key?.stops ?? []).map(w => w.split(":")[0]).join(",")) : ["not found among: " + list.map(r => r.assignment.title).join(" / ")];
 });
 check(keys.length === 2 && keys.every(k => { const [s, st] = k.split(":"); return st && st.split(",").every(x => x === s); }), "each key has stops only in its own pasuk: " + keys.join(" | "));
+// A wordbox: the teacher sees the real wordbox and edits the answer in it.
+await page.click(".add-item [data-add=wordbox]"); await page.waitForTimeout(300);
+const wbCard = page.locator(".items-editor .item").last();
+await wbCard.locator("[data-cat=pick]").click();
+await page.evaluate(() => { const ws = [...document.querySelectorAll('#sheet .w[data-w^="4:"]')]; (ws.find(w => w.textContent.trim().length > 4) ?? ws[1]).click(); });
+await page.waitForSelector(".items-editor .wb-key"); await page.waitForTimeout(300);
+const nParts = async () => page.locator(".items-editor .wb-key .wb-kslot").count();
+const p0 = await nParts();
+await page.locator(".items-editor .wb-key .wb-cut").first().click(); await page.waitForTimeout(300);
+const p1 = await nParts();
+await page.locator(".items-editor .wb-key .wb-join").first().click(); await page.waitForTimeout(300);
+const p2 = await nParts();
+check(p0 >= 1 && p1 === p0 + 1 && p2 === p0, `the wordbox shows its parts; split one (${p0} → ${p1}), join them back (${p2})`);
+await page.fill(".items-editor .wb-key .wb-3 input >> nth=0", "and");
+await page.fill(".items-editor .wb-key .wb-4 input", "and he said");
+await page.waitForTimeout(1200);
+const wbKey = await page.evaluate(async () => { const {data, ctx} = window.SchoolClassroom; const list = await data.library(ctx.viewer, {folderId: "all"});
+  const it = list.find(r => r.assignment.title.startsWith("Shemos 4 part 2")).assignment.items.find(i => i.type === "wordbox"); const b = it.key.boxes[0];
+  return {parts: b.parts.length, m0: b.meanings[0], whole: b.whole, count: it.config.words[0].count}; });
+check(wbKey.m0 === "and" && wbKey.whole === "and he said" && wbKey.parts === p0 && wbKey.count === p0, "the answer is saved from the wordbox: " + JSON.stringify(wbKey));
+await page.screenshot({path: `${shots}/chumash-3b-wordbox.png`});
+await wbCard.locator("[data-del]").click(); await page.waitForTimeout(300);
 // A typed question for the whole passage.
 await page.click(".add-item [data-add=typed]");
 await page.waitForTimeout(300);
 await page.fill(".items-editor .item:last-of-type [data-prompt]", "What sign did Hashem give with Moshe's hand?");
+// Adding the typed question folded the trope group to one line.
+check(await page.locator(".q-group-head:not(.open)").count() === 1 && await page.locator(".items-editor .item.in-group").count() === 0, "the two trope questions fold to one line: " + (await page.textContent(".q-group-head")).trim().replace(/\s+/g, " "));
+await page.click(".q-group-head [data-group-fold]");
+check(await page.locator(".items-editor .item.in-group").count() === 2, "tap the group: its two questions open");
+await page.click(".q-group-head [data-group-fold]");
+// The questions scroll on their own; the pesukim stay on screen.
+for (let i = 0; i < 4; i++) { await page.click(".add-item [data-add=typed]"); await page.waitForTimeout(150); }
+const sc = await page.evaluate(() => { const s = document.querySelector(".builder-side"); s.scrollTop = s.scrollHeight; window.scrollTo(0, 0);
+  const he = document.querySelector("#sheet .ch-he").getBoundingClientRect(); return {own: s.scrollHeight > s.clientHeight, scrolled: s.scrollTop > 0, pageTop: window.scrollY, textOn: he.top >= 0 && he.top < innerHeight}; });
+check(sc.own && sc.scrolled && sc.pageTop === 0 && sc.textOn, "the questions scroll on their own; the pesukim stay on screen " + JSON.stringify(sc));
 await shot("4-builder");
+// Remove the extra typed questions again.
+page.removeAllListeners("dialog"); page.on("dialog", d => d.accept());
+for (let i = 0; i < 4; i++) { await page.locator(".items-editor .item [data-del]").last().click(); await page.waitForTimeout(150); }
 
 // 6. Assign to the fictional Gimmel class.
 await page.click("#assign"); await page.waitForSelector("#assign-form");
@@ -134,6 +169,16 @@ await page.waitForTimeout(500);
 check(/on pasuk 6/.test(await page.textContent("[data-step-note]")), "after he marks pasuk 5, pasuk 6 opens: " + (await page.textContent("[data-step-note]")).trim());
 check(await page.locator(".items .item.locked").count() === 0 && await page.locator("#sheet .ch-he .seg.locked-seg").count() === 2, "the pasuk 6 question and pasuk 6 open; 7–8 stay closed");
 await page.screenshot({path: `${shots}/chumash-6-boy-pasuk6.png`});
+
+// 8. A teacher's own PDF (a fictional sample worksheet): upload it and put questions beside it.
+await as("teacher-a", "#/make?fresh=1");
+await page.setInputFiles("input[data-kind=pdf]", new URL("../classroom/samples/sample-worksheet.pdf", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+await page.waitForSelector("#sheet canvas.pdf-page"); await page.waitForTimeout(800);
+const pdfMain = await page.$$eval(".add-item > .qt-grid [data-add]", l => l.map(b => b.dataset.add));
+check(pdfMain.includes("typed") && pdfMain.includes("choice"), "upload a PDF: it shows, with question types for it: " + pdfMain.join(", "));
+await page.click(".add-item [data-add=typed]"); await page.waitForTimeout(300);
+await page.fill(".items-editor .item:last-of-type [data-prompt]", "Answer question 1 from the worksheet.");
+await shot("7-pdf");
 
 console.log(errors.length ? "page errors: " + errors.join(" | ") : "no page errors");
 console.log(failed ? `${failed} FAILED` : "all passed");

@@ -376,3 +376,29 @@ button.src-tag{cursor:pointer}button.src-tag:hover{background:#dcefe3}
 .pk-grid .pk.done{background:#f1f6f3;border-color:#dbe7df;color:var(--cp-sub)}
 .pk-grid .pk small{font:500 10px var(--cp-font)}
 .pk-grid .pk.anchor{box-shadow:0 0 0 3px #bcdcc8}
+
+/* 2026-12-14 b: questions added together fold up as a group; the questions scroll on their own beside the pesukim. */
+.q-group-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #e3ebe6;border-radius:16px;background:#f7faf8}
+.q-group-head [data-group-fold]{cursor:pointer;min-width:0}
+.q-group-head .fold{border:0;background:none;font-size:1rem;cursor:pointer;padding:4px;color:var(--cp-sub);min-width:28px}
+.q-group-head.open{border-bottom-left-radius:6px;border-bottom-right-radius:6px}
+.item.in-group{margin-left:14px;border-left:3px solid #bcdcc8!important}
+@media (min-width:901px){
+  .builder>.builder-side{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+}
+/* The wordbox in Make an assignment: the real wordbox, filled in with the answer, edited in place. */
+.wb-key{border:2px solid var(--cp-ink);border-radius:16px;margin-top:8px;min-width:0;width:100%;box-sizing:border-box}
+.wb-key .wb-row{justify-content:center;text-align:center;gap:8px;padding:8px}
+.wb-key .wb-1{font-size:2.2rem;line-height:1.2}
+.wb-key-head,.wb-key-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:#f7faf8}
+.wb-key-foot{flex-wrap:wrap;border-top:1px solid #cbd5e1}.wb-key-foot input{width:60px;min-height:30px;padding:2px 6px}
+.wb-key .wb-2{align-items:center;flex-wrap:wrap}
+.wb-kslot{cursor:default;border-style:solid;border-color:#9cc5ab;background:var(--cp-green-soft);min-height:52px;padding:0 6px;gap:0;flex:0 1 auto}
+.wb-kslot .tile{font:600 1.6rem "SBL Hebrew","Frank Ruhl Libre","Times New Roman",serif;background:none;border:0;padding:0 1px;min-height:0}
+.wb-cut{width:8px;margin:0 -1px;align-self:stretch;border:0;background:none;cursor:col-resize;position:relative;padding:0}
+.wb-cut:hover::after,.wb-cut:focus-visible::after{content:"";position:absolute;left:3px;top:6px;bottom:6px;border-left:2px dashed var(--cp-green-dark)}
+.wb-join{border:0;background:none;color:var(--cp-sub);font-size:1.1rem;cursor:pointer;padding:2px}.wb-join:hover{color:var(--cp-green-dark)}
+.wb-key .wb-3 input,.wb-key .wb-4 input{text-align:center}
+/* Make an assignment uses the whole screen: the extra room goes to the questions (left room for the drawing toolbar). */
+main:has(.builder){max-width:none;padding-left:max(2vw,84px)}
+@media (min-width:1401px){.builder{grid-template-columns:minmax(0,1fr) calc(clamp(380px,36vw,720px) * var(--qs,1))}}

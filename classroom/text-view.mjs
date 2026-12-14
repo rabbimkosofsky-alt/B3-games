@@ -186,7 +186,7 @@ export async function choosePesukim(state, prev = null) {
   const startBook = usable.find(b => startId && inBook(b, startId)) ?? usable[0];
   const groups = Object.entries(KIND_LABELS).map(([kind, label]) => [label, usable.filter(b => b.kind === kind)]).filter(([, bs]) => bs.length);
   const bookOpt = b => `<option value="${esc(b.key)}"${b === startBook ? " selected" : ""}>${esc(b.name)} · ${esc(b.he)}</option>`;
-  let t = null, sel = [0, 0], anchor = null, prog = null, loading = 0, trTouched = !!prev;
+  let t = null, sel = [0, 0], anchor = null, prog = null, loading = 0;
   const fd = await dialog({title: "Choose the pesukim", ok: "Use these pesukim",
     body: `<div class="pk-pick">
       <div class="row wrap pk-selects"><label>Sefer <select name="book">${groups.length > 1
@@ -198,7 +198,7 @@ export async function choosePesukim(state, prev = null) {
       <div class="pk-grid" data-grid role="group" aria-label="Pesukim"></div>
       <p class="muted small">Tap a pasuk to start, then tap the last one. Only these pesukim show in the assignment.</p>
       <div class="row wrap pk-range"><label>From <select name="from"></select></label><label>To <select name="to"></select></label></div>
-      <fieldset class="seg-pick"><legend>Translation</legend>${Object.entries(TRANSLATION_MODES).map(([k, v]) => `<label class="pill"><input type="radio" name="translation" value="${k}"${(prev ? textOptions(prev).translation : "shown") === k ? " checked" : ""}> ${esc(v)}</label>`).join("")}</fieldset>
+      <fieldset class="seg-pick"><legend>Translation</legend>${Object.entries(TRANSLATION_MODES).map(([k, v]) => `<label class="pill"><input type="radio" name="translation" value="${k}"${(prev ? textOptions(prev).translation : "hidden") === k ? " checked" : ""}> ${esc(v)}</label>`).join("")}</fieldset>
       <label class="pill" data-cmt-row hidden><input type="checkbox" name="show_cmt"${prev?.show_commentary ? " checked" : ""}> Show Rashi under the pesukim</label></div>`,
     onOpen(form) {
       const E = form.elements, ok = form.querySelector("button[value=ok]");
@@ -230,8 +230,6 @@ export async function choosePesukim(state, prev = null) {
           ? `You're up to <b>${esc(unit())} ${esc(t.segments[prog.next].n)}</b>. Your last assignment on this perek, “${esc(prog.last.title || "Untitled")}”${prog.last.draft ? " (a draft)" : ""}, has ${esc(rangeLabel(t, prog.last.source.from ?? 0, prog.last.source.to ?? n - 1))}.`
           : `Your assignments already cover this whole perek. The last one is “${esc(prog.last.title || "Untitled")}”.`;
         form.querySelector("[data-quick]").hidden = t.kind === "gemara";
-        // The translation: shown for Chumash, hidden for Mishnayos and Gemara (unless the teacher chose).
-        if (!trTouched) { const r = form.querySelector(`input[name=translation][value=${t.kind === "chumash" ? "shown" : "hidden"}]`); if (r) r.checked = true; }
         form.querySelector("[data-cmt-row]").hidden = !(t.kind === "chumash" && t.commentaries.some(c => c.name === "Rashi"));
         draw();
       };
@@ -249,7 +247,6 @@ export async function choosePesukim(state, prev = null) {
       E.book.addEventListener("change", fillChapters);
       E.chapter.addEventListener("change", fillTexts);
       E.text.addEventListener("change", loadText);
-      for (const r of form.querySelectorAll("input[name=translation]")) r.addEventListener("change", () => { trTouched = true; });
       E.from.addEventListener("change", () => { const a = +E.from.value; sel = [a, Math.max(a, sel[1])]; anchor = null; draw(); });
       E.to.addEventListener("change", () => { const b = +E.to.value; sel = [Math.min(sel[0], b), b]; anchor = null; draw(); });
       form.addEventListener("click", e => {
@@ -260,7 +257,7 @@ export async function choosePesukim(state, prev = null) {
       fillChapters();
     }});
   if (!fd || !t) return null;
-  const from = +fd.get("from"), to = Math.max(from, +fd.get("to")), translation = fd.get("translation") || "shown";
+  const from = +fd.get("from"), to = Math.max(from, +fd.get("to")), translation = fd.get("translation") || "hidden"; // hidden unless the teacher shows it
   const same = prev?.text_id === t.id;
   return {kind: "text", text_id: t.id, from, to, translation_id: same ? prev.translation_id ?? t.translations[0]?.id : t.translations[0]?.id,
     layout: same && prev.layout ? prev.layout : t.kind === "chumash" ? "chumash" : "column", translation, show_translation: translation === "shown",

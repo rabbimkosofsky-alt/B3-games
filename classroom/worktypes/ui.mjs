@@ -420,11 +420,16 @@ const EDIT = {
   wordbox(item) {
     return {html: `<button type="button" class="btn small cat-chip" data-cat="pick" style="--c:#0f766e">Choose words in the text</button><p class="muted small">Tap words in the text to add or remove wordboxes. The parts and meanings are a suggestion (placeholder for the AI guess); check and fix them.</p>
       ${(item.key.boxes ?? []).map((b, bi) => { const cfg = item.config.words.find(w => w.word === b.word) ?? {};
-        return `<div class="wb-edit card"><div class="row between"><strong dir="rtl" lang="he" class="he-word">${esc(b.text)}</strong>${b.suggested ? `<span class="chip warn">Suggested: check it</span>` : ""}<button type="button" class="btn ghost small" data-delbox="${bi}" aria-label="Remove">✕</button></div>
-          <label>Parts, right to left (comma) <input data-b="${bi}:parts" dir="rtl" value="${esc(b.parts.join(", "))}"></label>
-          <label>Meaning of each part (comma) <input data-b="${bi}:meanings" value="${esc(b.meanings.join(", "))}"></label>
-          <label>Meaning of the whole word <input data-b="${bi}:whole" value="${esc(b.whole ?? "")}"></label>
-          <label>Extra letters to choose from <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div>`; }).join("")}`};
+        // The wordbox itself, filled in with the answer: the word, its parts (tap between two letters to split, ⊕ to join),
+        // the meaning under each part, the meaning of the whole word.
+        const parts = wbParts(b), cut = []; let n = 0; for (const p of parts) { n += p.length; cut.push(n); }
+        return `<div class="wordbox wb-key" data-kbox="${bi}">
+          <div class="wb-key-head">${b.suggested ? `<span class="chip warn">Suggested: check it</span>` : `<span class="muted small">The answer</span>`}<button type="button" class="btn ghost small" data-delbox="${bi}" aria-label="Remove this wordbox" title="Remove this wordbox">✕</button></div>
+          <div class="wb-row wb-1" dir="rtl" lang="he">${esc(b.text)}</div>
+          <div class="wb-row wb-2" dir="rtl" lang="he">${parts.map((p, pi) => `${pi ? `<button type="button" class="wb-join" data-wjoin="${bi}:${cut[pi - 1]}" title="Join these two parts" aria-label="Join parts ${pi} and ${pi + 1}">⊕</button>` : ""}<span class="wb-slot wb-kslot">${p.map((g, gi) => `${gi ? `<button type="button" class="wb-cut" data-wsplit="${bi}:${(cut[pi - 1] ?? 0) + gi}" title="Split here" aria-label="Split before ${esc(g)}"></button>` : ""}<span class="tile">${esc(g)}</span>`).join("")}</span>`).join("")}</div>
+          <div class="wb-row wb-3" dir="rtl">${parts.map((_, pi) => `<input data-b="${bi}:meaning:${pi}" dir="auto" value="${esc(b.meanings[pi] ?? "")}" placeholder="meaning" aria-label="Meaning of part ${pi + 1}">`).join("")}</div>
+          <div class="wb-row wb-4"><input data-b="${bi}:whole" dir="auto" value="${esc(b.whole ?? "")}" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word"></div>
+          <div class="wb-key-foot"><span class="muted small">Tap between two letters to split a part, ⊕ to join two parts.</span><label class="small">Extra letters <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div></div>`; }).join("")}`};
   },
   rashi(item, st) {
     const list = rashiItems(st);
@@ -440,6 +445,22 @@ const EDIT = {
   }
 };
 
+// A wordbox answer's parts as letters (a letter with its nekudos is one). Parts that no longer add up to the word: one part.
+function wbParts(b) {
+  const g = graphemes(b.text), parts = (b.parts ?? []).map(p => graphemes(p));
+  if (!parts.length || parts.reduce((s, p) => s + p.length, 0) !== g.length) return [g];
+  let i = 0; return parts.map(p => { const out = g.slice(i, i + p.length); i += p.length; return out; });
+}
+// Split a part before letter `at` (or join the two parts that meet there). The meanings follow their parts.
+function wbToggleCut(b, at) {
+  const parts = wbParts(b), cuts = []; let n = 0; for (const p of parts.slice(0, -1)) { n += p.length; cuts.push(n); }
+  const meanings = parts.map((_, i) => b.meanings?.[i] ?? ""), j = cuts.indexOf(at);
+  if (j >= 0) { cuts.splice(j, 1); meanings.splice(j, 2, [meanings[j], meanings[j + 1]].filter(Boolean).join(" ")); }
+  else { const k = cuts.filter(c => c < at).length; cuts.push(at); cuts.sort((x, y) => x - y); meanings.splice(k + 1, 0, ""); }
+  const g = parts.flat(), edges = [0, ...cuts, g.length];
+  b.parts = edges.slice(1).map((e, i) => g.slice(edges[i], e).join("")); b.meanings = meanings; b.suggested = false;
+}
+
 builderSections.push({id: "items", order: 10, async render(state) {
   const el = document.createElement("section");
   el.className = "items-editor";
@@ -452,12 +473,26 @@ builderSections.push({id: "items", order: 10, async render(state) {
     return t ? esc(t.length > 90 ? t.slice(0, 90) + "…" : t) : `<span class="muted">No question written yet</span>`;
   };
   let picking = null; // {type, segs: Set, each} while the teacher chooses the pesukim for a new question
+  // Questions added together (one for each pasuk) are a group that folds to one line.
+  const groupKey = it => it.group ?? (itemSegs(it) ? "kind:" + it.type : null);
+  const foldedGroups = new Set();
+  const groupRuns = items => { const runs = []; for (let i = 0; i < items.length; i++) { const k = groupKey(items[i]), last = runs[runs.length - 1];
+    if (k && last && last.key === k && last.end === i - 1) last.end = i; else runs.push({key: k, start: i, end: i}); } return runs; };
+  for (const r of groupRuns(a().items ?? [])) if (r.end > r.start) foldedGroups.add(r.key);
   function draw() {
     const items = a().items ?? [], hasText = a().source?.kind === "text", c = state.content, t = c?.text;
     const count = state.root?.querySelector?.("#q-count");
     if (count) count.textContent = items.length ? `${items.length} question${items.length === 1 ? "" : "s"}` : "";
+    const runs = groupRuns(items), runOf = i => runs.find(r => i >= r.start && i <= r.end);
+    const groupHead = r => { const its = items.slice(r.start, r.end + 1), open = !foldedGroups.has(r.key), all = its.flatMap(it => itemSegs(it) ?? []);
+      return `<div class="q-group-head${open ? " open" : ""}" data-group="${esc(r.key)}"><button type="button" class="fold" data-group-fold aria-expanded="${open}" aria-label="${open ? "Fold" : "Open"} these ${its.length} questions">${open ? "▾" : "▸"}</button>
+        <span class="num">${r.start + 1}–${r.end + 1}</span>${kindIcon(its[0].type)}<span class="grow" data-group-fold><strong>${esc(TYPES[its[0].type]?.label ?? its[0].type)}</strong>
+        <small class="seg-label">${its.length} questions${all.length ? " · " + esc(segsLabel([...new Set(all)], t)) : ""}</small></span>
+        ${open ? "" : `<button type="button" class="btn ghost small" data-group-fold>Open</button>`}</div>`; };
     el.innerHTML = `
-      ${items.map((item, i) => { const f = state.editable && folded.has(item.id); return `<article class="item card${f ? " folded" : ""}" data-item="${esc(item.id)}"><header>
+      ${items.map((item, i) => { const r = runOf(i), grouped = r.end > r.start, head = grouped && i === r.start ? groupHead(r) : "";
+        if (grouped && foldedGroups.has(r.key) && state.editable) return head;
+        const f = state.editable && folded.has(item.id); return head + `<article class="item card${f ? " folded" : ""}${grouped ? " in-group" : ""}" data-item="${esc(item.id)}"><header>
         <button type="button" class="fold" data-fold aria-expanded="${!f}" aria-label="${f ? "Open" : "Fold"} question ${i + 1}">${f ? "▸" : "▾"}</button>
         <span class="num">${i + 1}</span>${kindIcon(item.type)}
         <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${itemSegs(item) ? `<small class="seg-label">${esc(segsLabel(itemSegs(item), t))}</small>` : ""}${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
@@ -469,7 +504,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (!state.editable) return;
     for (const item of items) {
       const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
-      if (folded.has(item.id)) continue;
+      if (!card || folded.has(item.id)) continue;
       const ed = (EDIT[item.type] ?? extraEditors[item.type])?.(item, state);
       if (!ed) continue;
       card.querySelector(".item-edit").innerHTML = ed.html;
@@ -496,7 +531,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     return `<div class="add-item card"><h3>Add a question</h3><div class="qt-grid">${main.map(tile).join("")}</div>
       ${more.length ? `<details class="more-types"${picking && more.includes(picking.type) ? " open" : ""}><summary>More types</summary><div class="qt-grid">${more.map(tile).join("")}</div></details>` : ""}
       ${picking && t ? pesukimChooser(t, c) : ""}
-      ${hasText ? "" : `<p class="muted small">Choose a Chumash text as the material for the questions on the words of the text.</p>`}</div>`;
+      ${hasText || a().source ? "" : `<p class="muted small">Choose a Chumash text as the material for the questions on the words of the text.</p>`}</div>`;
   }
   // "Which pesukim?" for a new question that is set by pesukim.
   function pesukimChooser(t, c) {
@@ -517,7 +552,10 @@ builderSections.push({id: "items", order: 10, async render(state) {
   }
   function addItems(type, segsList) {
     for (const it of a().items ?? []) folded.add(it.id);
-    const made = segsList.map(segs => ({id: "i" + newId(), type, prompt: "", ...(DEFAULTS[type] ?? extraDefaults[type])(state), ...(segs ? {segs} : {})}));
+    // The groups already there fold up; the new one stays open.
+    for (const r of groupRuns(a().items ?? [])) if (r.end > r.start) foldedGroups.add(r.key);
+    const group = segsList.length > 1 ? "g" + newId() : null;
+    const made = segsList.map(segs => ({id: "i" + newId(), type, prompt: "", ...(DEFAULTS[type] ?? extraDefaults[type])(state), ...(segs ? {segs} : {}), ...(group ? {group} : {})}));
     a().items = [...(a().items ?? []), ...made];
     if (made.length > 1) for (const it of made.slice(0, -1)) folded.add(it.id);
     save(); redraw(); el.querySelector(".item:last-of-type")?.scrollIntoView({block: "nearest"});
@@ -545,14 +583,18 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const [ri, ci] = (t.dataset.cell ?? t.dataset.kw).split(":").map(Number);
       item.key.cells[ri] ??= [{}, {}, {}, {}]; item.key.cells[ri][ci] = {...item.key.cells[ri][ci], [t.dataset.cell ? "text" : "keywords"]: t.value};
     } else if (t.dataset.b) {
-      const [bi, field] = t.dataset.b.split(":"), b = item.key.boxes[+bi];
-      if (field === "extra") { const w = item.config.words.find(x => x.word === b.word); if (w) w.extra = Math.max(0, Math.min(8, +t.value || 0)); }
+      const [bi, field, pi] = t.dataset.b.split(":"), b = item.key.boxes[+bi];
+      if (field === "meaning") { b.meanings = wbParts(b).map((_, i) => b.meanings?.[i] ?? ""); b.meanings[+pi] = t.value; b.suggested = false; }
+      else if (field === "extra") { const w = item.config.words.find(x => x.word === b.word); if (w) w.extra = Math.max(0, Math.min(8, +t.value || 0)); }
       else if (field === "whole") b.whole = t.value;
       else { b[field] = t.value.split(",").map(x => x.trim()).filter(Boolean); b.suggested = false; if (field === "parts") { const w = item.config.words.find(x => x.word === b.word); if (w) w.count = b.parts.length; } }
     } else return;
     save();
   });
   el.addEventListener("click", e => {
+    const gf = e.target.closest("[data-group-fold]");
+    if (gf) { const key = gf.closest("[data-group]").dataset.group; foldedGroups.has(key) ? foldedGroups.delete(key) : foldedGroups.add(key);
+      redraw(); el.querySelector(`[data-group="${CSS.escape(key)}"]`)?.scrollIntoView({block: "nearest"}); return; }
     const add = e.target.closest("[data-add]");
     if (add) {
       const type = add.dataset.add, c = state.content;
@@ -590,6 +632,10 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (e.target.closest("[data-addrow]")) { item.config.rows.push({label: ""}); item.key.cells.push([{}, {}, {}, {}]); save(); redraw(); return; }
     const dr = e.target.closest("[data-delrow]");
     if (dr) { item.config.rows.splice(+dr.dataset.delrow, 1); item.key.cells.splice(+dr.dataset.delrow, 1); save(); redraw(); return; }
+    const wc = e.target.closest("[data-wsplit], [data-wjoin]");
+    if (wc) { const [bi, at] = (wc.dataset.wsplit ?? wc.dataset.wjoin).split(":").map(Number), b = item.key.boxes[bi];
+      wbToggleCut(b, at); const w = item.config.words.find(x => x.word === b.word); if (w) w.count = b.parts.length;
+      save(); redraw(); return; }
     const db = e.target.closest("[data-delbox]");
     if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
     if (e.target.closest("[data-suggest-trope]")) {
