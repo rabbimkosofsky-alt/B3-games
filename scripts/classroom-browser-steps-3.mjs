@@ -9,6 +9,7 @@ export default async function workflowSteps(t, page) {
     await page.click("#instr-toggle");
     check(await page.inputValue("#token-value") === "10", "token value shown in the instructions panel");
     await page.click("#instr-done");
+    await page.click(".save-group summary"); // Save as template is in the Save menu
     await page.click("[data-action=save-template]");
     await page.fill("dialog input[name=name]", "Browser check template");
     await page.click("dialog button.primary");

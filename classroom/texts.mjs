@@ -3,6 +3,9 @@
 // Words are addressed as "segment:word" (both 0-based), e.g. "0:2" is the third word of the first pasuk.
 
 export const KIND_LABELS = {chumash: "Chumash", mishna: "Mishnayos", gemara: "Gemara"};
+// The kinds a teacher can choose for now. Mishnayos and Gemara are hidden while we focus on Chumash: add them back here.
+// (Assignments that already use them still open.)
+export const SHOWN_KINDS = ["chumash"];
 export const LICENSE_CHOICES = ["My own translation (school use)", "Public Domain", "CC-BY", "CC-BY-SA", "CC-BY-NC", "Used with permission", "Other (describe in source)"];
 
 // Words of a Hebrew text. Words joined by a maqaf (־) are two words (וַיְהִי־אוֹר is וַיְהִי־ and אוֹר): the maqaf stays on
@@ -61,7 +64,7 @@ export function rangeLabel(text, from, to) {
 // ---------- line by line ----------
 // How a text assignment is laid out: one column (default) or line by line; the translation shown, hidden, or as
 // blank lines the teacher fills in during the lesson. Older assignments only have show_translation.
-export const TEXT_LAYOUTS = {column: "One column", flow: "Paragraph (pesukim run together, like a printed page)", lines: "Line by line"};
+export const TEXT_LAYOUTS = {chumash: "Like a Chumash: the pesukim run together, the translation beside them", column: "One column", flow: "Paragraph (pesukim run together, like a printed page)", lines: "Line by line"};
 export const TRANSLATION_MODES = {shown: "Show the translation", hidden: "Hide the translation", fill: "Blank lines: I fill in the translation during the lesson"};
 export function textOptions(source = {}) {
   return {layout: TEXT_LAYOUTS[source.layout] ? source.layout : "column",
@@ -125,4 +128,47 @@ export function splitsFromLines(lines) {
   }
   for (const k of Object.keys(out)) out[k].sort((a, b) => a - b);
   return out;
+}
+
+// ---------- pesukim: where the teacher is up to, and one pasuk at a time ----------
+// The pesukim of one perek (text) that the teacher's assignments already have, drafts too, and the next one to do.
+// assignments: the teacher's library. Returns {done: [segment indices], next: index or null, last: the assignment that
+// reaches furthest (for "your last assignment had…")}.
+export function perekProgress(assignments, textId, count, exceptId = null) {
+  const done = new Set();
+  let last = null, lastTo = -1;
+  for (const a of assignments ?? []) {
+    const s = a?.source;
+    if (!s || s.kind !== "text" || s.text_id !== textId || (exceptId && a.id === exceptId)) continue;
+    const from = Math.max(0, +s.from || 0), to = Math.min(count - 1, s.to == null ? count - 1 : +s.to);
+    for (let i = from; i <= to; i++) done.add(i);
+    if (to > lastTo) { lastTo = to; last = a; }
+  }
+  const next = lastTo + 1 < count ? lastTo + 1 : null;
+  return {done: [...done].sort((x, y) => x - y), next, last};
+}
+// "Next 4": the range [from, to] of the next n pesukim (clipped to the perek).
+export const nextRange = (next, n, count) => [next, Math.min(count - 1, next + n - 1)];
+// An item's pesukim (segment indices), when the teacher set them for it; else null (the whole passage).
+export const itemSegs = item => Array.isArray(item?.segs) && item.segs.length ? item.segs : null;
+// "pasuk 6", "pesukim 6–7", "pesukim 6, 8".
+export function segsLabel(segs, text = null) {
+  if (!segs?.length) return "";
+  const n = i => text?.segments?.[i]?.n ?? i + 1;
+  const list = [...segs].sort((a, b) => a - b);
+  if (list.length === 1) return `pasuk ${n(list[0])}`;
+  const run = list.every((x, i) => !i || x === list[i - 1] + 1);
+  return `pesukim ${run ? `${n(list[0])}–${n(list.at(-1))}` : list.map(n).join(", ")}`;
+}
+// One pasuk at a time: what a student may work on. Items with pesukim open one pasuk at a time (the first pasuk that
+// still has an unanswered question); items without pesukim are always open. Returns {current, openTo, locked(item)}:
+// current = that pasuk (null when everything is open), openTo = the last pasuk of the text he may see.
+export function pasukGate(items, answers, isAnswered) {
+  let current = Infinity;
+  for (const it of items ?? []) { const segs = itemSegs(it); if (segs && !isAnswered(it, answers?.[it.id] ?? {})) current = Math.min(current, Math.min(...segs)); }
+  if (current === Infinity) return {current: null, openTo: Infinity, locked: () => false};
+  const locked = it => { const segs = itemSegs(it); return !!segs && Math.min(...segs) > current; };
+  let openTo = current;
+  for (const it of items ?? []) { const segs = itemSegs(it); if (segs && !locked(it)) openTo = Math.max(openTo, ...segs); }
+  return {current, openTo, locked};
 }

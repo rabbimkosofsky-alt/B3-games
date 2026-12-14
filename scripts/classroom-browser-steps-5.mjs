@@ -58,11 +58,11 @@ export default async function activitySteps(t, page) {
     await as(page, "teacher-a", "#/make?fresh=1");
     await page.fill("#title", "Browser check activities");
     await page.click("button.source[data-kind=none]");
-    await page.waitForSelector(".items-editor [data-add]");
-    await page.selectOption(".items-editor [data-add]", "sequence");
+    await page.waitForSelector(".items-editor [data-add=sequence]");
+    await t.addKind(page, "sequence");
     const seq = ".items-editor .item:last-of-type";
     for (let i = 0; i < 3; i++) await page.fill(`${seq} [data-f="text:${i}"]`, `Event ${i + 1}`);
-    await page.selectOption(".items-editor [data-add]", "categorizer");
+    await t.addKind(page, "categorizer");
     const cat = ".items-editor .item:last-of-type";
     await page.fill(`${cat} [data-f="col:0"]`, "Kosher"); await page.fill(`${cat} [data-f="col:1"]`, "Not kosher");
     await page.click(`${cat} [data-a=additem]`); await page.fill(`${cat} [data-f="item:0"]`, "cow");

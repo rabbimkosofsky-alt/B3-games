@@ -272,3 +272,107 @@ body #fttAnnotate .fa-tool[aria-pressed="true"] .fa-ico svg{color:#fff}
 .builder-side .item>header [data-fold-title] strong{font-size:15px}
 .builder-side .item .btn.small{min-height:32px;padding:4px 10px}
 .tokens-box svg.ln{width:17px;height:17px;color:#a16207;vertical-align:-3px}
+
+/* ---------- Make an assignment, 2026-12-14: one slim line on top, the material rail, Settings, the question grid ---------- */
+.builder{grid-template-columns:minmax(0,1fr) calc(380px * var(--qs,1))}
+.builder-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px 6px 14px;margin-bottom:14px;border-radius:14px}
+.builder-bar .bar-h1{margin:0;font-size:13px;font-weight:600;color:var(--cp-sub);white-space:nowrap}
+.builder-bar .bar-title{flex:1 1 220px;min-width:0;border:0;border-bottom:2px solid transparent;border-radius:0;padding:4px 2px;font:600 18px var(--cp-font);color:var(--cp-ink);background:transparent;min-height:0}
+.builder-bar .bar-title:focus{outline:none;border-bottom-color:var(--cp-green)}
+.builder-bar .bar-title:placeholder-shown{border-bottom:2px dashed #d6dfd9}
+.src-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:var(--cp-green-soft);color:var(--cp-green-dark);font:600 13px var(--cp-font);border:0;white-space:nowrap;max-width:100%}
+.src-tag svg{width:16px;height:16px}
+button.src-tag{cursor:pointer}button.src-tag:hover{background:#dcefe3}
+.bar-folder{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--cp-sub);flex-direction:row}
+.bar-folder select{min-height:32px;padding:2px 8px;font-size:13px;border-radius:10px;max-width:180px}
+.save-group{display:inline-flex;align-items:center;gap:2px}
+.save-group details.menu{position:relative}
+.save-group summary{list-style:none;cursor:pointer;padding:0 8px}.save-group summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:180px;border-radius:12px}
+.menu-pop .btn{justify-content:flex-start}
+.builder-bar .btn.small{min-height:34px}
+
+.builder-side .side-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.builder-side .side-head h2{margin:0;font-size:18px}
+.settings-btn{margin-left:auto;max-width:100%;display:inline-flex;align-items:center;gap:6px}
+.settings-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.settings-btn svg{width:17px;height:17px;flex:none}
+.instr-box .pill{align-items:flex-start;line-height:1.35}
+
+/* Choose the material: Chumash big and first, PDF next, the rest small in one row. */
+.builder-main>#material:has(.material-pick){background:none;border:0;box-shadow:none;padding:0}
+.material-pick{display:flex;flex-direction:column;gap:12px}
+.material-pick .source-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+#material .source.card.big{grid-column:span 4;flex-direction:row;align-items:center;gap:14px;padding:18px;background:var(--cp-green-soft);border-color:#bcdcc8}
+#material .source.card.big strong{font-size:18px}
+#material .source.card.mid{grid-column:span 2}
+#material .source.card.small{grid-column:span 2;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}
+#material .source.card.small small{display:none}
+#material .source.card.small>span[aria-hidden]{width:34px;height:34px;border-radius:10px}
+@media (max-width:700px){#material .source.card.big,#material .source.card.mid,#material .source.card.small{grid-column:span 6}}
+
+/* The material: its buttons in a rail beside it, the perek bar above it. */
+.material-body{display:flex;gap:10px;align-items:flex-start}
+.mat-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:18px;flex:none;position:sticky;top:8px}
+.mat-rail #fit-slot,.mat-rail .row{display:contents}
+.rail-btn{display:flex;flex-direction:column;align-items:center;gap:2px;width:58px;padding:7px 0;border:0;border-radius:12px;background:transparent;color:var(--cp-ink);font:500 11px var(--cp-font);cursor:pointer}
+.rail-btn svg{width:20px;height:20px;color:var(--cp-green-dark)}
+.rail-btn:hover{background:#f0f5f2}.rail-btn.on,.rail-btn[aria-pressed="true"]{background:var(--cp-green-soft)}
+.mat-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
+.perek-bar{display:flex;align-items:center;gap:10px}
+.perek-bar .pb-cells{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px}
+.perek-bar i{height:8px;border-radius:2px;background:#e4dccb}.perek-bar i.done{background:#9cc5ab}.perek-bar i.now{background:var(--cp-green)}
+.perek-bar small{font-size:12px;color:var(--cp-sub);white-space:nowrap}
+@media (max-width:1400px){.builder{grid-template-columns:minmax(0,1fr) calc(340px * var(--qs,1))}}
+@media (max-width:900px){.builder{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.material-body{flex-direction:column;align-items:stretch}.mat-rail{flex-direction:row;flex-wrap:wrap;position:static;width:100%;box-sizing:border-box}}
+
+/* Like a Chumash: the pesukim run together (numbers in Hebrew letters), the translation in its own column, Rashi under them. */
+.text-page.look-chumash .text-head{text-align:center;border-bottom:1px solid #e4dccb;padding-bottom:6px;margin-bottom:10px}
+.text-page.look-chumash .text-head h3{font-size:24px;margin:0}
+.chumash{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+.chumash.with-tr{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.ch-he p{margin:0;font-size:25px;line-height:2;text-align:justify}
+.ch-he .fnum{font-family:inherit;font-weight:700;color:#7c6a46;font-size:.72em}
+.ch-en{border-inline-end:1px solid #e4dccb;padding-inline-end:16px}
+.ch-en p{margin:0;font:15px/1.7 Georgia,"Times New Roman",serif;color:#3d4a43;text-align:justify}
+.ch-en b{font-family:var(--cp-font);font-size:11px;color:#7c6a46;vertical-align:super;margin-inline-end:2px}
+.ch-rashi{margin-top:14px;border-top:1px solid #e4dccb;padding-top:8px;font-size:17px;line-height:1.7;column-count:2;column-gap:22px}
+
+/* A question set for pesukim: while it is open the other pesukim fade. One pasuk at a time: later pesukim stay closed. */
+.text-page.focusing [data-seg]:not(.in-focus){opacity:.3}
+.text-page .locked-seg{filter:blur(4px);opacity:.25;pointer-events:none;user-select:none}
+.item.locked{opacity:.55}.item.locked .item-body{pointer-events:none}
+.locked-note{margin:6px 0 0;font-size:.9em;color:var(--cp-sub)}
+.step-note{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:var(--cp-green-soft);color:var(--cp-green-dark);font-size:.92em}
+.seg-label{display:block;font-size:12px;color:var(--cp-sub);font-weight:500}
+
+/* Add a question: icon tiles, four to a row; the rest under More; "which pesukim?". */
+.add-item.card{box-shadow:none;border:1px solid #e3ebe6;background:#f7faf8;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.add-item h3{margin:0;font-size:15px}
+.qt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.qt{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:74px;padding:9px 3px 7px;border:1px solid #e2e8e4;border-radius:12px;background:#fff;color:var(--cp-ink);font:500 12px/1.2 var(--cp-font);text-align:center;cursor:pointer}
+.qt:hover{border-color:#bcdcc8;background:#fbfdfc}.qt.on{border-color:var(--cp-green);background:var(--cp-green-soft);box-shadow:0 0 0 1px var(--cp-green)}
+.qt .kind-icon{color:var(--cp-green-dark)}
+.more-types summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--cp-green-dark);padding:4px 0}
+.more-types .qt-grid{margin-top:6px}
+.pk-choose{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#fff;border:1px solid #bcdcc8}
+.pk-row,.seg-picker{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pk{display:inline-grid;place-items:center;min-width:40px;height:40px;padding:0 6px;border:1px solid #d6dfd9;border-radius:10px;background:#fff;font:600 14px var(--cp-font);color:var(--cp-ink);cursor:pointer}
+.pk.small{min-width:32px;height:32px;font-size:13px}
+.pk.on{background:var(--cp-green);border-color:var(--cp-green);color:#fff}
+.pk.has{text-decoration:underline;text-underline-offset:3px}
+.seg-picker{margin:4px 0}
+
+/* The pesukim chooser (dialog). */
+.dlg:has(.pk-pick){width:min(720px,calc(100vw - 32px))}
+.pk-pick{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pk-pick .pk-range label{flex:1 1 200px;min-width:0}.pk-pick select{max-width:100%}
+.pk-selects label{flex:1 1 160px}
+.pk-upto{margin:0;padding:10px 12px;border-radius:12px;background:var(--cp-green-soft);color:var(--cp-green-dark);font-size:14px}
+.pk-quick{gap:6px;align-items:center}.pk-quick .chip{cursor:pointer}
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.pk-grid .pk{display:flex;flex-direction:column;height:50px;width:100%;min-width:0}
+.pk-grid .pk.done{background:#f1f6f3;border-color:#dbe7df;color:var(--cp-sub)}
+.pk-grid .pk small{font:500 10px var(--cp-font)}
+.pk-grid .pk.anchor{box-shadow:0 0 0 3px #bcdcc8}

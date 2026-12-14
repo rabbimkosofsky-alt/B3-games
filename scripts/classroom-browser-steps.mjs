@@ -13,10 +13,26 @@ export default async function laterSteps(t, page) {
       f.elements.chapter.value = String(b.chapters.findIndex(c => c.texts.some(y => y.id === id))); f.elements.chapter.dispatchEvent(new Event("change"));
       f.elements.text.value = id;
     }, textId);
-    await p.click("dialog button.primary");
-    await p.waitForSelector("dialog select[name=from]");
+    // One dialog now: the text, then its pesukim in the same dialog.
+    await p.evaluate(id => { const f = document.querySelector("dialog form"); f.elements.text.value = id; f.elements.text.dispatchEvent(new Event("change")); }, textId);
+    await p.waitForFunction(id => document.querySelector("dialog select[name=text]")?.value === id && document.querySelectorAll("dialog [data-grid] .pk").length > 0, textId);
+    await p.waitForTimeout(400);
   }
   t.chooseText = chooseText;
+  // Add a question of a kind: its tile (under More if it is not a main one); kinds set by pesukim: all the pesukim.
+  t.addKind = async (p, kind) => {
+    const tile = p.locator(`.items-editor [data-add="${kind}"]`);
+    if (!(await tile.isVisible())) await p.click(".items-editor .more-types summary");
+    await tile.click();
+    if (await p.locator(".items-editor .pk-choose").count()) await p.click(".items-editor .pk-choose [data-pick-add]");
+    await p.waitForTimeout(200);
+  };
+  // Where the questions appear: in Settings now.
+  t.setLayout = async (p, value) => {
+    if (await p.isHidden("#instr-box")) await p.click("#instr-toggle");
+    await p.selectOption("#instr-box [data-layout]", value);
+    await p.click("#instr-done");
+  };
   // Make an assignment from a preloaded text. Returns nothing; leaves the builder open.
   async function newTextAssignment(textId, {from = 0, to = null, showTr = true, cmt = false, title} = {}) {
     await as(page, "teacher-a", "#/make?fresh=1");
@@ -53,7 +69,7 @@ export default async function laterSteps(t, page) {
     const credits = await page.locator("#sheet .credits").innerText();
     check(/Metsudah Chumash/.test(credits) && /CC-BY/.test(credits) && /Miqra according to the Masorah/.test(credits), `credits: ${credits}`);
     check(await page.locator("#sheet .seg, #sheet .tr-grid tr.first").count() === 5, "five pesukim shown (translation table: one block of rows per pasuk)");
-    check(await page.locator("#sheet .tr, #sheet .tr-grid .seg-tr").count() === 5, "translation shown");
+    check(await page.locator("#sheet .tr, #sheet .tr-grid .seg-tr, #sheet .ch-en .seg-en").count() === 5, "translation shown (like a Chumash: beside the pesukim)");
     await shot(page, "20-builder-chumash");
     await assignTo();
     await openAsStudent("Browser check Chumash");

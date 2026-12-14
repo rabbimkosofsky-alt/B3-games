@@ -20,6 +20,8 @@ const results = [];
 let failPage = null;
 export const ctxFor = async (viewport = {width: 1280, height: 860}) => {
   const context = await browser.newContext({viewport, deviceScaleFactor: 1, permissions: ["microphone"]});
+  // Mishnayos and Gemara are hidden from teachers for now; the checks still cover them.
+  await context.addInitScript(() => { try { localStorage.setItem("classroom.allTexts", "1"); } catch {} });
   const page = await context.newPage();
   page.on("console", m => { if (m.type() === "error") errors.push(`[console] ${m.text()}`); });
   page.on("pageerror", e => errors.push(`[pageerror] ${e.message}`));

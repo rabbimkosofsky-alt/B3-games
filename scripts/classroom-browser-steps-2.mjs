@@ -45,10 +45,10 @@ export default async function workTypeSteps(t, page) {
 
   await step("work types: teacher builds trope and Rashi; student marks trope", async () => {
     await t.newTextAssignment("bereishis-1", {from: 0, to: 0, showTr: false, title: "Browser check trope and Rashi"});
-    await page.selectOption(".items-editor [data-add]", "trope");
+    await t.addKind(page, "trope");
     await page.click("[data-suggest-trope]");
     await page.waitForSelector(".items-editor :text('4 stops, 4 groups')");
-    await page.selectOption(".items-editor [data-add]", "rashi");
+    await t.addKind(page, "rashi");
     const rashiCard = ".items-editor .item:last-of-type";
     await page.click(`${rashiCard} [data-cat=question]`);
     await page.click(`${rashiCard} .rashi-work .w[data-w="r:0"]`); await page.click(`${rashiCard} .rashi-work .w[data-w="r:2"]`);

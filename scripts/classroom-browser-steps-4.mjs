@@ -7,7 +7,7 @@ export default async function advancedSteps(t, page) {
 
   await step("advanced: teacher builds a Gemara flowchart (first guess, then shapes); student drags words into shapes", async () => {
     await t.newTextAssignment("berachos-2a", {to: 2, showTr: false, title: "Browser check flowchart"});
-    await page.selectOption(".items-editor [data-add]", "flowchart");
+    await t.addKind(page, "flowchart");
     const card = ".items-editor .item:last-of-type";
     await page.click(`${card} [data-guess]`);
     await page.waitForSelector(`${card} .flow-parts li`);
@@ -80,7 +80,7 @@ export default async function advancedSteps(t, page) {
 
   await step("advanced: teacher builds a translation matching item", async () => {
     await t.newTextAssignment("bereishis-1", {from: 0, to: 0, showTr: false, title: "Browser check match translations"});
-    await page.selectOption(".items-editor [data-add]", "match_translations");
+    await t.addKind(page, "match_translations");
     const card = ".items-editor .item:last-of-type";
     await page.click(`${card} [data-pickpairs]`);
     await word("0:1"); await page.waitForTimeout(200); await word("0:6");

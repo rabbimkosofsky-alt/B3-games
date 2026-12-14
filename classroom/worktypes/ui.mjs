@@ -2,7 +2,8 @@
 import {esc, $, $$, attempt, toast, kindIcon, ICONS} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
-import {wordList, words, joinWords, splitDibur} from "../texts.mjs";
+import {wordList, words, joinWords, splitDibur, itemSegs, segsLabel, pasukGate} from "../texts.mjs";
+import {answered} from "../marking.mjs";
 import {wordsMarkup} from "../text-view.mjs";
 import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, optionalCat, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
   graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList} from "./core.mjs";
@@ -45,18 +46,24 @@ export function paint(container, {style, cats, spans = [], stops = [], key = nul
   }
 }
 class Session {
-  constructor({container, style, cats, get, set, editable = true, key = null, keyStops = null, label = ""}) {
+  constructor({container, style, cats, get, set, editable = true, key = null, keyStops = null, label = "", segs = null}) {
     Object.assign(this, {container, style, cats, get, set, editable, key, keyStops, label, cat: cats[0]?.id ?? null, anchor: null, down: null, dragged: false});
-    this.order = [...container.querySelectorAll(".w")].map(el => el.dataset.w);
-    this.onDown = e => { const w = e.target.closest?.(".w"); if (!w || !this.editable || !container.contains(w)) return; this.down = w.dataset.w; };
+    // segs: the item's pesukim (segment indexes). Words outside them cannot be marked.
+    this.segs = segs?.length ? new Set(segs.map(Number)) : null;
+    const inScope = id => !this.segs || this.segs.has(+String(id).split(":")[0]);
+    this.order = [...container.querySelectorAll(".w")].map(el => el.dataset.w).filter(inScope);
+    if (this.segs) { container.classList.add("focusing"); for (const el of container.querySelectorAll("[data-seg]")) el.classList.toggle("in-focus", this.segs.has(+el.dataset.seg)); }
+    this.onDown = e => { const w = e.target.closest?.(".w"); if (!w || !this.editable || !container.contains(w) || !inScope(w.dataset.w)) return; this.down = w.dataset.w; };
     this.onUp = e => {
       const w = e.target.closest?.(".w"); if (!w || !this.down || !container.contains(w)) return;
+      if (!inScope(w.dataset.w)) { this.down = null; return; }
       if (w.dataset.w !== this.down && !["erase", "stop", "pick"].includes(this.cat)) { this.complete(this.down, w.dataset.w); this.dragged = true; }
       this.down = null;
     };
     this.onClick = e => {
       const w = e.target.closest?.(".w"); if (!w || !this.editable || !container.contains(w)) return;
       e.preventDefault();
+      if (!inScope(w.dataset.w)) return;
       if (this.dragged) { this.dragged = false; return; }
       const id = w.dataset.w, cur = this.get();
       if (this.cat === "erase") { this.set({...cur, spans: removeWord(cur.spans, id), stops: (cur.stops ?? []).filter(x => x !== id)}); this.render(); return; }
@@ -90,7 +97,8 @@ class Session {
     this.container.removeEventListener("pointerdown", this.onDown);
     this.container.removeEventListener("pointerup", this.onUp);
     this.container.removeEventListener("click", this.onClick);
-    this.container.classList.remove("tagging");
+    this.container.classList.remove("tagging", "focusing");
+    for (const el of this.container.querySelectorAll(".in-focus")) el.classList.remove("in-focus");
     paint(this.container, {style: this.style, cats: this.cats});
   }
 }
@@ -137,6 +145,7 @@ const VIEW = {
       const mine = catByWord(ctx.answer.spans);
       const segs = [];
       for (let s = from; s <= to && t; s++) {
+        if (itemSegs(item) && !itemSegs(item).includes(s)) continue;
         const ws = words(t.segments[s].he).map((w, i) => ({id: `${s}:${i}`, w}));
         const chip = x => `<button type="button" class="wchip${picked === x.id ? " on" : ""}" data-pick="${x.id}">${esc(x.w)}</button>`;
         segs.push(`<div class="qboxes" dir="rtl" lang="he"><div class="pool">${ws.filter(x => !mine.get(x.id)).map(chip).join(" ") || "<small>✓</small>"}</div>
@@ -280,7 +289,7 @@ export function spanView(item, ctx, {style, cats, inline = null, list = false, s
       const k = ctx.reviewing && item.key ? key(item.key) : null;
       const begin = cat => {
         const c = container(); if (!c) return toast("This work needs a Chumash, Mishnayos or Gemara text.", "error");
-        const s = startSession({container: c, style, cats, editable: ctx.editable, get: () => get(ctx.answer), set: v => ctx.save({...ctx.answer, ...put(v)}),
+        const s = startSession({container: c, style, cats, editable: ctx.editable, segs: inline ? null : itemSegs(item), get: () => get(ctx.answer), set: v => ctx.save({...ctx.answer, ...put(v)}),
           key: k ? k.spans : null, keyStops: k && stops ? k.stops : null});
         if (cat) s.setCat(cat);
         for (const b of $$("[data-cat]", el)) b.classList.toggle("on", b.dataset.cat === cat);
@@ -304,25 +313,43 @@ workSections.push({id: "items", order: 10, async render(state) {
   el.className = "items";
   const reviewing = state.mode === "teacher";
   const grade = state.submission.grade;
-  el.innerHTML = `<h2>Questions and work</h2>${items.map((item, i) => {
+  // One pasuk at a time (the teacher's setting): questions set for later pesukim, and those pesukim, stay closed until
+  // every question on the pasuk before them is answered. The teacher reviewing sees everything.
+  const stepping = !!state.assignment.settings?.step_by_pasuk && !reviewing && items.some(itemSegs);
+  el.innerHTML = `<h2>Questions and work</h2>${stepping ? `<p class="step-note" data-step-note></p>` : ""}${items.map((item, i) => {
     const g = reviewing ? gradeItem(item, state.answers[item.id] ?? {}) : grade?.items?.find(x => x.id === item.id);
     const showScore = g && (reviewing || state.submission.status === "returned_marked");
     return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span>${kindIcon(item.type)}
-      <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong>${item.prompt ? `<small>${esc(TYPES[item.type]?.label ?? "")}</small>` : ""}</div>
+      <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong>${item.prompt || itemSegs(item) ? `<small>${esc([item.prompt ? TYPES[item.type]?.label : "", segsLabel(itemSegs(item), state.content?.text)].filter(Boolean).join(" · "))}</small>` : ""}</div>
       ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}</header>
-      <div class="item-body"></div></article>`;
+      <div class="item-body"></div><p class="locked-note" hidden></p></article>`;
   }).join("")}`;
   const views = [];
   for (const item of items) {
     const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
     const ctx = {state, item, editable: state.editable, reviewing, get answer() { return state.answers[item.id] ?? {}; },
-      save(v) { state.setAnswer(item.id, v); }, onActivate() { for (const c of $$(".item.active", el)) c.classList.remove("active"); card.classList.add("active"); }};
+      save(v) { state.setAnswer(item.id, v); if (stepping) gate(); }, onActivate() { for (const c of $$(".item.active", el)) c.classList.remove("active"); card.classList.add("active"); }};
     const v = (VIEW[item.type] ?? extraViews[item.type])?.(item, ctx);
     if (!v) continue;
     card.querySelector(".item-body").innerHTML = v.html;
     views.push(() => v.mount?.(card.querySelector(".item-body")));
   }
   queueMicrotask(() => views.forEach(f => f()));
+  function gate() {
+    if (!stepping) return;
+    const g = pasukGate(items, state.answers, answered), t = state.content?.text, page = state.content?.page;
+    const n = i => t?.segments?.[i]?.n ?? i + 1;
+    for (const item of items) {
+      const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`), lock = g.locked(item);
+      card.classList.toggle("locked", lock); card.querySelector(".item-body").inert = lock;
+      const note = card.querySelector(".locked-note"); note.hidden = !lock;
+      if (lock) note.textContent = `🔒 Opens after you finish pasuk ${n(g.current)}.`;
+    }
+    for (const p of page?.querySelectorAll("[data-seg]") ?? []) p.classList.toggle("locked-seg", +p.dataset.seg > g.openTo);
+    const note = el.querySelector("[data-step-note]");
+    if (note) note.textContent = g.current == null ? "All the pesukim are open." : `One pasuk at a time: you are on pasuk ${n(g.current)}. Answer its questions to open the next pasuk.`;
+  }
+  queueMicrotask(gate);
   return {el, destroy: endSession, update(st) {
     // Live: refresh scores and the active marks while the teacher watches.
     for (const item of items) {
@@ -424,20 +451,21 @@ builderSections.push({id: "items", order: 10, async render(state) {
     const t = item.prompt?.trim() || (item.type === "select" ? item.config?.questions?.map(q => q.prompt).filter(Boolean).join(" · ") : "") || "";
     return t ? esc(t.length > 90 ? t.slice(0, 90) + "…" : t) : `<span class="muted">No question written yet</span>`;
   };
+  let picking = null; // {type, segs: Set, each} while the teacher chooses the pesukim for a new question
   function draw() {
-    const items = a().items ?? [], hasText = a().source?.kind === "text";
-    el.innerHTML = `<h2>Questions and work</h2>
-      <label>Where questions appear <select data-layout><option value="below">Below the material</option><option value="side"${a().layout === "side" ? " selected" : ""}>On the side</option></select></label>
+    const items = a().items ?? [], hasText = a().source?.kind === "text", c = state.content, t = c?.text;
+    const count = state.root?.querySelector?.("#q-count");
+    if (count) count.textContent = items.length ? `${items.length} question${items.length === 1 ? "" : "s"}` : "";
+    el.innerHTML = `
       ${items.map((item, i) => { const f = state.editable && folded.has(item.id); return `<article class="item card${f ? " folded" : ""}" data-item="${esc(item.id)}"><header>
         <button type="button" class="fold" data-fold aria-expanded="${!f}" aria-label="${f ? "Open" : "Fold"} question ${i + 1}">${f ? "▸" : "▾"}</button>
         <span class="num">${i + 1}</span>${kindIcon(item.type)}
-        <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
+        <span class="grow" data-fold-title><strong>${esc(TYPES[item.type]?.label ?? item.type)}</strong>${itemSegs(item) ? `<small class="seg-label">${esc(segsLabel(itemSegs(item), t))}</small>` : ""}${f ? `<small class="fold-sum">${summary(item)}</small>` : ""}</span>
         ${f ? `<button type="button" class="btn ghost small" data-fold>Edit</button>` : `<button type="button" class="btn ghost small" data-move="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn ghost small" data-move="1" aria-label="Move down" ${i < items.length - 1 ? "" : "disabled"}>↓</button>`}
         <button type="button" class="btn ghost small" data-del aria-label="Delete" title="Delete">${ICONS.trash}</button></header>
-        ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label><div class="item-edit"></div>
+        ${f ? "" : state.editable ? `<label>Instruction or question <textarea rows="2" data-prompt>${esc(item.prompt ?? "")}</textarea></label>${hasText && t ? segPicker(item, t, c) : ""}<div class="item-edit"></div>
           <div class="row end"><button type="button" class="btn small" data-fold>✓ Done with this question</button></div>` : `<p>${esc(item.prompt ?? "")}</p>`}</article>`; }).join("")}
-      ${state.editable ? `<div class="add-item"><label>Add <select data-add><option value="">Choose a kind of question…</option>${Object.entries({...TYPES, ...extraTypes}).map(([k, t]) => `<option value="${k}" ${t.needsText && !hasText ? "disabled" : ""}>${t.icon} ${esc(t.label)}${t.needsText && !hasText ? " (needs a text)" : ""}</option>`).join("")}</select></label>
-        ${hasText ? "" : `<p class="muted small">Choose a Chumash, Mishnayos or Gemara text as the material to use the word-marking kinds.</p>`}</div>` : ""}`;
+      ${state.editable ? addGrid(hasText, t, c) : ""}`;
     if (!state.editable) return;
     for (const item of items) {
       const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
@@ -449,17 +477,55 @@ builderSections.push({id: "items", order: 10, async render(state) {
       ed.mount?.(card.querySelector(".item-edit"), {item, save, redraw, state});
     }
   }
+  // The kinds that fit the material: for Chumash the Chumash questions, without a text the ones that need none.
+  // The main ones show; the rest are under More.
+  const fits = (k, kind) => { const ty = {...TYPES, ...extraTypes}[k]; if (!ty) return false; if (ty.needsText && !kind) return false;
+    if (k === "amdat") return kind === "mishna"; if (k === "flowchart") return kind === "gemara"; if (k === "trope" || k === "rashi") return kind === "chumash"; return true; };
+  const MAIN = {chumash: ["select", "quote", "trope", "wordbox", "teichen", "rashi", "typed", "choice"], mishna: ["amdat", "select", "quote", "wordbox", "teichen", "typed", "choice", "mark"],
+    gemara: ["flowchart", "select", "quote", "typed", "choice", "mark", "match_translations", "task"], none: ["typed", "choice", "sequence", "categorizer"]};
+  const SHORT = {select: "Select the words", quote: "Quote and narration", trope: "Trope", wordbox: "Wordbox", teichen: "Teichen", rashi: "Rashi", typed: "Typed answer",
+    choice: "Multiple choice", mark: "Mark words", match_translations: "Match translations", match_pictures: "Match pictures", sequence: "Put in order", categorizer: "Sort",
+    timeline: "Timeline", family_tree: "Family tree", task: "Task", amdat: "Amdat", flowchart: "Flowchart"};
+  // Kinds that are set for pesukim when they are added (the teacher picks which, one question for each if he likes).
+  const BY_PASUK = ["quote", "trope", "mark", "select"];
+  const tile = k => `<button type="button" class="qt${picking?.type === k ? " on" : ""}" data-add="${esc(k)}" title="${esc({...TYPES, ...extraTypes}[k]?.hint ?? "")}">${kindIcon(k)}<span>${esc(SHORT[k] ?? {...TYPES, ...extraTypes}[k]?.label ?? k)}</span></button>`;
+  function addGrid(hasText, t, c) {
+    const kind = hasText ? t?.kind ?? "chumash" : null;
+    const all = Object.keys({...TYPES, ...extraTypes}).filter(k => fits(k, kind));
+    const main = (MAIN[kind ?? "none"] ?? MAIN.none).filter(k => all.includes(k)), more = all.filter(k => !main.includes(k));
+    return `<div class="add-item card"><h3>Add a question</h3><div class="qt-grid">${main.map(tile).join("")}</div>
+      ${more.length ? `<details class="more-types"${picking && more.includes(picking.type) ? " open" : ""}><summary>More types</summary><div class="qt-grid">${more.map(tile).join("")}</div></details>` : ""}
+      ${picking && t ? pesukimChooser(t, c) : ""}
+      ${hasText ? "" : `<p class="muted small">Choose a Chumash text as the material for the questions on the words of the text.</p>`}</div>`;
+  }
+  // "Which pesukim?" for a new question that is set by pesukim.
+  function pesukimChooser(t, c) {
+    const have = new Set((a().items ?? []).filter(it => it.type === picking.type).flatMap(it => itemSegs(it) ?? []));
+    const segs = []; for (let i = c.from; i <= c.to; i++) segs.push(i);
+    const n = picking.segs.size;
+    return `<div class="pk-choose" role="group" aria-label="Which pesukim"><strong>${esc(SHORT[picking.type] ?? picking.type)}: which pesukim?</strong>
+      <div class="pk-row">${segs.map(i => `<button type="button" class="pk${picking.segs.has(i) ? " on" : ""}${have.has(i) ? " has" : ""}" data-pick-seg="${i}" aria-pressed="${picking.segs.has(i)}" title="pasuk ${esc(t.segments[i].n)}${have.has(i) ? ` · already has ${esc(SHORT[picking.type] ?? "")}` : ""}">${esc(t.segments[i].n)}</button>`).join("")}</div>
+      ${have.size ? `<small class="muted">Underlined: already has ${esc((SHORT[picking.type] ?? "").toLowerCase())}.</small>` : ""}
+      <label class="pill"><input type="checkbox" data-pick-each${picking.each ? " checked" : ""}> One question for each pasuk</label>
+      <div class="row end"><button type="button" class="btn ghost small" data-pick-cancel>Cancel</button>
+        <button type="button" class="btn primary small" data-pick-add${n ? "" : " disabled"}>${n ? `Add for ${esc(segsLabel([...picking.segs], t))}` : "Choose the pesukim"}</button></div></div>`;
+  }
+  // In an open question: the pesukim it is for (all of them when none is chosen).
+  function segPicker(item, t, c) {
+    const mine = new Set(itemSegs(item) ?? []), segs = []; for (let i = c.from; i <= c.to; i++) segs.push(i);
+    return `<div class="seg-picker"><span class="muted small">For pesukim</span>${segs.map(i => `<button type="button" class="pk small${mine.has(i) ? " on" : ""}" data-item-seg="${i}" aria-pressed="${mine.has(i)}" title="pasuk ${esc(t.segments[i].n)}">${esc(t.segments[i].n)}</button>`).join("")}<span class="muted small">${mine.size ? "" : "all"}</span></div>`;
+  }
+  function addItems(type, segsList) {
+    for (const it of a().items ?? []) folded.add(it.id);
+    const made = segsList.map(segs => ({id: "i" + newId(), type, prompt: "", ...(DEFAULTS[type] ?? extraDefaults[type])(state), ...(segs ? {segs} : {})}));
+    a().items = [...(a().items ?? []), ...made];
+    if (made.length > 1) for (const it of made.slice(0, -1)) folded.add(it.id);
+    save(); redraw(); el.querySelector(".item:last-of-type")?.scrollIntoView({block: "nearest"});
+  }
   const itemOf = node => a().items.find(i => i.id === node.closest("[data-item]")?.dataset.item);
   const save = () => { for (const it of a().items ?? []) for (const h of syncHooks) h(it, state); state.update({items: a().items}); };
   el.addEventListener("change", e => {
-    if (e.target.matches("[data-layout]")) { state.update({layout: e.target.value}); toast("Saved. Students see the new layout."); return; }
-    if (e.target.matches("[data-add]")) {
-      const type = e.target.value; if (!type) return;
-      const def = (DEFAULTS[type] ?? extraDefaults[type])(state);
-      for (const it of a().items ?? []) folded.add(it.id);
-      a().items = [...(a().items ?? []), {id: "i" + newId(), type, prompt: "", ...def}];
-      save(); redraw(); el.querySelector(".item:last-of-type")?.scrollIntoView({block: "nearest"}); return;
-    }
+    if (e.target.matches("[data-pick-each]")) { if (picking) picking.each = e.target.checked; return; }
     const item = itemOf(e.target); if (!item) return;
     const c = e.target.dataset.c;
     if (c) { item.config[c] = e.target.type === "checkbox" ? e.target.checked : e.target.value; save(); if (c === "comment") { item.key.spans = []; redraw(); } return; }
@@ -487,8 +553,29 @@ builderSections.push({id: "items", order: 10, async render(state) {
     save();
   });
   el.addEventListener("click", e => {
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      const type = add.dataset.add, c = state.content;
+      if (BY_PASUK.includes(type) && c?.text && state.assignment.source?.kind === "text") {
+        // Which pesukim: all of them to start, one question for each when the boys go one pasuk at a time.
+        const segs = new Set(); for (let i = c.from; i <= c.to; i++) segs.add(i);
+        picking = picking?.type === type ? null : {type, segs, each: !!a().settings?.step_by_pasuk};
+        draw(); el.querySelector(".pk-choose")?.scrollIntoView({block: "nearest"}); return;
+      }
+      picking = null; addItems(type, [null]); return;
+    }
+    const ps = e.target.closest("[data-pick-seg]");
+    if (ps && picking) { const i = +ps.dataset.pickSeg; picking.segs.has(i) ? picking.segs.delete(i) : picking.segs.add(i); draw(); return; }
+    if (e.target.closest("[data-pick-cancel]")) { picking = null; draw(); return; }
+    if (e.target.closest("[data-pick-add]") && picking?.segs.size) {
+      const segs = [...picking.segs].sort((x, y) => x - y), {type, each} = picking;
+      picking = null; addItems(type, each ? segs.map(i => [i]) : [segs]); return;
+    }
     const item = itemOf(e.target); if (!item) return;
     const card = e.target.closest("[data-item]");
+    const isg = e.target.closest("[data-item-seg]");
+    if (isg) { const i = +isg.dataset.itemSeg, mine = new Set(itemSegs(item) ?? []); mine.has(i) ? mine.delete(i) : mine.add(i);
+      if (mine.size) item.segs = [...mine].sort((x, y) => x - y); else delete item.segs; save(); redraw(); return; }
     const items = a().items, i = items.indexOf(item);
     if (e.target.closest("[data-fold]") || (card.classList.contains("folded") && e.target.closest("[data-fold-title]"))) {
       if (folded.has(item.id)) { folded.delete(item.id); } else folded.add(item.id);
@@ -507,7 +594,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
     if (e.target.closest("[data-suggest-trope]")) {
       const c = state.content; if (!c?.text) return;
-      const s = suggestTrope(wordList(c.text, c.from, c.to), +item.config.level || 2);
+      const segs = itemSegs(item), s = suggestTrope(wordList(c.text, c.from, c.to).filter(w => !segs || segs.includes(+String(w.id).split(":")[0])), +item.config.level || 2);
       item.key = {groups: s.groups, stops: s.stops}; save(); toast(`Filled in ${s.stops.length} stops from the trope marks. Adjust them if needed.`); redraw(); return;
     }
     const ap = e.target.closest("[data-amdat-pick]");
@@ -553,7 +640,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const counts = () => { if (item.type !== "select") return; const n = cat => (item.key.spans ?? []).filter(x => x.cat === cat).reduce((t, x) => t + x.words.length, 0);
         for (const b of $$("[data-cat]", card)) { const cat = b.dataset.cat; if (!cat || cat === "erase") continue;
           const opt = cat.endsWith(":opt"), k = n(cat); b.textContent = opt ? `Optional words${k ? ` (${k})` : ""}` : `Mark answer${k ? ` (${k} words)` : ""}`; } };
-      const s = startSession({container, style: kv.style, cats: kv.cats, get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); counts(); }});
+      const s = startSession({container, style: kv.style, cats: kv.cats, segs: ed.inline ? null : itemSegs(item), get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); counts(); }});
       s.setCat(chip.dataset.cat);
       for (const b of $$("[data-cat]", card)) b.classList.toggle("on", b === chip);
     }

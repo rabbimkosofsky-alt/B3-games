@@ -42,6 +42,7 @@ export default async function tableSteps(t, page) {
     await page.evaluate(() => window.FTTAnnotate.select("pointer"));
     // The full translation in the same table: the pasuk's translation beside its rows.
     await page.click("#src-options");
+    await page.check("dialog input[name=layout][value=column]"); // the table, not the Chumash look
     await page.check("dialog input[name=translation][value=shown]");
     await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .tr-grid .seg-tr");

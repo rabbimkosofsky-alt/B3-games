@@ -8,16 +8,16 @@ export default async function feedbackSteps(t, page) {
 
   await step("feedback: text-based questions work right after choosing a text", async () => {
     await as(page, "teacher-a", "#/make?fresh=1&n=1");
-    const before = await page.$$eval(".items-editor [data-add] option[disabled]", os => os.length);
-    check(before > 0, "word-marking kinds wait for a text");
+    const before = await page.$$eval(".items-editor [data-add]", l => l.map(b => b.dataset.add));
+    check(!before.includes("select") && !before.includes("trope"), "word-marking kinds wait for a text");
     await page.click("button.source[data-kind=text]");
     await t.chooseText(page, "shemos-3");
     await page.selectOption("dialog select[name=to]", "5");
     await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .text-page .w");
-    const after = await page.$$eval(".items-editor [data-add] option[disabled]", os => os.length);
-    check(after === 0, `every kind of question can be added once the text is chosen (${after} still disabled)`);
-    await page.selectOption(".items-editor [data-add]", "select");
+    const after = await page.$$eval(".items-editor [data-add]", l => l.map(b => b.dataset.add));
+    check(after.includes("select") && after.includes("trope") && after.includes("rashi"), `the Chumash kinds can be added once the text is chosen (${after.join(", ")})`);
+    await t.addKind(page, "select");
     await page.fill(".items-editor [data-q]", "Where did Moshe see the bush?");
     await page.click(".items-editor .item [data-cat]:not([data-cat=erase])");
     await page.click('#sheet .w[data-w="1:0"]'); await page.click('#sheet .w[data-w="1:3"]');
@@ -28,7 +28,7 @@ export default async function feedbackSteps(t, page) {
   });
 
   await step("feedback: questions fold when done and open again to edit", async () => {
-    await page.selectOption(".items-editor [data-add]", "typed");
+    await t.addKind(page, "typed");
     check(await page.locator(".items-editor .item.folded").count() === 1, "the first question folded when the next was added");
     check((await page.textContent(".items-editor .item.folded .fold-sum")).includes("Where did Moshe"), "folded card shows the question");
     await page.click(".items-editor .item:not(.folded) [data-fold]:has-text('Done')");
@@ -43,7 +43,7 @@ export default async function feedbackSteps(t, page) {
 
   await step("feedback: instructions are a button; tokens are an option inside them", async () => {
     check(await page.isHidden("#instr-box"), "instructions start folded");
-    const top0 = await page.evaluate(() => document.querySelector(".items-editor").getBoundingClientRect().top);
+    const top0 = await page.evaluate(() => document.querySelector(".items-editor").getBoundingClientRect().top - document.querySelector(".builder-side").getBoundingClientRect().top);
     await page.click("#instr-toggle");
     await page.fill("#instructions", "Read the pesukim first.");
     check(await page.isHidden("#token-value"), "token amount hidden until tokens are turned on");
@@ -52,7 +52,7 @@ export default async function feedbackSteps(t, page) {
     await page.click("#instr-done");
     await page.waitForTimeout(900);
     check(/Read the pesukim first.*7 tokens/.test(await page.textContent("#instr-toggle")), "one-line summary of instructions and tokens");
-    const top1 = await page.evaluate(() => document.querySelector(".items-editor").getBoundingClientRect().top);
+    const top1 = await page.evaluate(() => document.querySelector(".items-editor").getBoundingClientRect().top - document.querySelector(".builder-side").getBoundingClientRect().top);
     check(top1 - top0 < 50, `questions stay near the top (${top0} → ${top1})`);
     const a = await page.evaluate(async () => { const {data, ctx} = window.SchoolClassroom; return data.getAssignment(ctx.viewer, await data.lastPlace(ctx.viewer)); });
     check(a.instructions === "Read the pesukim first." && a.token_value === 7, "saved");
@@ -61,12 +61,15 @@ export default async function feedbackSteps(t, page) {
 
   await step("feedback: question size bigger and smaller, remembered", async () => {
     const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".builder-side")).fontSize));
+    const openSettings = async () => { if (await page.isHidden("#instr-box")) await page.click("#instr-toggle"); }; // the size is in Settings
     const s0 = await size();
+    await openSettings();
     await page.click("[data-qs='1']"); await page.click("[data-qs='1']");
     const s1 = await size();
     check(s1 > s0 * 1.2, `bigger (${s0} → ${s1})`);
     await page.reload(); await page.waitForSelector(".builder-side");
     check(Math.abs(await size() - s1) < 0.5, "remembered after reload");
+    await openSettings();
     await page.click("[data-qs='-1']"); await page.click("[data-qs='-1']"); await page.click("[data-qs='-1']");
     check(await size() < s0, "smaller");
     await page.click("[data-qs='1']");
@@ -143,9 +146,6 @@ export default async function feedbackSteps(t, page) {
     await page.selectOption("dialog select[name=text]", "bava-metzia-76a");
     await shot(page, "85-picker");
     await page.click("dialog button.primary");
-    await page.waitForSelector("dialog select[name=from]");
-    check(await page.isChecked("dialog input[name=layout][value=column]"), "one column by default");
-    await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .daf .w");
     check(await page.locator("#sheet .daf-rashi .cmt").count() > 0 && await page.locator("#sheet .daf-tosafos .cmt").count() > 0, "Rashi and Tosafos on the daf");
     check(await page.inputValue("#title") === "Bava Metzia 76a", "title from the daf");
@@ -156,7 +156,6 @@ export default async function feedbackSteps(t, page) {
     await page.click("button.source[data-kind=text]");
     await t.chooseText(page, "bereishis-2");
     await page.selectOption("dialog select[name=to]", "3");
-    await page.check("dialog input[name=layout][value=lines]");
     await page.check("dialog input[name=translation][value=fill]");
     await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .tr-grid");
@@ -194,7 +193,6 @@ export default async function feedbackSteps(t, page) {
     await as(page, "teacher-a", "#/make?fresh=1&n=4");
     await page.click("button.source[data-kind=text]");
     await t.chooseText(page, "mishnah-sukka-1");
-    await page.check("dialog input[name=layout][value=lines]");
     await page.check("dialog input[name=translation][value=shown]");
     await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .tr-grid .seg-tr");
@@ -222,8 +220,7 @@ export default async function feedbackSteps(t, page) {
 
   await step("feedback: questions below the text get their own window; text and questions scroll separately, both on screen", async () => {
     await as(page, "teacher-a", "#/edit/as-chumash");
-    await page.waitForSelector(".items-editor [data-layout]");
-    await page.selectOption(".items-editor [data-layout]", "below");
+    await t.setLayout(page, "below");
     await page.waitForTimeout(900);
     const stuPage = await page.context().newPage();
     try {
@@ -260,8 +257,7 @@ export default async function feedbackSteps(t, page) {
       await shot(stuPage, "90-split-text-questions");
       // Phone: "on the side" falls below the text, so it splits too.
       await as(page, "teacher-a", "#/edit/as-chumash");
-      await page.waitForSelector(".items-editor [data-layout]");
-      await page.selectOption(".items-editor [data-layout]", "side");
+      await t.setLayout(page, "side");
       await page.waitForTimeout(900);
       await stuPage.setViewportSize({width: 390, height: 844});
       await as(stuPage, "student-gimmel-03", "#/work/sub-ca-4-student-gimmel-03#x");

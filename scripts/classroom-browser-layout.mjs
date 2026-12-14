@@ -50,7 +50,7 @@ const boxes = page => page.evaluate(() => {
   await page.selectOption("select >> nth=0", "teacher-a"); await page.waitForTimeout(700);
   await page.evaluate(() => location.hash = "#/edit/as-chumash"); await page.waitForTimeout(2000);
   const sel = page.locator("select[data-layout]");
-  if (!(await sel.count())) await page.click("text=Instructions for students").catch(() => {});
+  if (await page.isHidden("#instr-box")) await page.click("#instr-toggle"); // Where questions appear is in Settings
   await page.selectOption("select[data-layout]", "below"); await page.waitForTimeout(800);
   await openWork(page);
   const b = await boxes(page);
@@ -60,7 +60,7 @@ const boxes = page => page.evaluate(() => {
   // back to the side, as the sample was
   await page.selectOption("select >> nth=0", "teacher-a"); await page.waitForTimeout(500);
   await page.evaluate(() => location.hash = "#/edit/as-chumash"); await page.waitForTimeout(1500);
-  if (!(await page.locator("select[data-layout]").count())) await page.click("text=Instructions for students").catch(() => {});
+  if (await page.isHidden("#instr-box")) await page.click("#instr-toggle"); // Where questions appear is in Settings
   await page.selectOption("select[data-layout]", "side"); await page.waitForTimeout(500);
   await ctx.close(); }
 console.log(errs.join("\n")); await browser.close();
