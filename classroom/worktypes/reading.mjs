@@ -275,7 +275,7 @@ export function autoAnswer(item, text, from, to, {teichenRows = null} = {}) {
     guessed = !!(fams.length || who);
   } else if (item.type === "trope") {
     item.config.level ??= 2;
-    const t = suggestTrope(ws, +item.config.level || 2);
+    const t = suggestTrope(ws, item.config);
     item.key = {groups: t.groups, stops: t.stops, suggested: true};
     guessed = true;
   } else if (item.type === "quote") {

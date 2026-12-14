@@ -237,6 +237,9 @@ export default async function builder(ctx, root) {
         if (!next) return;
         // Questions set for pesukim that are no longer in the assignment keep only the pesukim still in it.
         for (const it of a.items ?? []) if (Array.isArray(it.segs)) it.segs = it.segs.filter(i => i >= next.from && i <= next.to);
+        // The name follows the new pesukim unless the teacher wrote his own.
+        if (next.title && (!a.title || a.title === a.source.auto_title)) { a.title = next.title; $("#title", root).value = a.title; }
+        if (next.title) next.auto_title = next.title; delete next.title;
         a.source = {...a.source, ...next}; changed(); await showMaterial();
       });
       $("#src-pesukim", root)?.addEventListener("click", pickPesukim);

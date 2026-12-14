@@ -148,7 +148,7 @@ export default async function feedbackSteps(t, page) {
     await page.click("dialog button.primary");
     await page.waitForSelector("#sheet .daf .w");
     check(await page.locator("#sheet .daf-rashi .cmt").count() > 0 && await page.locator("#sheet .daf-tosafos .cmt").count() > 0, "Rashi and Tosafos on the daf");
-    check(await page.inputValue("#title") === "Bava Metzia 76a", "title from the daf");
+    check(await page.inputValue("#title") === "בבא מציעא עו.", "title from the daf, in Hebrew");
   });
 
   await step("feedback: line by line with blank lines the teacher fills in during the lesson; students see them live", async () => {

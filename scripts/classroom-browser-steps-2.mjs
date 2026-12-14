@@ -60,7 +60,7 @@ export default async function workTypeSteps(t, page) {
     const trope = ".item:has-text('Marking trope')";
     await page.click(`${trope} [data-cat=group]`); await word("0:0"); await word("0:2");
     await page.click(`${trope} [data-cat=stop]`); await word("0:2"); await word("0:6");
-    check(await page.locator("#sheet .w.stop").count() === 2 && await page.locator("#sheet .w.tg-circle").count() === 3, "circle and stops drawn");
+    check(await page.locator("#sheet .w.stop").count() === 2 && await page.locator("#sheet .w.tg-trope:not(.tg-under)").count() === 3, "group line and stops drawn");
     const rashi = ".item:has-text('Rashi')";
     await page.click(`${rashi} [data-cat=question]`);
     await page.click(`${rashi} .rashi-work .w[data-w="r:0"]`); await page.click(`${rashi} .rashi-work .w[data-w="r:2"]`);

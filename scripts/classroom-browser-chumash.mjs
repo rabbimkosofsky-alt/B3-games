@@ -201,6 +201,41 @@ await page.click(".add-item [data-add=typed]"); await page.waitForTimeout(300);
 await page.fill(".items-editor .item:last-of-type [data-prompt]", "Answer question 1 from the worksheet.");
 await shot("7-pdf");
 
+// 9. The name in Hebrew; it follows new pesukim. The text scrolls with the page. "My trope" on the teacher's account.
+await as("teacher-a", "#/make?fresh=1");
+await chooseShemos4();
+await page.click("dialog [data-next=all]");
+await page.click("dialog button[value=ok]"); await page.waitForSelector("#sheet .text-page .w"); await page.waitForTimeout(900);
+const name1 = await page.inputValue("#title");
+check(/^שמות ד, [א-ת]+–[א-ת]+$/.test(name1), "the name is in Hebrew, with Hebrew numbers: " + name1);
+// The whole rest of the perek is long: the page scrolls over the text (the text has no scroll of its own).
+const sc2 = await page.evaluate(() => { const w = document.querySelector("#sheet-window"); return {own: w.scrollHeight > w.clientHeight + 2, pageLong: document.documentElement.scrollHeight > innerHeight}; });
+const box = await page.locator("#sheet .text-page").boundingBox();
+await page.mouse.move(box.x + box.width / 2, Math.min(box.y + 200, 800)); await page.mouse.wheel(0, 600); await page.waitForTimeout(400);
+const y = await page.evaluate(() => scrollY);
+check(!sc2.own && sc2.pageLong && y > 0, `scrolling on the text scrolls the whole page (${y}px)`);
+await page.evaluate(() => scrollTo(0, 0));
+await page.click("#src-pesukim"); await page.waitForSelector("dialog [data-grid] .pk");
+await page.click("dialog [data-pk='0']"); await page.click("dialog [data-pk='2']");
+await page.click("dialog button[value=ok]"); await page.waitForTimeout(900);
+check(await page.inputValue("#title") === "שמות ד, א–ג", "new pesukim: the name follows them: " + await page.inputValue("#title"));
+// My trope: only etnachta (and sof pasuk). Saved on the account; the next trope question uses it.
+await page.click(".add-item [data-add=trope]"); await page.click(".pk-choose [data-pick-add]"); await page.waitForTimeout(400);
+await page.click(".items-editor [data-trope-settings]"); await page.waitForSelector("dialog .trope-marks");
+for (const c of await page.$$("dialog .trope-marks input")) if (await c.isChecked()) await c.uncheck();
+await page.check("dialog .trope-marks input[value=etnachta]");
+await page.click("dialog button[value=ok]"); await page.waitForTimeout(500);
+await page.click(".items-editor [data-suggest-trope]"); await page.waitForTimeout(1200);
+const tk = await page.evaluate(async () => { const {data, ctx} = window.SchoolClassroom; const s = await data.teacherSettings(ctx.viewer);
+  const l = await data.library(ctx.viewer, {folderId: "all"}); const a = l.find(r => r.assignment.title === "שמות ד, א–ג")?.assignment; const it = a?.items.find(i => i.type === "trope");
+  return {account: s.trope_marks, level: it?.config.level, stops: it?.key.stops.length}; });
+check(tk.account?.join() === "etnachta" && tk.level === "mine" && tk.stops > 0 && tk.stops <= 6, "My trope saved on the account; the key has only etnachta and sof pasuk stops: " + JSON.stringify(tk));
+const subtle = await page.evaluate(() => { const w = document.querySelector("#sheet .w.stop"); return w ? getComputedStyle(w, "::after").content : null; });
+check(subtle === '""' || subtle === "none" || subtle === "", "a stop is a small bar, not a big sign: " + subtle);
+await page.screenshot({path: `${shots}/chumash-8-my-trope.png`});
+await page.click(".add-item [data-add=trope]"); await page.click(".pk-choose [data-pick-add]"); await page.waitForTimeout(400);
+check(await page.$eval(".items-editor .item:last-of-type [data-c=level]", s => s.value) === "mine", "a new trope question uses My trope");
+
 console.log(errors.length ? "page errors: " + errors.join(" | ") : "no page errors");
 console.log(failed ? `${failed} FAILED` : "all passed");
 await browser.close();

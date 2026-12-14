@@ -415,3 +415,17 @@ main:has(.builder){max-width:none;padding-left:max(2vw,84px)}
 .btn.eye{min-width:32px;padding:4px 6px;color:var(--cp-green-dark)}.btn.eye.off{color:var(--cp-sub)}
 .w.tg-under.tg-s[data-badge]::before{opacity:.55}
 .w.stop.stop-under::after{opacity:.5}
+
+/* Trope, subtle: the words of a group joined by a thin line under them, a stop as a short red bar after its word. */
+.w.tg-trope,.sp.tg-trope{text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:2px;text-underline-offset:7px;text-decoration-skip-ink:none}
+.w.tg-trope.tg-under,.sp.tg-trope.tg-under{text-decoration-thickness:1.5px}
+.w.stop::after,.w.missing-stop::after{content:"";display:inline-block;width:3px;height:.75em;margin-inline-start:4px;border-radius:2px;background:#dc2626;vertical-align:-.05em}
+.w.missing-stop::after{background:none;outline:1.5px dashed #dc2626;opacity:.6}
+.w.bad-stop::after{background:#94a3b8;filter:none}
+.w.stop.stop-under::after{opacity:.35}
+.trope-marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.trope-marks .he{font:600 1.15rem "SBL Hebrew","Frank Ruhl Libre","Times New Roman",serif}
+/* A text scrolls with the page (no window of its own), except where the questions below have the other half of the screen. */
+.sheet-window:has(.text-page){height:auto;aspect-ratio:auto;overflow:visible;overscroll-behavior:auto}
+.builder .sheet-wrap:has(.text-page),.work.layout-side .sheet-wrap:has(.text-page){position:static}
+.work.split .sheet-window:has(.text-page),.work.split-narrow .sheet-window:has(.text-page){height:100%;overflow:auto;overscroll-behavior:auto}

@@ -1,12 +1,12 @@
 // Work types in the browser: the teacher's item editors (builder) and the student's / reviewer's item views (work page).
-import {esc, $, $$, attempt, toast, kindIcon, ICONS} from "../ui.mjs";
+import {esc, $, $$, attempt, toast, kindIcon, ICONS, dialog} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur, itemSegs, segsLabel, pasukGate} from "../texts.mjs";
 import {answered} from "../marking.mjs";
 import {wordsMarkup} from "../text-view.mjs";
 import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, optionalCat, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
-  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList, questionTitle} from "./core.mjs";
+  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList, questionTitle, TROPE_MARKS, DEFAULT_TROPE_MARKS} from "./core.mjs";
 
 // ---------- tagging session: one item at a time paints spans on a word container ----------
 // style: box | highlight | circle. cats: [{id, label, color, badge?}]. get() -> {spans, stops?}; set(next) saves.
@@ -180,7 +180,7 @@ const VIEW = {
   select(item, ctx) { return spanView(item, ctx, {style: "box", cats: questionCats(item), list: true}); },
   rashi(item, ctx) { return spanView(item, ctx, {style: "box", cats: RASHI_CATS, inline: rashiBlock(ctx.state, item)}); },
   trope(item, ctx) {
-    return spanView(item, ctx, {style: "circle", cats: [{id: "group", label: "Connect words", color: "#0f766e"}], stops: true,
+    return spanView(item, ctx, {style: "trope", cats: [{id: "group", label: "Connect words", color: "#0f766e"}], stops: true,
       get: a => ({spans: a.groups ?? [], stops: a.stops ?? []}), put: v => ({groups: v.spans, stops: v.stops}),
       key: k => ({spans: k?.groups ?? [], stops: k?.stops ?? []})});
   },
@@ -425,7 +425,7 @@ const DEFAULTS = {
   amdat: state => ({config: {header: state.content?.text ? `${state.content.text.heTitle}` : "", rows: [{label: ""}, {label: ""}]}, key: {cells: [[{}, {}, {}, {}], [{}, {}, {}, {}]]}}),
   wordbox: () => ({config: {words: []}, key: {boxes: []}}),
   rashi: state => ({config: {comment: rashiItems(state)[0]?.i ?? 0}, key: {spans: []}}),
-  trope: () => ({config: {level: 2}, key: {groups: [], stops: []}})
+  trope: state => state?.mySettings?.trope_marks ? {config: {level: "mine", marks: [...state.mySettings.trope_marks]}, key: {groups: [], stops: []}} : {config: {level: 2}, key: {groups: [], stops: []}}
 };
 export const itemDefaults = DEFAULTS;
 
@@ -495,11 +495,13 @@ const EDIT = {
       ${rashiBlock(st, item)}${chips(RASHI_CATS, [ERASE])}${hint}`, inline: true, keyView: {style: "box", cats: RASHI_CATS}};
   },
   trope(item) {
-    return {html: `<div class="row wrap"><label>Stops to mark <select data-c="level">${Object.entries(TROPE_LEVELS).map(([k, v]) => `<option value="${k}"${+item.config.level === +k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
-      <button type="button" class="btn small" data-suggest-trope>Fill in from the trope marks</button></div>
+    const mine = item.config.level === "mine" ? TROPE_MARKS.filter(m => (item.config.marks ?? DEFAULT_TROPE_MARKS).includes(m.id)) : null;
+    return {html: `<div class="row wrap"><label>Stops to mark <select data-c="level">${Object.entries(TROPE_LEVELS).map(([k, v]) => `<option value="${k}"${String(item.config.level) === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+      <button type="button" class="btn small" data-suggest-trope>Fill in from the trope marks</button><button type="button" class="btn ghost small" data-trope-settings title="Which trope you mark: for all your trope questions">My trope…</button></div>
+      ${mine ? `<p class="muted small" dir="auto">Sof pasuk and: <span lang="he" dir="rtl">${esc(mine.map(m => m.he).join(" · ") || "nothing else")}</span></p>` : ""}
       ${chips([{id: "group", label: "Connect words", color: "#0f766e"}], [{id: "stop", label: "🛑 Stop", color: "#dc2626"}, ERASE])}
       <p class="muted small">${(item.key.stops ?? []).length} stops, ${(item.key.groups ?? []).length} groups in the key.</p>`,
-    keyView: {style: "circle", cats: [{id: "group", label: "Group", color: "#0f766e"}], get: k => ({spans: k.groups ?? [], stops: k.stops ?? []}), put: v => ({groups: v.spans, stops: v.stops})}};
+    keyView: {style: "trope", cats: [{id: "group", label: "Group", color: "#0f766e"}], get: k => ({spans: k.groups ?? [], stops: k.stops ?? []}), put: v => ({groups: v.spans, stops: v.stops})}};
   }
 };
 
@@ -616,6 +618,20 @@ builderSections.push({id: "items", order: 10, async render(state) {
     const mine = new Set(itemSegs(item) ?? []), segs = []; for (let i = c.from; i <= c.to; i++) segs.push(i);
     return `<div class="seg-picker"><span class="muted small">For pesukim</span>${segs.map(i => `<button type="button" class="pk small${mine.has(i) ? " on" : ""}" data-item-seg="${i}" aria-pressed="${mine.has(i)}" title="pasuk ${esc(t.segments[i].n)}">${esc(t.segments[i].n)}</button>`).join("")}<span class="muted small">${mine.size ? "" : "all"}</span></div>`;
   }
+  state.mySettings ??= await state.ctx?.data?.teacherSettings?.(state.ctx.viewer).catch(() => ({})) ?? {};
+  // "My trope": which trope marks are stops, for every trope question of this teacher (his account).
+  async function tropeSettings(item) {
+    const have = new Set(state.mySettings.trope_marks ?? DEFAULT_TROPE_MARKS);
+    const fd = await dialog({title: "My trope", ok: "Save for my account", body: `<p class="muted">Which trope marks are stops in your trope questions? Sof pasuk always is. This is saved on your account and used for every trope question set to “My trope”.</p>
+      <div class="trope-marks">${TROPE_MARKS.map(m => `<label class="pill"><input type="checkbox" name="m" value="${m.id}"${have.has(m.id) ? " checked" : ""}> <span lang="he" dir="rtl" class="he">${esc(m.he)}</span> <small class="muted">${esc(m.en)}</small></label>`).join("")}</div>`});
+    if (!fd) return;
+    const marks = fd.getAll("m");
+    state.mySettings = await state.ctx.data.saveTeacherSettings(state.ctx.viewer, {trope_marks: marks});
+    // The assignment may have been saved (and its questions copied) while the dialog was open: this question as it is now.
+    const it = a().items.find(x => x.id === item.id) ?? item;
+    it.config.level = "mine"; it.config.marks = [...marks]; save(); redraw();
+    toast("Saved on your account. Tap “Fill in from the trope marks” to mark this question with it.");
+  }
   // Wordbox questions made together are a group: their words are tapped in the text, one word for each question.
   const wbGroup = item => { const items = a().items ?? []; return item.group ? items.filter(q => q.type === "wordbox" && q.group === item.group) : [item]; };
   function wbQuestion(after) {
@@ -647,7 +663,8 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (e.target.matches("[data-pick-each]")) { if (picking) picking.each = e.target.checked; return; }
     const item = itemOf(e.target); if (!item) return;
     const c = e.target.dataset.c;
-    if (c) { item.config[c] = e.target.type === "checkbox" ? e.target.checked : e.target.value; save(); if (c === "comment") { item.key.spans = []; redraw(); } return; }
+    if (c === "level" && e.target.value === "mine") item.config.marks = [...(state.mySettings?.trope_marks ?? DEFAULT_TROPE_MARKS)];
+    if (c) { item.config[c] = e.target.type === "checkbox" ? e.target.checked : e.target.value; save(); if (c === "level") { redraw(); return; } if (c === "comment") { item.key.spans = []; redraw(); } return; }
     if (e.target.dataset.easy) { const q = item.config.questions.find(x => x.id === e.target.dataset.easy); if (q) { q.easy = e.target.checked; save(); } return; }
     if (e.target.dataset.speaker != null) { item.key.spans[+e.target.dataset.speaker].speaker = e.target.value; save(); }
   });
@@ -724,9 +741,10 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (e.target.closest("[data-wb-later-del]")) { item.config.later = Math.max(0, (+item.config.later || 0) - 1); save(); redraw(); return; }
     const db = e.target.closest("[data-delbox]");
     if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
+    if (e.target.closest("[data-trope-settings]")) { tropeSettings(item); return; }
     if (e.target.closest("[data-suggest-trope]")) {
       const c = state.content; if (!c?.text) return;
-      const segs = itemSegs(item), s = suggestTrope(wordList(c.text, c.from, c.to).filter(w => !segs || segs.includes(+String(w.id).split(":")[0])), +item.config.level || 2);
+      const segs = itemSegs(item), s = suggestTrope(wordList(c.text, c.from, c.to).filter(w => !segs || segs.includes(+String(w.id).split(":")[0])), item.config);
       item.key = {groups: s.groups, stops: s.stops}; save(); toast(`Filled in ${s.stops.length} stops from the trope marks. Adjust them if needed.`); redraw(); return;
     }
     const ap = e.target.closest("[data-amdat-pick]");

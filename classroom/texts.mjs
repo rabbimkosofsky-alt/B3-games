@@ -110,6 +110,13 @@ export function remapFills(fills, seg, before, after) {
 
 // Hebrew numbers for pasuk and perek numbers (1 → א, 15 → טו, 16 → טז).
 const ONES = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"], TENS = ["", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ"], HUNDREDS = ["", "ק", "ר", "ש", "ת"];
+// An assignment's name in Hebrew: the sefer and perek with the pesukim in Hebrew numbers ("שמות ד, יח–כא").
+export function hebrewTitle(t, from, to) {
+  const part = t.kind !== "gemara" && (from > 0 || to < t.segments.length - 1);
+  if (!part) return t.heTitle || t.title;
+  const n = i => /^\d+$/.test(String(t.segments[i]?.n)) ? hebNum(t.segments[i].n) : String(t.segments[i]?.n ?? "");
+  return `${t.heTitle || t.title}, ${n(from)}${to > from ? `–${n(to)}` : ""}`;
+}
 export function hebNum(n) {
   n = Number(n);
   if (!Number.isInteger(n) || n <= 0 || n >= 500) return String(n);

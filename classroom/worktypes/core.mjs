@@ -136,16 +136,37 @@ export function wordboxTiles(word, extra = 3, seed = 1) {
 // ---------- trope ----------
 // Disjunctive accents (stops), from strongest. Level 1: sof pasuk + etnachta. Level 2: + segol, shalshelet, zakef, tipcha, revia. Level 3: every disjunctive.
 const LEVELS = {1: /[֑]/, 2: /[֑֖֒֓֔֕֗]/, 3: /[֑-֭֮֡]/};
-export const TROPE_LEVELS = {1: "Sof pasuk and etnachta", 2: "Main stops (+ zakef, segol, shalshelet, tipcha, revia)", 3: "Every disjunctive accent"};
+export const TROPE_LEVELS = {1: "Sof pasuk and etnachta", 2: "Main stops (+ zakef, segol, shalshelet, tipcha, revia)", 3: "Every disjunctive accent", mine: "My trope (my account settings)"};
+// The stopping trope (disjunctive accents) a teacher can choose for his account. Sof pasuk always stops.
+export const TROPE_MARKS = [
+  {id: "etnachta", he: "אתנחתא", en: "Etnachta", ch: "\u0591"}, {id: "segol", he: "סגול", en: "Segol", ch: "\u0592"},
+  {id: "shalshelet", he: "שלשלת", en: "Shalshelet", ch: "\u0593"}, {id: "zakef_katan", he: "זקף קטן", en: "Zakef katan", ch: "\u0594"},
+  {id: "zakef_gadol", he: "זקף גדול", en: "Zakef gadol", ch: "\u0595"}, {id: "tipcha", he: "טפחא", en: "Tipcha", ch: "\u0596"},
+  {id: "revia", he: "רביע", en: "Revia", ch: "\u0597"}, {id: "zarka", he: "זרקא", en: "Zarka", ch: "\u0598\u05AE"},
+  {id: "pashta", he: "פשטא", en: "Pashta", ch: "\u0599"}, {id: "yetiv", he: "יתיב", en: "Yetiv", ch: "\u059A"},
+  {id: "tevir", he: "תביר", en: "Tevir", ch: "\u059B"}, {id: "geresh", he: "גרש", en: "Geresh", ch: "\u059C\u059D"},
+  {id: "gershayim", he: "גרשיים", en: "Gershayim", ch: "\u059E"}, {id: "pazer", he: "פזר", en: "Pazer", ch: "\u05A1"},
+  {id: "karnei_para", he: "קרני פרה", en: "Karnei para", ch: "\u059F"}, {id: "telisha_gedola", he: "תלישא גדולה", en: "Telisha gedola", ch: "\u05A0"}
+];
+export const DEFAULT_TROPE_MARKS = ["etnachta", "segol", "shalshelet", "zakef_katan", "zakef_gadol", "tipcha", "revia"];
+// A trope question's rule: its level (1–3), or "mine" with the marks the teacher chose (config.marks).
+function tropeRule(level) {
+  if (level && typeof level === "object") {
+    if (level.level === "mine") { const chs = TROPE_MARKS.filter(m => (level.marks ?? DEFAULT_TROPE_MARKS).includes(m.id)).map(m => m.ch).join("");
+      return chs ? new RegExp(`[${chs}]`) : null; }
+    level = +level.level || 2;
+  }
+  return LEVELS[level] ?? LEVELS[2];
+}
 // Suggested key from the trope marks: stops after words with a disjunctive accent, and the words between stops grouped.
 export function suggestTrope(wordItems, level = 2) {
-  const stops = [], groups = [];
+  const rule = tropeRule(level), stops = [], groups = [];
   let cur = [];
   wordItems.forEach((w, i) => {
     cur.push(w.id);
     const last = i === wordItems.length - 1 || wordItems[i + 1].seg !== w.seg;
     // Pashta (U+0599) and the postpositive marks sit on the last letter; qadma (U+05A8) looks the same but connects. Sefaria's text distinguishes them.
-    if (last || LEVELS[level]?.test(w.text)) { stops.push(w.id); if (cur.length) groups.push({cat: "group", words: cur}); cur = []; }
+    if (last || rule?.test(w.text)) { stops.push(w.id); if (cur.length) groups.push({cat: "group", words: cur}); cur = []; }
   });
   return {stops, groups};
 }

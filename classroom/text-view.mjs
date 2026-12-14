@@ -4,7 +4,7 @@ import {esc, $, $$, attempt, toast, dialog, SOURCE_ICONS} from "./ui.mjs";
 import {contentRenderers} from "./content.mjs";
 import {sourceChoices} from "./views/builder.mjs";
 
-import {words, wordId, splitDibur, attribution, KIND_LABELS, SHOWN_KINDS, LICENSE_CHOICES, rangeLabel, phrases, textRows, toggleSplit, remapFills, textOptions, TEXT_LAYOUTS, TRANSLATION_MODES, hebNum, perekProgress, nextRange} from "./texts.mjs";
+import {words, wordId, splitDibur, attribution, KIND_LABELS, SHOWN_KINDS, LICENSE_CHOICES, rangeLabel, phrases, textRows, toggleSplit, remapFills, textOptions, TEXT_LAYOUTS, TRANSLATION_MODES, hebNum, hebrewTitle, perekProgress, nextRange} from "./texts.mjs";
 
 // Text pages are laid out at one fixed width and zoomed to fit, so a mark at x,y is on the same word on every screen.
 const PAGE_W = 640;
@@ -159,7 +159,7 @@ export async function textOptionsDialog(state, textId, prev = null) {
   const translation = fd.get("translation");
   return {kind: "text", text_id: t.id, from, to, translation_id: fd.get("tr"), layout: fd.get("layout"), translation, show_translation: translation === "shown",
     show_commentary: fd.get("show_cmt") === "on", fills: same ? prev.fills ?? {} : {}, splits: same ? prev.splits ?? {} : {}, name: t.title,
-    title: `${t.title}${t.kind !== "gemara" && (from || to < t.segments.length - 1) ? `:${t.segments[from].n}${to > from ? `–${t.segments[to].n}` : ""}` : ""}`};
+    title: hebrewTitle(t, from, to)};
 }
 
 // The kinds shown for now (texts.mjs SHOWN_KINDS). localStorage "classroom.allTexts" = "1" shows them all (for checks).
@@ -262,7 +262,7 @@ export async function choosePesukim(state, prev = null) {
   return {kind: "text", text_id: t.id, from, to, translation_id: same ? prev.translation_id ?? t.translations[0]?.id : t.translations[0]?.id,
     layout: same && prev.layout ? prev.layout : t.kind === "chumash" ? "chumash" : "column", translation, show_translation: translation === "shown",
     show_commentary: fd.get("show_cmt") === "on", fills: same ? prev.fills ?? {} : {}, splits: same ? prev.splits ?? {} : {}, name: t.title,
-    title: `${t.title}${t.kind !== "gemara" && (from || to < t.segments.length - 1) ? `:${t.segments[from].n}${to > from ? `–${t.segments[to].n}` : ""}` : ""}`};
+    title: hebrewTitle(t, from, to)};
 }
 
 // Above the text: the whole perek in one thin bar (done in other assignments · this assignment · still to come).
@@ -284,14 +284,13 @@ sourceChoices.push({kind: "text", icon: SOURCE_ICONS.text, get label() { return 
     const src = await choosePesukim(state);
     if (!src) return null;
     if (!state.assignment.title) { state.assignment.title = src.title; const el = $("#title", state.root); if (el) el.value = src.title; }
-    delete src.title;
+    src.auto_title = src.title; delete src.title;
     return src;
   },
   // "Pesukim" on an assignment that already has its text: the same chooser (it keeps the look, lines and fills).
   async pesukim(state) {
-    const src = await choosePesukim(state, state.assignment.source);
-    if (src) delete src.title;
-    return src;
+    // Its new name (title) goes back too: the page uses it when the name was the automatic one.
+    return choosePesukim(state, state.assignment.source);
   },
   // "Text options" on an assignment that already has its text: range, layout and translation.
   async edit(state) {

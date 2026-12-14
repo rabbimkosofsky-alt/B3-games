@@ -439,7 +439,7 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
         let key = {spans: []};
         if (it.type === "wordbox") { config.words = []; key = {boxes: []}; }
         if (it.type === "amdat") { if (text) config.header = text.heTitle; key = {cells: (config.rows ?? []).map(() => [{}, {}, {}, {}])}; }
-        if (it.type === "trope") { const sg = text ? suggestTrope(wordList(text, from, to), +config.level || 2) : {stops: [], groups: []}; key = {stops: sg.stops, groups: sg.groups}; }
+        if (it.type === "trope") { const sg = text ? suggestTrope(wordList(text, from, to), config) : {stops: [], groups: []}; key = {stops: sg.stops, groups: sg.groups}; }
         if (it.type === "typed") key = {answer: "", keywords: ""};
         if (it.type === "rashi" && text) { const r = text.commentaries.find(c => c.name === "Rashi"); config.comment = Math.max(0, r ? r.items.findIndex(c => c.segment >= from && c.segment <= to) : 0); }
         return {id: "i" + Math.random().toString(36).slice(2, 10) + n, type: it.type, prompt: it.prompt ?? "", config, key};
@@ -559,6 +559,15 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
     // Pointers move too often to save; they are sent to everyone on the board and checked where they arrive.
     livePoint(v, id, point) { canRead(v); const p = point ? cleanPoint(point) : null; adapter.broadcast?.(`live:${id}`, {from: v.id, name: v.display_name, ...(p ?? {gone: true}), at: Date.now()}); },
     onLivePoint(id, cb) { return adapter.onBroadcast?.(`live:${id}`, cb) ?? (() => {}); },
+
+    // ---------- the teacher's own settings (his account): {trope_marks: [...]} ----------
+    async teacherSettings(v) { needTeacher(v); return (await adapter.get("teacher_state", v.id))?.settings ?? {}; },
+    async saveTeacherSettings(v, patch) {
+      needTeacher(v);
+      const row = await adapter.get("teacher_state", v.id), settings = {...(row?.settings ?? {}), ...patch};
+      if (row) await adapter.update("teacher_state", v.id, {settings, updated_at: iso()}); else await adapter.insert("teacher_state", {id: v.id, settings, updated_at: iso()});
+      return settings;
+    },
 
     // ---------- "holds the teacher's place" ----------
     async lastPlace(v) { needTeacher(v); return (await adapter.get("teacher_state", v.id))?.last_assignment_id ?? null; },
