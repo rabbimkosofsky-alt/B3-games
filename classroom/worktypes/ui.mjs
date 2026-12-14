@@ -229,7 +229,8 @@ const VIEW = {
         ${keyBox ? `<p class="key" dir="rtl">${esc(keyBox.parts.join(" | "))} — ${esc(keyBox.meanings.join(" | "))} — ${esc(keyBox.whole)}</p>` : ""}
       </div>`;
     };
-    const html = () => boxes.map(cardHtml).join("");
+    const later = Array.from({length: +item.config?.later || 0}, () => `<div class="wb-card wb-card-later"><span class="wb-card-word" aria-hidden="true">?</span><span class="wb-card-state">Your teacher will choose this word.</span></div>`).join("");
+    const html = () => boxes.map(cardHtml).join("") + later;
     return {html: `<p class="muted small">Open a wordbox: tap a box in the second row, then tap letters to put them in it. Tap a letter in a box to take it out.</p><div class="wordboxes">${html()}</div><div class="wb-layer"></div>`, mount(el) {
       const wrap = el.querySelector(".wordboxes"), layer = el.querySelector(".wb-layer");
       // The open wordbox goes on the page itself: the questions column is a layer of its own, under the text window.
@@ -429,7 +430,9 @@ const EDIT = {
           <div class="wb-row wb-2" dir="rtl" lang="he">${parts.map((p, pi) => `${pi ? `<button type="button" class="wb-join" data-wjoin="${bi}:${cut[pi - 1]}" title="Join these two parts" aria-label="Join parts ${pi} and ${pi + 1}">⊕</button>` : ""}<span class="wb-slot wb-kslot">${p.map((g, gi) => `${gi ? `<button type="button" class="wb-cut" data-wsplit="${bi}:${(cut[pi - 1] ?? 0) + gi}" title="Split here" aria-label="Split before ${esc(g)}"></button>` : ""}<span class="tile">${esc(g)}</span>`).join("")}</span>`).join("")}</div>
           <div class="wb-row wb-3" dir="rtl">${parts.map((_, pi) => `<input data-b="${bi}:meaning:${pi}" dir="auto" value="${esc(b.meanings[pi] ?? "")}" placeholder="meaning" aria-label="Meaning of part ${pi + 1}">`).join("")}</div>
           <div class="wb-row wb-4"><input data-b="${bi}:whole" dir="auto" value="${esc(b.whole ?? "")}" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word"></div>
-          <div class="wb-key-foot"><span class="muted small">Tap between two letters to split a part, ⊕ to join two parts.</span><label class="small">Extra letters <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div></div>`; }).join("")}`};
+          <div class="wb-key-foot"><span class="muted small">Tap between two letters to split a part, ⊕ to join two parts.</span><label class="small">Extra letters <input type="number" min="0" max="8" data-b="${bi}:extra" value="${cfg.extra ?? 3}"></label></div></div>`; }).join("")}
+      ${Array.from({length: +item.config.later || 0}, (_, i) => `<div class="wb-later"><span class="wb-later-box" aria-hidden="true">?</span><span class="grow">Wordbox ${(item.key.boxes ?? []).length + i + 1}: <b>the word is chosen later</b>. Open this assignment in class and tap a word in the text.</span><button type="button" class="btn ghost small" data-wb-later-del aria-label="Remove this space">✕</button></div>`).join("")}
+      <button type="button" class="btn ghost small" data-wb-later>＋ A wordbox whose word I choose later</button>`};
   },
   rashi(item, st) {
     const list = rashiItems(st);
@@ -636,6 +639,8 @@ builderSections.push({id: "items", order: 10, async render(state) {
     if (wc) { const [bi, at] = (wc.dataset.wsplit ?? wc.dataset.wjoin).split(":").map(Number), b = item.key.boxes[bi];
       wbToggleCut(b, at); const w = item.config.words.find(x => x.word === b.word); if (w) w.count = b.parts.length;
       save(); redraw(); return; }
+    if (e.target.closest("[data-wb-later]")) { item.config.later = (+item.config.later || 0) + 1; save(); redraw(); return; }
+    if (e.target.closest("[data-wb-later-del]")) { item.config.later = Math.max(0, (+item.config.later || 0) - 1); save(); redraw(); return; }
     const db = e.target.closest("[data-delbox]");
     if (db) { const [b] = item.key.boxes.splice(+db.dataset.delbox, 1); item.config.words = item.config.words.filter(w => w.word !== b.word); save(); redraw(); return; }
     if (e.target.closest("[data-suggest-trope]")) {
@@ -672,7 +677,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
         s.onPick = (id, text) => {
           const k = item.key.boxes.findIndex(b => b.word === id);
           if (k >= 0) { item.key.boxes.splice(k, 1); item.config.words = item.config.words.filter(w => w.word !== id); }
-          else { const sug = suggestWordbox(text); item.key.boxes.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), ...sug}); item.config.words.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), count: sug.parts.length, extra: 3}); }
+          else { if (+item.config.later > 0) item.config.later--; const sug = suggestWordbox(text); item.key.boxes.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), ...sug}); item.config.words.push({word: id, text: text.replace(/[֑-֯׃]/g, ""), count: sug.parts.length, extra: 3}); }
           save(); draw(); s.render(); el.querySelector(`[data-item="${CSS.escape(item.id)}"] [data-cat=pick]`)?.classList.add("on");
         };
         chip.classList.add("on");

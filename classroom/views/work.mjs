@@ -169,7 +169,11 @@ export default async function work(ctx, root) {
   const offA = data.subscribe("assignments", async e => {
     if (e.type !== "sync" && e.row?.id !== w.assignment.id) return;
     const fresh = await data.work(viewer, w.submission.id).catch(() => null);
-    if (fresh) { w.assignment.source = fresh.assignment.source; state.content?.setFills?.(fresh.assignment.source?.fills ?? {}); }
+    if (!fresh) return;
+    w.assignment.source = fresh.assignment.source; state.content?.setFills?.(fresh.assignment.source?.fills ?? {});
+    // The questions changed (a wordbox word chosen in class, a question added or filled in): the page shows them, answers kept.
+    const shape = a => JSON.stringify((a.items ?? []).map(({verdicts, key, ...rest}) => rest));
+    if (shape(fresh.assignment) !== shape(w.assignment)) { if (dirty) await save.flush(); w.assignment.items = fresh.assignment.items; await draw(); }
   });
   return () => { off(); offA(); if (dirty) save.flush(); markup?.destroy(); parts.forEach(p => p?.destroy?.()); };
 }

@@ -219,16 +219,40 @@ function sum(parts) {
   return {earned: parts.reduce((t, p) => t + p.earned, 0), possible: parts.reduce((t, p) => t + p.possible, 0), review: parts.some(p => p.review), parts};
 }
 
-// Whole assignment. overrides: {itemId: earnedPoints} set by the teacher.
+// One answer's fingerprint: two students with the same answer get the same string (words in any order, typed text
+// without extra spaces, any letter case). The teacher's mark for an answer (item.verdicts[sig]) goes to all of them.
+export function answerSig(item, a) {
+  if (!a || typeof a !== "object") return "";
+  const t = s => stripTrope(String(s ?? "")).replace(/\s+/g, " ").trim().toLowerCase();
+  const spans = s => (s ?? []).filter(x => x?.words?.length).map(x => `${x.cat}:${[...x.words].sort().join(",")}`).sort();
+  const out = {};
+  if (a.text != null) out.text = t(a.text);
+  if (a.spans) out.spans = spans(a.spans);
+  if (a.stops) out.stops = [...a.stops].sort();
+  if (a.groups) out.groups = spans(a.groups);
+  if (a.boxes) out.boxes = Object.keys(a.boxes).sort().map(k => { const b = a.boxes[k] ?? {};
+    return [k, (b.parts ?? []).map(p => (p ?? []).map(x => x?.t ?? x).join("")), (b.meanings ?? []).map(t), t(b.whole)]; });
+  if (a.cells) out.cells = a.cells.map(r => (r ?? []).map(t));
+  if (a.lines) out.lines = Object.keys(a.lines).sort().filter(k => t(a.lines[k])).map(k => [k, t(a.lines[k])]);
+  for (const k of Object.keys(a).sort()) if (!(k in out)) out[k] = a[k];
+  return JSON.stringify(out);
+}
+const hasAnswer = a => !!a && typeof a === "object" && Object.values(a).some(v => v != null && v !== "" && v !== false && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length));
+const isPoints = x => x != null && x !== "" && Number.isFinite(+x);
+
+// Whole assignment. overrides: {itemId: earnedPoints} the teacher gave this student. A question with no answer key yet
+// is worth one point that waits for the teacher; his mark for an answer (item.verdicts) counts for every student with
+// that same answer. A student's own override comes first.
 export function gradeAll(items, answers = {}, overrides = {}) {
   const per = (items ?? []).map(item => {
-    const g = gradeItem(item, answers[item.id] ?? {});
-    const o = overrides?.[item.id];
-    const earned = o != null && o !== "" && Number.isFinite(+o) ? Math.max(0, Math.min(g.possible, +o)) : g.earned;
+    const a = answers[item.id] ?? {}, g0 = gradeItem(item, a);
+    const g = g0.possible ? g0 : {...g0, earned: 0, possible: 1, review: true, nokey: true};
+    const o = overrides?.[item.id], v = hasAnswer(a) ? item.verdicts?.[answerSig(item, a)] : undefined;
+    const set = isPoints(o), bySame = !set && isPoints(v);
+    const earned = set ? Math.max(0, Math.min(g.possible, +o)) : bySame ? Math.max(0, Math.min(g.possible, +v)) : g.earned;
     // overridden: the teacher gave the points (even when they are the same as the automatic ones, e.g. 0 for a typed
     // answer): the question is checked and no longer waits for review.
-    const set = o != null && o !== "" && Number.isFinite(+o);
-    return {id: item.id, type: item.type, ...g, auto: g.earned, earned, overridden: set, changed: earned !== g.earned};
+    return {id: item.id, type: item.type, ...g, auto: g.earned, earned, overridden: set || bySame, bySame, changed: earned !== g.earned};
   });
   const earned = per.reduce((t, p) => t + p.earned, 0), possible = per.reduce((t, p) => t + p.possible, 0);
   return {items: per, earned, possible, percent: possible ? Math.round(earned / possible * 100) : null, review: per.some(p => p.review && !p.overridden)};

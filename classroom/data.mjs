@@ -4,7 +4,7 @@
 // Every function takes the viewer (a profile row) and checks what that role may see or change. These checks
 // mirror the planned Supabase row-level security; the backend must enforce them independently.
 import {normalizeTranslation, wordList} from "./texts.mjs";
-import {gradeAll, suggestTrope} from "./worktypes/core.mjs";
+import {gradeAll, suggestTrope, answerSig} from "./worktypes/core.mjs";
 import {masteryBank, pickQuiz, hash} from "./worktypes/advanced.mjs";
 import {defaultPermissions, cleanPermissions, allowed, cleanPoint, cleanWords, pushTranslations, LIMITS} from "./live.mjs";
 import {transition, studentCanEdit, libraryCard, recentlyAssigned, cleanName, parseDue, canMoveFolder, MAX_UPLOAD_BYTES, gradebook} from "./model.mjs";
@@ -353,6 +353,30 @@ export function createData(adapter, {now = () => new Date(), texts = {catalog: a
         .filter(([, x]) => x !== "" && x != null && Number.isFinite(+x)).map(([k, x]) => [k, +x]));
       const grade = gradeAll(w.assignment.items ?? [], w.submission.answers ?? {}, clean);
       return adapter.update("submissions", id, {overrides: clean, grade, auto_score: grade.percent, updated_at: iso()});
+    },
+
+    // The teacher's mark for one answer to a question (sig: answerSig of that answer): every student with the same answer
+    // gets it, now and later. An empty value clears it. Those students' own points for the question give way to it.
+    async setVerdict(v, assignmentId, itemId, sig, points) {
+      const a = await ownAssignment(v, assignmentId);
+      const items = (a.items ?? []).map(it => {
+        if (it.id !== itemId) return it;
+        const verdicts = {...(it.verdicts ?? {})};
+        if (points === "" || points == null || !Number.isFinite(+points)) delete verdicts[sig]; else verdicts[sig] = +points;
+        return {...it, verdicts};
+      });
+      const updated = await adapter.update("assignments", assignmentId, {items, updated_at: iso()});
+      const item = items.find(it => it.id === itemId);
+      const givens = await adapter.select("class_assignments", {assignment_id: assignmentId});
+      const subs = givens.length ? await adapter.select("submissions", {class_assignment_id: givens.map(g => g.id)}) : [];
+      for (const s of subs) {
+        if (s.status === "assigned") continue;
+        const overrides = {...(s.overrides ?? {})};
+        if (answerSig(item, s.answers?.[itemId]) === sig) delete overrides[itemId];
+        const grade = gradeAll(items, s.answers ?? {}, overrides);
+        await adapter.update("submissions", s.id, {overrides, grade, auto_score: grade.percent, updated_at: iso()});
+      }
+      return updated;
     },
 
     // ---------- tokens (to connect with tokens.sols.tools later) ----------

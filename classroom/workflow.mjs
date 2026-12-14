@@ -40,7 +40,7 @@ reviewPanels.push({id: "grading", order: 1, render(state) {
     el.innerHTML = items.length ? `<h3>Automatic grading</h3>
       <table class="grade-table"><thead><tr><th>Question</th><th>Auto</th><th>Points</th></tr></thead><tbody>
       ${g.items.map((it, i) => `<tr><td>${i + 1}. ${esc(TYPES[it.type]?.label ?? it.type)}${it.review ? ` <span title="Typed answer: check it">✎</span>` : ""}</td><td>${fmt(it.auto)}/${fmt(it.possible)}</td>
-        <td><input type="number" step="0.5" min="0" max="${it.possible}" data-override="${esc(it.id)}" value="${s.overrides?.[it.id] ?? ""}" placeholder="${fmt(it.auto)}" aria-label="Points for question ${i + 1}" ${state.ctx.readOnly ? "disabled" : ""}></td></tr>`).join("")}
+        <td><input type="number" step="0.5" min="0" max="${it.possible}" data-override="${esc(it.id)}" value="${s.overrides?.[it.id] ?? (it.bySame ? it.earned : "")}" placeholder="${fmt(it.auto)}" aria-label="Points for question ${i + 1}"${it.bySame ? ` title="Marked for everyone with this answer (Mark by question). Change it here for him alone."` : ""} ${state.ctx.readOnly ? "disabled" : ""}></td></tr>`).join("")}
       </tbody><tfoot><tr><th>Total</th><th colspan="2">${fmt(g.earned)} / ${fmt(g.possible)} = <b>${g.percent ?? "—"}%</b></th></tr></tfoot></table>
       ${g.review ? `<p class="muted small">✎ Typed answers have a suggested score from your keywords. Type the points to confirm or change them.</p>` : ""}
       ${state.ctx.readOnly ? "" : `<button type="button" class="btn ghost small" id="use-percent">Use ${g.percent ?? 0}% as the mark</button>`}`

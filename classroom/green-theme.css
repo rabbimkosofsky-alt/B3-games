@@ -402,3 +402,8 @@ button.src-tag{cursor:pointer}button.src-tag:hover{background:#dcefe3}
 /* Make an assignment uses the whole screen: the extra room goes to the questions (left room for the drawing toolbar). */
 main:has(.builder){max-width:none;padding-left:max(2vw,84px)}
 @media (min-width:1401px){.builder{grid-template-columns:minmax(0,1fr) calc(clamp(380px,36vw,720px) * var(--qs,1))}}
+/* Wordboxes whose word the teacher chooses later. */
+.wb-later{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border:2px dashed #bcdcc8;border-radius:16px;background:#fbfdfc;font-size:.92em}
+.wb-later-box,.wb-card-later .wb-card-word{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--cp-green-soft);color:var(--cp-green-dark);font:700 1.3rem var(--cp-font)}
+.wb-card-later{border-style:dashed}
+.mark-table .same-chip{background:var(--cp-green-soft);color:var(--cp-green-dark)}

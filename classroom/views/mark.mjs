@@ -1,9 +1,10 @@
 // Mark by question: one page to mark a whole class. For each question, every student's answer with its points (the
 // automatic score, which the teacher can change, or ✓ full / ✗ none); at the end each student's total, a mark and
-// "Return with mark". Each student's own page still works the same (the same points and marks).
+// "Return with mark". Students with the same answer are one row: its mark is the mark for that answer, for all of them
+// and for anyone who gives it later (item.verdicts). A question with no answer key yet waits for these marks.
 import {esc, $, $$, attempt, toast, statusChip, kindIcon} from "../ui.mjs";
 import {STATUS_LABELS} from "../model.mjs";
-import {TYPES, gradeAll} from "../worktypes/core.mjs";
+import {TYPES, gradeAll, answerSig} from "../worktypes/core.mjs";
 import {wordList} from "../texts.mjs";
 import {answerSummary, answered} from "../marking.mjs";
 
@@ -40,16 +41,16 @@ export default async function mark(ctx, root) {
           <header class="row wrap"><span class="num">${i + 1}</span>${kindIcon(item.type)}
             <div class="grow"><strong>${esc(item.prompt || TYPES[item.type]?.label || item.type)}</strong><small class="muted">${esc(TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div></header>
           ${rows.length ? `<div class="table-wrap"><table class="mark-table"><thead><tr><th scope="col">Student</th><th scope="col">Answer</th><th scope="col">Points</th><th scope="col"><span class="sr">Full or none</span></th></tr></thead><tbody>
-            ${rows.map(({student, submission: s}) => {
-              const g = grades.get(s.id).items.find(x => x.id === item.id) ?? {earned: 0, possible, auto: 0, review: false, overridden: false};
-              const a = (s.answers ?? {})[item.id], sum = answerSummary(item, a, wordText), has = answered(item, a);
-              // Nothing answered: nothing to check (it has no points).
-              const needs = has && g.review && !g.overridden;
-              return `<tr data-sub="${esc(s.id)}" class="${needs ? "needs" : ""}">
-                <th scope="row">${esc(student.display_name)}</th>
-                <td class="ans"${/[֐-׿]/.test(sum) ? ' dir="auto"' : ""}>${sum ? esc(sum) : has ? `<a href="#/work/${esc(s.id)}">See his work</a>` : `<span class="muted">No answer</span>`}${needs ? ` <span class="chip warn">to check</span>` : ""}</td>
-                <td class="pts"><input type="number" step="0.5" min="0" max="${g.possible}" data-pts="${esc(item.id)}" value="${s.overrides?.[item.id] ?? ""}" placeholder="${pts(g.auto)}" aria-label="Points for ${esc(student.display_name)}, question ${i + 1} (automatic: ${pts(g.auto)})" ${ro ? "disabled" : ""}> <span class="muted">/ ${pts(g.possible)}</span></td>
-                <td class="quick">${ro ? "" : `<button type="button" class="btn small" data-full="${esc(item.id)}" data-max="${g.possible}" title="Full points">✓</button><button type="button" class="btn small" data-none="${esc(item.id)}" title="No points">✗</button>`}</td></tr>`;
+            ${answerGroups(item, rows, grades).map((grp, gi) => {
+              const {g, sum, has, needs, people} = grp, key = `${item.id}#${gi}`; groupsByKey.set(key, grp);
+              const verdict = item.verdicts?.[grp.sig];
+              // The mark for this answer (for all who gave it); one student alone: his own points if he has some.
+              const value = verdict ?? (people.length === 1 ? people[0].own : null) ?? "";
+              return `<tr data-group="${esc(key)}" class="${needs ? "needs" : ""}">
+                <th scope="row">${people.map(p => `<a href="#/work/${esc(p.s.id)}">${esc(p.student.display_name)}</a>${p.own != null ? ` <small class="muted" title="His own points on his page">(${pts(+p.own)})</small>` : ""}`).join(", ")}${people.length > 1 && has ? ` <span class="chip same-chip">${people.length} the same</span>` : ""}</th>
+                <td class="ans"${/[֐-׿]/.test(sum) ? ' dir="auto"' : ""}>${sum ? esc(sum) : has ? `<a href="#/work/${esc(people[0].s.id)}">See his work</a>` : `<span class="muted">No answer</span>`}${needs ? ` <span class="chip warn">to check</span>` : ""}${g.nokey && has ? ` <span class="chip">no answer key yet</span>` : ""}</td>
+                <td class="pts">${has ? `<input type="number" step="0.5" min="0" max="${g.possible}" data-pts value="${esc(String(value))}" placeholder="${pts(g.auto)}" aria-label="Points for ${esc(people.map(p => p.student.display_name).join(", "))}, question ${i + 1} (automatic: ${pts(g.auto)})" ${ro ? "disabled" : ""}> <span class="muted">/ ${pts(g.possible)}</span>` : `<span class="muted">0 / ${pts(g.possible)}</span>`}</td>
+                <td class="quick">${ro || !has ? "" : `<button type="button" class="btn small" data-full data-max="${g.possible}" title="Full points${people.length > 1 ? " for all of them" : ""}">✓</button><button type="button" class="btn small" data-none title="No points${people.length > 1 ? " for all of them" : ""}">✗</button>`}</td></tr>`;
             }).join("")}</tbody></table></div>` : `<p class="empty">No student has started yet.</p>`}
         </section>`;
       }).join("")}
@@ -63,17 +64,33 @@ export default async function mark(ctx, root) {
     window.scrollTo(0, keep);
   }
   const subOf = el => d.rows.find(r => r.submission?.id === el.closest("[data-sub]")?.dataset.sub)?.submission;
-  async function setPoints(s, itemId, value) {
-    const updated = await data.setOverrides(viewer, s.id, {[itemId]: value});
-    Object.assign(s, updated); draw();
+  // Students with the same answer to a question are one row (no answer: one row too).
+  const groupsByKey = new Map();
+  function answerGroups(item, rows, grades) {
+    const by = new Map();
+    for (const {student, submission: s} of rows) {
+      const a = (s.answers ?? {})[item.id], has = answered(item, a), sig = has ? answerSig(item, a) : "";
+      const g = grades.get(s.id).items.find(x => x.id === item.id);
+      if (!by.has(sig)) by.set(sig, {sig, has, g, sum: answerSummary(item, a, wordText), people: []});
+      by.get(sig).people.push({student, s, own: s.overrides?.[item.id] ?? null});
+    }
+    return [...by.values()].map(grp => ({...grp, needs: grp.has && grp.people.some(p => { const g = grades.get(p.s.id).items.find(x => x.id === item.id); return g.review && !g.overridden; })}))
+      .sort((x, y) => (y.has - x.has) || (y.needs - x.needs) || (y.people.length - x.people.length));
+  }
+  // A mark for a row is the mark for that answer: everyone who gave it, and anyone who gives it later.
+  async function markGroup(key, value) {
+    const grp = groupsByKey.get(key), itemId = key.split("#")[0]; if (!grp) return;
+    d.assignment = await data.setVerdict(viewer, d.assignment.id, itemId, grp.sig, value);
+    d = await data.givenDetail(viewer, ctx.params[0]); items.splice(0, items.length, ...(d.assignment.items ?? [])); draw();
+    toast(grp.people.length > 1 ? `Marked for all ${grp.people.length} with this answer, and anyone who gives it later.` : "Marked. Anyone who gives the same answer gets the same.");
   }
   root.onchange = e => {
     const inp = e.target.closest("[data-pts]"); if (!inp) return;
-    const s = subOf(inp); if (s) attempt(async () => { await setPoints(s, inp.dataset.pts, inp.value); toast("Points saved."); });
+    attempt(() => markGroup(inp.closest("[data-group]").dataset.group, inp.value));
   };
   root.onclick = e => {
     const full = e.target.closest("[data-full]"), none = e.target.closest("[data-none]"), ret = e.target.closest("[data-return]");
-    if (full || none) { const s = subOf(e.target); if (s) attempt(() => setPoints(s, (full ?? none).dataset.full ?? none.dataset.none, full ? full.dataset.max : 0)); return; }
+    if (full || none) { attempt(() => markGroup(e.target.closest("[data-group]").dataset.group, full ? full.dataset.max : 0)); return; }
     if (ret) {
       const s = subOf(ret), row = ret.closest("tr"), m = $("[data-mark]", row).value.trim() || $("[data-mark]", row).placeholder;
       if (!s) return;
@@ -81,6 +98,6 @@ export default async function mark(ctx, root) {
     }
   };
   draw();
-  const off = data.subscribe("submissions", async () => { if (root.contains(document.activeElement) && document.activeElement.matches("input")) return; d = await data.givenDetail(viewer, ctx.params[0]); draw(); });
+  const off = data.subscribe("submissions", async () => { if (root.contains(document.activeElement) && document.activeElement.matches("input")) return; d = await data.givenDetail(viewer, ctx.params[0]); items.splice(0, items.length, ...(d.assignment.items ?? [])); draw(); });
   return off;
 }
