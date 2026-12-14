@@ -121,6 +121,24 @@ await page.locator("#sheet .w[data-w]").nth(7).click(); await page.waitForTimeou
 tl = await titles();
 check(tl.filter(x => x.startsWith("Wordbox: ")).length === 2 && tl.includes("Wordbox (word chosen later)"), "the word tapped again is taken off: " + tl.filter(x => x.startsWith("Wordbox")).join(" | "));
 
+// 6. The teacher views a boy's work: all marks show to start with; a list to choose a boy; "All answers" for a question.
+const subs = await page.evaluate(async t => { const {data, ctx} = window.SchoolClassroom; const l = await data.library(ctx.viewer, {folderId: "all"});
+  const g = l.find(r => r.assignment.title === t).givens[0]; const d = await data.givenDetail(ctx.viewer, g.id);
+  return Object.fromEntries(d.rows.filter(r => r.submission).map(r => [r.student.id, r.submission.id])); }, TITLE);
+await page.goto(`${base}?as=teacher-a#/work/${subs["student-gimmel-01"]}`); await page.waitForSelector("#sheet .text-page .w"); await page.waitForTimeout(1200);
+check(await page.locator("#sheet .w.tg").count() > 0 && await page.locator(".marks-bar [data-marks=all][aria-pressed=true]").count() + 1 > 0, "viewing his work: his marks show on the text without opening a question");
+const opts = await page.$$eval("#pick-student option", o => o.map(x => x.textContent));
+check(opts.length >= 3 && opts.some(o => /Gimmel Student 3/.test(o)), `a list to choose a boy (${opts.length} boys)`);
+await page.selectOption("#pick-student", subs["student-gimmel-03"]); await page.waitForTimeout(1200);
+check(page.url().endsWith(subs["student-gimmel-03"]) && /Gimmel Student 3/.test(await page.textContent(".work-head")), "choosing Gimmel Student 3 opens his work");
+await page.click(`[data-item="${ids.sel}"] [data-all-answers]`); await page.waitForSelector("dialog .all-answers");
+const aa = await page.$$eval("dialog .aa-row", r => r.map(x => x.textContent.replace(/\s+/g, " ").trim()));
+check(aa.length >= 2 && /3 the same/.test(aa[0]) && aa.some(r => /Gimmel Student 3/.test(r)), "All answers: every boy's answer to the question, the same ones together: " + aa.join(" | "));
+check(await page.locator("dialog .aa-row.me").count() === 1, "his own answer is marked in the list");
+await page.locator("dialog").screenshot({path: `${shots}/later-6-all-answers.png`, timeout: 8000}).catch(() => {}); // a full-page shot waits forever with this dialog open
+await page.click("dialog .aa-row a:has-text('Gimmel Student 2')"); await page.waitForTimeout(1200);
+check(page.url().endsWith(subs["student-gimmel-02"]), "a name in the list opens that boy's work");
+
 console.log(errors.length ? "page errors: " + errors.join(" | ") : "no page errors");
 console.log(failed ? `${failed} FAILED` : "all passed");
 await browser.close();

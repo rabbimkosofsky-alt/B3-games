@@ -3,10 +3,10 @@ import {esc, $, $$, attempt, toast, kindIcon, ICONS, dialog} from "../ui.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur, itemSegs, segsLabel, pasukGate} from "../texts.mjs";
-import {answered} from "../marking.mjs";
+import {answered, answerSummary} from "../marking.mjs";
 import {wordsMarkup} from "../text-view.mjs";
 import {TYPES, QUOTE_CATS, RASHI_CATS, AMDAT_COLS, QUESTION_COLORS, optionalCat, SPEAKER_ICONS, TROPE_LEVELS, addSpan, removeWord, range, catByWord,
-  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList, questionTitle, TROPE_MARKS, DEFAULT_TROPE_MARKS} from "./core.mjs";
+  graphemes, suggestWordbox, wordboxTiles, suggestTrope, gradeItem, keywordList, questionTitle, TROPE_MARKS, DEFAULT_TROPE_MARKS, answerSig, gradeAll} from "./core.mjs";
 
 // ---------- tagging session: one item at a time paints spans on a word container ----------
 // style: box | highlight | circle. cats: [{id, label, color, badge?}]. get() -> {spans, stops?}; set(next) saves.
@@ -367,12 +367,15 @@ workSections.push({id: "items", order: 10, async render(state) {
   // One pasuk at a time (the teacher's setting): questions set for later pesukim, and those pesukim, stay closed until
   // every question on the pasuk before them is answered. The teacher reviewing sees everything.
   const stepping = !!state.assignment.settings?.step_by_pasuk && !reviewing && items.some(itemSegs);
+  marksView.only = false; marksView.hidden.clear(); // every question's marks show to start with
+  el.addEventListener("click", e => { const b = e.target.closest("[data-all-answers]"); if (b) { const item = items.find(x => x.id === b.closest("[data-item]")?.dataset.item); if (item) allAnswers(state, item); } });
   el.innerHTML = `<h2>Questions and work</h2>${stepping ? `<p class="step-note" data-step-note></p>` : ""}${items.map((item, i) => {
     const g = reviewing ? gradeItem(item, state.answers[item.id] ?? {}) : grade?.items?.find(x => x.id === item.id);
     const showScore = g && (reviewing || state.submission.status === "returned_marked");
     return `<article class="item card" data-item="${esc(item.id)}"><header><span class="num">${i + 1}</span>${kindIcon(item.type)}
       <div class="grow"><strong>${esc(item.prompt || questionTitle(item))}</strong>${item.prompt || itemSegs(item) ? `<small>${esc([item.prompt ? questionTitle(item) : "", segsLabel(itemSegs(item), state.content?.text)].filter(Boolean).join(" · "))}</small>` : ""}</div>
-      ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}</header>
+      ${showScore ? `<span class="score" title="${g.review ? "Includes typed answers for the teacher to check" : "Automatic"}">${fmt(g.earned)} / ${fmt(g.possible)}${g.review ? " ✎" : ""}</span>` : ""}
+      ${reviewing && state.w?.given ? `<button type="button" class="btn ghost small" data-all-answers title="Every student's answer to this question">All answers</button>` : ""}</header>
       <div class="item-body"></div><p class="locked-note" hidden></p></article>`;
   }).join("")}`;
   const views = [];
@@ -521,6 +524,32 @@ function wbToggleCut(b, at) {
   b.parts = edges.slice(1).map((e, i) => g.slice(edges[i], e).join("")); b.meanings = meanings; b.suggested = false;
 }
 
+// "All answers": every student's answer to one question, the same answers together, each name opening his work.
+async function allAnswers(state, item) {
+  const d = await state.data.givenDetail(state.viewer, state.w.given.id);
+  const c = state.content, t = c?.text;
+  const map = t ? new Map(wordList(t, c.from, c.to).map(w => [w.id, String(w.text ?? w.he ?? "").replace(/[\u0591-\u05BD\u05AF\u05C0\u05C3]/g, "")])) : new Map();
+  const wordText = id => map.get(id) ?? "";
+  const items = d.assignment.items ?? [], fresh = items.find(x => x.id === item.id) ?? item;
+  const groups = new Map();
+  for (const {student, submission: s} of d.rows) {
+    if (!s || s.status === "assigned") continue;
+    const a = (s.answers ?? {})[item.id], has = answered(fresh, a), sig = has ? answerSig(fresh, a) : "";
+    const g = gradeAll(items, s.answers ?? {}, s.overrides ?? {}).items.find(x => x.id === item.id);
+    if (!groups.has(sig)) groups.set(sig, {has, sum: answerSummary(fresh, a, wordText), g, people: []});
+    groups.get(sig).people.push({student, s});
+  }
+  const list = [...groups.values()].sort((x, y) => (y.has - x.has) || (y.people.length - x.people.length));
+  const pts = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
+  await dialog({title: `All answers: ${item.prompt || questionTitle(item)}`, ok: "Close", cancel: "Close",
+    body: `<div class="all-answers">${list.length ? list.map(grp => `<div class="aa-row${grp.people.some(p => p.s.id === state.w.submission.id) ? " me" : ""}">
+      <div class="aa-who">${grp.people.map(p => `<a href="#/work/${esc(p.s.id)}">${esc(p.student.display_name)}</a>`).join(", ")}${grp.people.length > 1 && grp.has ? ` <span class="chip same-chip">${grp.people.length} the same</span>` : ""}</div>
+      <div class="aa-ans" dir="auto">${grp.sum ? esc(grp.sum) : grp.has ? `<span class="muted">Open his work to see it</span>` : `<span class="muted">No answer</span>`}</div>
+      <div class="aa-pts">${grp.has ? `${pts(grp.g.earned)} / ${pts(grp.g.possible)}${grp.g.review && !grp.g.overridden ? ` <span class="chip warn">to check</span>` : ""}` : ""}</div></div>`).join("") : `<p class="empty">No student has started yet.</p>`}</div>
+      <p class="muted small"><a href="#/mark/${esc(state.w.given.id)}">Mark by question</a>: one mark for each answer, for everyone who gave it.</p>`,
+    onOpen(form) { const cx = form.querySelector("[data-cancel]"); if (cx) cx.hidden = true; form.addEventListener("click", e => { if (e.target.closest("a[href]")) form.closest("dialog")?.close(); }); }});
+}
+
 builderSections.push({id: "items", order: 10, async render(state) {
   const el = document.createElement("section");
   el.className = "items-editor";
@@ -533,6 +562,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
     const t = item.prompt?.trim() || (item.type === "select" ? item.config?.questions?.map(q => q.prompt).filter(Boolean).join(" · ") : "") || "";
     return t ? esc(t.length > 90 ? t.slice(0, 90) + "…" : t) : `<span class="muted">No question written yet</span>`;
   };
+  marksView.only = false; marksView.hidden.clear();
   let picking = null; // {type, segs: Set, each} while the teacher chooses the pesukim for a new question
   // Questions added together (one for each pasuk) are a group that folds to one line.
   const groupKey = it => it.group ?? (itemSegs(it) ? "kind:" + it.type : null);

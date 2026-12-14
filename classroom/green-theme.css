@@ -429,3 +429,14 @@ main:has(.builder){max-width:none;padding-left:max(2vw,84px)}
 .sheet-window:has(.text-page){height:auto;aspect-ratio:auto;overflow:visible;overscroll-behavior:auto}
 .builder .sheet-wrap:has(.text-page),.work.layout-side .sheet-wrap:has(.text-page){position:static}
 .work.split .sheet-window:has(.text-page),.work.split-narrow .sheet-window:has(.text-page){height:100%;overflow:auto;overscroll-behavior:auto}
+
+/* Viewing work: choose a student; every answer to one question. */
+.student-pick{display:inline-flex;align-items:center;gap:4px}
+.student-pick select{min-height:34px;padding:2px 10px;border-radius:10px;max-width:220px}
+.all-answers{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;min-width:min(620px,80vw)}
+.aa-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--cp-line);border-radius:12px;background:#fff}
+.aa-row.me{border-color:var(--cp-green);box-shadow:0 0 0 1px var(--cp-green)}
+.aa-ans{font-size:1.05rem}
+@media (max-width:700px){.aa-row{grid-template-columns:1fr}}
+/* Scrolling: an inner window that reaches its end passes the scroll on to the page. */
+.work.split .work-sections,.work.layout-side .work-sections,.builder>.builder-side,.sheet-window{overscroll-behavior:auto}

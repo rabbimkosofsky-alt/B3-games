@@ -56,7 +56,8 @@ export default async function work(ctx, root) {
     if (mode !== "teacher") return {prev: null, next: null};
     const d = await data.givenDetail(viewer, w.given.id);
     const ids = d.rows.map(r => r.submission?.id).filter(Boolean), i = ids.indexOf(w.submission.id);
-    return {prev: ids[i - 1] ?? null, next: ids[i + 1] ?? null, count: ids.length, index: i};
+    const list = d.rows.filter(r => r.submission).map(r => ({id: r.submission.id, name: r.student.display_name, status: r.submission.status}));
+    return {prev: ids[i - 1] ?? null, next: ids[i + 1] ?? null, count: ids.length, index: i, list};
   }
 
   async function draw() {
@@ -80,7 +81,9 @@ export default async function work(ctx, root) {
         <div class="row wrap">${statusChip(s.status, STATUS_LABELS)}${s.mark && (mode === "teacher" || s.status === "returned_marked") ? `<span class="mark big" title="Mark">${esc(s.mark)}</span>` : ""}
           ${mode === "student" ? `<span id="save-state" class="muted" aria-live="polite"></span>${editable ? `<button class="btn primary" id="turn-in">Turn in</button>` : ""}` : ""}
           ${mode === "teacher" ? `<span class="live-dot" title="Updates live while the student works">● Live</span>
-            ${nav.prev ? `<a class="btn ghost small" href="#/work/${esc(nav.prev)}" aria-label="Previous student">‹</a>` : ""}${nav.next ? `<a class="btn ghost small" href="#/work/${esc(nav.next)}" aria-label="Next student">›</a>` : ""}` : ""}</div>
+            <span class="student-pick">${nav.prev ? `<a class="btn ghost small" href="#/work/${esc(nav.prev)}" aria-label="Previous student">‹</a>` : `<span class="btn ghost small" aria-hidden="true" style="visibility:hidden">‹</span>`}
+            <select id="pick-student" aria-label="Choose a student">${(nav.list ?? []).map(r => `<option value="${esc(r.id)}"${r.id === s.id ? " selected" : ""}>${esc(r.name)}${r.status === "assigned" ? " (not started)" : ""}</option>`).join("")}</select>
+            ${nav.next ? `<a class="btn ghost small" href="#/work/${esc(nav.next)}" aria-label="Next student">›</a>` : `<span class="btn ghost small" aria-hidden="true" style="visibility:hidden">›</span>`}</span>` : ""}</div>
       </div>
       ${mode === "student" && s.status === "corrections" ? `<p class="banner warn">Your teacher sent this back for corrections. Fix it and turn it in again.</p>` : ""}
       ${mode === "student" && s.status === "turned_in" ? `<p class="banner">Turned in ${esc(fmtDateTime(s.turned_in_at))}. Your teacher will return it.</p>` : ""}
@@ -124,6 +127,7 @@ export default async function work(ctx, root) {
     const sheet = $("#sheet", root), win = $("#sheet-window", root);
     $("#fit-slot", root)?.replaceWith(windowControls(viewer, win));
     if (split) splitBar($(".work-main", root), $(".split-bar", root), viewer);
+    $("#pick-student", root)?.addEventListener("change", e => ctx.go(`#/work/${e.target.value}`));
     $("#qsize-slot", root).replaceWith(sizeControl(viewer, $(".work", root), "qsize-work"));
     state.content?.destroy?.();
     state.content = await renderContent(sheet, a.source, data, {state});
