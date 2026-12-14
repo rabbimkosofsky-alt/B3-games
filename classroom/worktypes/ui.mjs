@@ -17,24 +17,42 @@ export function startSession(opts) {
   session = new Session(opts);
   return session;
 }
-export function paint(container, {style, cats, spans = [], stops = [], key = null, keyStops = null}) {
+// Every question's marks on the shared text (registered by the page): they stay, lighter, while another question is
+// open. markLayers: itemId -> {container(), style, cats, get() -> {spans, stops}}. Hidden: one question's, or all but the
+// open one ("Only the question I'm on").
+export const markLayers = new Map();
+export const marksView = {hidden: new Set(), only: false};
+export function repaintMarks() {
+  if (session) { session.render(); return; }
+  for (const c of new Set([...markLayers.values()].map(L => L.container()).filter(c => c?.isConnected))) paint(c, {style: "box", cats: []});
+}
+export function paint(container, {style, cats, spans = [], stops = [], key = null, keyStops = null, itemId = null}) {
   for (const el of container.querySelectorAll(".w,.sp")) {
     el.className = el.classList.contains("w") ? "w" : "sp";
     el.removeAttribute("data-badge"); el.style.removeProperty("--c");
   }
   const byId = id => container.querySelector(`.w[data-w="${CSS.escape(id)}"]`);
+  if (!marksView.only) for (const [id, L] of markLayers) {
+    if (id === itemId || marksView.hidden.has(id) || L.container() !== container) continue;
+    const v = L.get() ?? {}; paintSpans(L.style, L.cats, v.spans ?? [], true);
+    for (const w of v.stops ?? []) byId(w)?.classList.add("stop", "stop-under");
+  }
+  paintSpans(style, cats, spans, false);
+  function paintSpans(style, cats, spans, under) {
   const color = Object.fromEntries(cats.map(c => [c.id, c]));
+  const col = c => under ? `color-mix(in srgb, ${c} 40%, transparent)` : c;
   for (const s of spans) {
-    const els = s.words.map(byId).filter(Boolean);
+    const els = (s.words ?? []).map(byId).filter(Boolean);
     els.forEach((el, i) => {
-      el.classList.add("tg", `tg-${style}`); el.style.setProperty("--c", color[s.cat]?.color ?? "#64748b");
+      el.classList.add("tg", `tg-${style}`); el.classList.toggle("tg-under", under); // the open question's marks win el.style.setProperty("--c", col(color[s.cat]?.color ?? "#64748b"));
       if (i === 0) { el.classList.add("tg-s"); if (color[s.cat]?.badge) el.dataset.badge = color[s.cat].badge; if (s.speaker && SPEAKER_ICONS[s.speaker]) el.dataset.badge = SPEAKER_ICONS[s.speaker]; }
       if (i === els.length - 1) el.classList.add("tg-e");
       const sp = el.nextElementSibling;
-      if (i < els.length - 1 && sp?.classList.contains("sp")) { sp.classList.add("tg", `tg-${style}`); sp.style.setProperty("--c", color[s.cat]?.color ?? "#64748b"); }
+      if (i < els.length - 1 && sp?.classList.contains("sp")) { sp.classList.add("tg", `tg-${style}`); sp.style.setProperty("--c", col(color[s.cat]?.color ?? "#64748b")); }
     });
   }
-  for (const id of stops) byId(id)?.classList.add("stop");
+  }
+  for (const id of stops) { const el = byId(id); el?.classList.remove("stop-under"); el?.classList.add("stop"); }
   if (key) {
     const k = catByWord(key), mine = catByWord(spans);
     for (const id of new Set([...k.keys(), ...mine.keys()])) byId(id)?.classList.add(k.get(id) === mine.get(id) ? "ok" : "bad");
@@ -46,8 +64,8 @@ export function paint(container, {style, cats, spans = [], stops = [], key = nul
   }
 }
 class Session {
-  constructor({container, style, cats, get, set, editable = true, key = null, keyStops = null, label = "", segs = null}) {
-    Object.assign(this, {container, style, cats, get, set, editable, key, keyStops, label, cat: cats[0]?.id ?? null, anchor: null, down: null, dragged: false});
+  constructor({container, style, cats, get, set, editable = true, key = null, keyStops = null, label = "", segs = null, itemId = null}) {
+    Object.assign(this, {container, style, cats, get, set, editable, key, keyStops, label, itemId, cat: cats[0]?.id ?? null, anchor: null, down: null, dragged: false});
     // segs: the item's pesukim (segment indexes). Words outside them cannot be marked.
     this.segs = segs?.length ? new Set(segs.map(Number)) : null;
     const inScope = id => !this.segs || this.segs.has(+String(id).split(":")[0]);
@@ -90,7 +108,7 @@ class Session {
   setCat(cat) { this.cat = cat; this.anchor = null; this.render(); }
   render() {
     const cur = this.get();
-    paint(this.container, {style: this.style, cats: this.cats, spans: cur.spans ?? [], stops: cur.stops ?? [], key: this.key, keyStops: this.keyStops});
+    paint(this.container, {style: this.style, cats: this.cats, spans: cur.spans ?? [], stops: cur.stops ?? [], key: this.key, keyStops: this.keyStops, itemId: this.itemId});
     if (this.anchor) this.container.querySelector(`.w[data-w="${CSS.escape(this.anchor)}"]`)?.classList.add("tg-anchor");
   }
   destroy() {
@@ -103,6 +121,37 @@ class Session {
   }
 }
 
+const EYE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.1 6.1C3.4 7.9 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.9-2.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+// The bar ("Marks on the text: Show all / Only the question I'm on") and an eye on each question that marks the text.
+function marksControls(root) {
+  root.querySelector(".marks-bar")?.remove();
+  for (const b of root.querySelectorAll("[data-eye]")) b.remove();
+  if (markLayers.size < 2) return;
+  const bar = document.createElement("div");
+  bar.className = "marks-bar"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Marks on the text");
+  bar.innerHTML = `<span class="muted small">Marks on the text:</span><button type="button" class="chip" data-marks="all" aria-pressed="${!marksView.only}">Show all</button><button type="button" class="chip" data-marks="only" aria-pressed="${marksView.only}">Only the question I'm on</button>`;
+  const h2 = root.querySelector(":scope > h2"); h2 ? h2.after(bar) : root.prepend(bar);
+  for (const id of markLayers.keys()) {
+    const head = root.querySelector(`[data-item="${CSS.escape(id)}"] > header`); if (!head) continue;
+    const off = marksView.hidden.has(id) || marksView.only, b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost small eye" + (off ? " off" : ""); b.dataset.eye = id; b.innerHTML = off ? EYE_OFF : EYE;
+    b.title = off ? "Show this question's marks on the text" : "Hide this question's marks on the text"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(!off));
+    const del = head.querySelector("[data-del]"); del ? del.before(b) : head.append(b);
+  }
+  if (!root._marksWired) {
+    root._marksWired = true;
+    root.addEventListener("click", e => {
+      const m = e.target.closest("[data-marks]"), eye = e.target.closest("[data-eye]");
+      if (!m && !eye) return;
+      e.stopPropagation();
+      if (m) marksView.only = m.dataset.marks === "only";
+      if (eye) { const id = eye.dataset.eye; if (marksView.only) { marksView.only = false; marksView.hidden = new Set([...markLayers.keys()].filter(x => x !== id)); }
+        else marksView.hidden.has(id) ? marksView.hidden.delete(id) : marksView.hidden.add(id); }
+      marksControls(root); repaintMarks();
+    }, true);
+  }
+}
 const chips = (cats, extra = []) => `<div class="chips" role="group">${[...cats, ...extra].map(c => `<button type="button" class="cat-chip" data-cat="${esc(c.id)}" style="--c:${esc(c.color ?? "#475569")}">${c.badge ? `<b>${esc(c.badge)}</b> ` : ""}${esc(c.label)}</button>`).join("")}</div>`;
 const ERASE = {id: "erase", label: "Erase", color: "#475569"};
 const hint = `<p class="muted small">Tap the first word, then the last word (or drag across them).</p>`;
@@ -290,7 +339,7 @@ export function spanView(item, ctx, {style, cats, inline = null, list = false, s
       const k = ctx.reviewing && item.key ? key(item.key) : null;
       const begin = cat => {
         const c = container(); if (!c) return toast("This work needs a Chumash, Mishnayos or Gemara text.", "error");
-        const s = startSession({container: c, style, cats, editable: ctx.editable, segs: inline ? null : itemSegs(item), get: () => get(ctx.answer), set: v => ctx.save({...ctx.answer, ...put(v)}),
+        const s = startSession({container: c, style, cats, editable: ctx.editable, itemId: item.id, segs: inline ? null : itemSegs(item), get: () => get(ctx.answer), set: v => ctx.save({...ctx.answer, ...put(v)}),
           key: k ? k.spans : null, keyStops: k && stops ? k.stops : null});
         if (cat) s.setCat(cat);
         for (const b of $$("[data-cat]", el)) b.classList.toggle("on", b.dataset.cat === cat);
@@ -301,7 +350,8 @@ export function spanView(item, ctx, {style, cats, inline = null, list = false, s
         if (chip) begin(chip.dataset.cat);
         if (e.target.closest("[data-show]")) begin(null);
       });
-      // Inline blocks (Rashi) always show their marks (with the comparison when reviewing). Marks on the shared text show on request.
+      if (!inline) markLayers.set(item.id, {container, style, cats, get: () => get(ctx.answer)});
+      // Inline blocks (Rashi) always show their marks (with the comparison when reviewing). Marks on the shared text stay on it.
       if (inline) queueMicrotask(() => { const c = container(); if (c) paint(c, {style, cats, ...get(ctx.answer), key: k?.spans ?? null, keyStops: k && stops ? k.stops : null}); });
     }
   };
@@ -335,7 +385,8 @@ workSections.push({id: "items", order: 10, async render(state) {
     card.querySelector(".item-body").innerHTML = v.html;
     views.push(() => v.mount?.(card.querySelector(".item-body")));
   }
-  queueMicrotask(() => views.forEach(f => f()));
+  markLayers.clear();
+  queueMicrotask(() => { views.forEach(f => f()); marksControls(el); repaintMarks(); });
   function gate() {
     if (!stepping) return;
     const g = pasukGate(items, state.answers, answered), t = state.content?.text, page = state.content?.page;
@@ -510,6 +561,13 @@ builderSections.push({id: "items", order: 10, async render(state) {
           <div class="row end"><button type="button" class="btn small" data-fold>✓ Done with this question</button></div>` : `<p>${esc(item.prompt ?? "")}</p>`}</article>`; }).join("")}
       ${state.editable ? addGrid(hasText, t, c) : ""}`;
     if (!state.editable) return;
+    markLayers.clear();
+    for (const item of items) {
+      const kv = (EDIT[item.type] ?? extraEditors[item.type])?.(item, state);
+      if (kv?.keyView && !kv.inline) { const k = kv.keyView, g = k.get ?? (x => ({spans: x?.spans ?? []}));
+        markLayers.set(item.id, {container: () => textPage(state), style: k.style, cats: k.cats, get: () => g(item.key ?? {})}); }
+    }
+    queueMicrotask(() => { marksControls(el); repaintMarks(); });
     for (const item of items) {
       const card = el.querySelector(`[data-item="${CSS.escape(item.id)}"]`);
       if (!card || folded.has(item.id)) continue;
@@ -725,7 +783,7 @@ builderSections.push({id: "items", order: 10, async render(state) {
       const counts = () => { if (item.type !== "select") return; const n = cat => (item.key.spans ?? []).filter(x => x.cat === cat).reduce((t, x) => t + x.words.length, 0);
         for (const b of $$("[data-cat]", card)) { const cat = b.dataset.cat; if (!cat || cat === "erase") continue;
           const opt = cat.endsWith(":opt"), k = n(cat); b.textContent = opt ? `Optional words${k ? ` (${k})` : ""}` : `Mark answer${k ? ` (${k} words)` : ""}`; } };
-      const s = startSession({container, style: kv.style, cats: kv.cats, segs: ed.inline ? null : itemSegs(item), get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); counts(); }});
+      const s = startSession({container, style: kv.style, cats: kv.cats, itemId: item.id, segs: ed.inline ? null : itemSegs(item), get: () => get(item.key), set: v => { item.key = {...item.key, ...put(v)}; save(); counts(); }});
       s.setCat(chip.dataset.cat);
       for (const b of $$("[data-cat]", card)) b.classList.toggle("on", b === chip);
     }

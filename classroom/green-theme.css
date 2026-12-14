@@ -407,3 +407,11 @@ main:has(.builder){max-width:none;padding-left:max(2vw,84px)}
 .wb-later-box,.wb-card-later .wb-card-word{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--cp-green-soft);color:var(--cp-green-dark);font:700 1.3rem var(--cp-font)}
 .wb-card-later{border-style:dashed}
 .mark-table .same-chip{background:var(--cp-green-soft);color:var(--cp-green-dark)}
+
+/* The other questions' marks stay on the text (lighter); a bar and an eye on each question hide them. */
+.marks-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.marks-bar .chip{cursor:pointer;border:1px solid #d6dfd9;background:#fff}
+.marks-bar .chip[aria-pressed="true"]{background:var(--cp-green-soft);border-color:#9cc5ab;color:var(--cp-green-dark);font-weight:600}
+.btn.eye{min-width:32px;padding:4px 6px;color:var(--cp-green-dark)}.btn.eye.off{color:var(--cp-sub)}
+.w.tg-under.tg-s[data-badge]::before{opacity:.55}
+.w.stop.stop-under::after{opacity:.5}

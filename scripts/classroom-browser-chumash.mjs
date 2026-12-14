@@ -102,6 +102,22 @@ const keys = await page.evaluate(async () => {
   return a ? a.items.map(i => (i.segs ?? []).join() + ":" + (i.key?.stops ?? []).map(w => w.split(":")[0]).join(",")) : ["not found among: " + list.map(r => r.assignment.title).join(" / ")];
 });
 check(keys.length === 2 && keys.every(k => { const [s, st] = k.split(":"); return st && st.split(",").every(x => x === s); }), "each key has stops only in its own pasuk: " + keys.join(" | "));
+// The answers marked for question 1 stay on the text while the teacher marks question 2; the eye and "Only the question
+// I'm on" hide them.
+const under = () => page.$$eval("#sheet .w.stop-under", l => l.map(w => w.dataset.w.split(":")[0]));
+const card2 = page.locator(".items-editor .item").nth(1);
+if (await card2.locator("[data-cat=stop]").count() === 0) await card2.locator("[data-fold]").first().click();
+await page.locator(".items-editor .item").nth(1).locator("[data-cat=stop]").click(); await page.waitForTimeout(300);
+let u = await under();
+check(u.length > 0 && u.every(s => s === "4") && await page.locator("#sheet .w.stop:not(.stop-under)").count() > 0, `marking question 2: question 1's stops stay on the text, lighter (${u.length} in pasuk 5)`);
+await page.screenshot({path: `${shots}/marks-1-teacher-stay.png`});
+await page.locator(".items-editor .item").first().locator("[data-eye]").click(); await page.waitForTimeout(200);
+check((await under()).length === 0 && await page.locator(".items-editor .item").first().locator("[data-eye].off").count() === 1, "its eye hides question 1's marks");
+await page.locator(".items-editor .item").first().locator("[data-eye]").click(); await page.waitForTimeout(200);
+check((await under()).length > 0, "and shows them again");
+await page.click(".items-editor .marks-bar [data-marks=only]"); await page.waitForTimeout(200);
+check((await under()).length === 0 && await page.locator("#sheet .w.stop:not(.stop-under)").count() > 0, "Only the question I'm on: the others are hidden, question 2's own stops still show");
+await page.click(".items-editor .marks-bar [data-marks=all]"); await page.waitForTimeout(200);
 // A wordbox: the teacher sees the real wordbox and edits the answer in it.
 await page.click(".add-item [data-add=wordbox]"); await page.waitForTimeout(300);
 const wbCard = page.locator(".items-editor .item").last();
@@ -169,6 +185,11 @@ await page.waitForTimeout(500);
 check(/on pasuk 6/.test(await page.textContent("[data-step-note]")), "after he marks pasuk 5, pasuk 6 opens: " + (await page.textContent("[data-step-note]")).trim());
 check(await page.locator(".items .item.locked").count() === 0 && await page.locator("#sheet .ch-he .seg.locked-seg").count() === 2, "the pasuk 6 question and pasuk 6 open; 7–8 stay closed");
 await page.screenshot({path: `${shots}/chumash-6-boy-pasuk6.png`});
+// The boy goes on to the pasuk 6 question: his stop in pasuk 5 stays on the text.
+await page.locator(".items .item").nth(1).locator("[data-cat=stop]").click(); await page.waitForTimeout(300);
+const boyUnder = await page.$$eval("#sheet .w.stop-under", l => l.map(w => w.dataset.w));
+check(boyUnder.length === 1 && boyUnder[0].startsWith("4:"), "on the next question, his pasuk 5 stop stays on the text: " + boyUnder.join());
+await page.screenshot({path: `${shots}/marks-2-boy-stay.png`});
 
 // 8. A teacher's own PDF (a fictional sample worksheet): upload it and put questions beside it.
 await as("teacher-a", "#/make?fresh=1");

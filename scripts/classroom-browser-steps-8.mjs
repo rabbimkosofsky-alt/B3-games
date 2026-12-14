@@ -28,7 +28,7 @@ export default async function smartPdfSteps(t, page) {
     await page.click(".items-editor .item:has-text('כ family') [data-fold]:has-text('Edit')");
     await page.click(".items-editor .item:not(.folded) [data-cat=mark]");
     await page.waitForTimeout(300);
-    check(await page.locator("#sheet .w.tg-circle").count() === 8, "the suggested כ family words circled on the text");
+    check(await page.locator("#sheet .w.tg-circle:not(.tg-under)").count() === 8, "the suggested כ family words circled on the text (the other questions' marks lighter)");
     await shot(page, "93-smart-pdf-builder");
     // Teichen editor: the teacher adds a translation and splits a line.
     await page.click(".items-editor .item:not(.folded) [data-fold]:has-text('Done')");
