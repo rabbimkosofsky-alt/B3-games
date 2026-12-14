@@ -84,7 +84,9 @@
     {id:'chumash-word-boxes',name:'Chumash word boxes',subject:'Starter templates',description:'Pasuk on top, twelve numbered word boxes, translation below.',strokes:chumash},
     {id:'amdat',name:'Amdat (Mishnah breakdown)',subject:'Starter templates',description:'Mishnah on top, then כותרת, אומר, מקרה, דין, טעם boxes.',strokes:amdat}
   ];
-  const list=()=>TEMPLATES.map(({id,name,subject,description})=>({id,name,subject,description}));
+  // Amdat (Mishna) is hidden while we focus on Chumash; remove it from HIDDEN to show it again.
+  const HIDDEN=['amdat'];
+  const list=()=>TEMPLATES.filter(t=>!HIDDEN.includes(t.id)).map(({id,name,subject,description})=>({id,name,subject,description}));
   // A fresh saved whiteboard for the template id, or null.
   function build(id){
     const t=TEMPLATES.find(item=>item.id===id);

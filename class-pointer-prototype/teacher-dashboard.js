@@ -100,7 +100,7 @@ function init(){
  const loadTextBtn=el('button','cp-topbar-btn cp-loadtext-btn');loadTextBtn.type='button';loadTextBtn.id='cpLoadTextBtn';
  const textIcon=el('span','cp-ico');if(window.ClassPointerIcons?.aText)textIcon.innerHTML=window.ClassPointerIcons.aText;else textIcon.textContent='📖';
  loadTextBtn.append(textIcon,el('span',null,'Load text'));
- loadTextBtn.title='Load a Chumash, Mishna or Gemara text with its translation onto the board';
+ loadTextBtn.title=(window.ClassPointerTextCore?.SHOWN_KINDS||[]).join()==='chumash'?'Load a Chumash text with its translation onto the board':'Load a Chumash, Mishna or Gemara text with its translation onto the board';
  loadTextBtn.addEventListener('click',()=>$('openTextLesson')?.click());
  function syncLoadText(){const real=$('openTextLesson');loadTextBtn.hidden=!real;loadTextBtn.disabled=!!real?.disabled}
  setInterval(syncLoadText,600);syncLoadText();
@@ -501,7 +501,7 @@ function init(){
   ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file'],
   ['pointerWorksheet','worksheet','#B45309','Fill-in worksheet','Answer boxes on a PDF, sent to every boy'],
   ['pointerPdfLibrary','files','#0E7490','My files','Your whiteboards, PDFs and worksheets'],
-  ['openTextLesson','book','#A16207','Chumash · Mishna · Gemara','A text with its translation, line by line']
+  ['openTextLesson','book','#A16207',(window.ClassPointerTextCore?.SHOWN_KINDS||[]).join()==='chumash'?'Chumash':'Chumash · Mishna · Gemara','A text with its translation, line by line']
  ];
  const tileButtons=[];
  for(const [id,ic,color,name,desc] of tiles){

@@ -181,8 +181,9 @@
   if(isTeacher)init();
   function init(){
     // The card in "What are you teaching from?" (teacher-dashboard.js) clicks this hidden button.
-    const open=el('button',null,'📜 Chumash / Mishna / Gemara');open.id='openTextLesson';open.type='button';open.hidden=true;
-    open.title='Open a Chumash, Mishna or Gemara text with its translation as the lesson';
+    const chumashOnly=(T.SHOWN_KINDS||[]).join()==='chumash';
+    const open=el('button',null,chumashOnly?'📜 Chumash':'📜 Chumash / Mishna / Gemara');open.id='openTextLesson';open.type='button';open.hidden=true;
+    open.title=chumashOnly?'Open a Chumash text with its translation as the lesson':'Open a Chumash, Mishna or Gemara text with its translation as the lesson';
     open.addEventListener('click',()=>void chooseText());
     ($('openWebpage')?.parentNode||document.body).appendChild(open);
     document.addEventListener('classpointer:lesson-opened',event=>{
@@ -219,9 +220,10 @@
   function dialog(){
     if(dlg)return dlg;
     dlg=el('dialog','cp-text-dialog');dlg.setAttribute('aria-labelledby','cpTextTitle');
-    const groups=Object.entries(T.KIND_NAMES).map(([kind,label])=>'<optgroup label="'+label+'">'+T.BOOKS.filter(b=>b.kind===kind).map(b=>'<option value="'+b.key+'">'+b.name+' · '+b.he+'</option>').join('')+'</optgroup>').join('');
+    const shown=Object.entries(T.KIND_NAMES).filter(([kind])=>(T.SHOWN_KINDS||[kind]).includes(kind)),one=shown.length===1;
+    const groups=one?T.BOOKS.filter(b=>b.kind===shown[0][0]).map(b=>'<option value="'+b.key+'">'+b.name+' · '+b.he+'</option>').join(''):shown.map(([kind,label])=>'<optgroup label="'+label+'">'+T.BOOKS.filter(b=>b.kind===kind).map(b=>'<option value="'+b.key+'">'+b.name+' · '+b.he+'</option>').join('')+'</optgroup>').join('');
     dlg.innerHTML='<h2 id="cpTextTitle">Open a text</h2><form method="dialog" class="cp-text-form">'
-      +'<label>Sefer or masechta <select name="book">'+groups+'</select></label>'
+      +'<label>'+(one&&shown[0][0]==='chumash'?'Sefer':'Sefer or masechta')+' <select name="book">'+groups+'</select></label>'
       +'<div class="cp-text-row" data-for="perek"><label>Perek <input name="chapter" type="number" min="1" value="1" required></label>'
       +'<label>From <input name="from" type="number" min="1" placeholder="start"></label><label>To <input name="to" type="number" min="1" placeholder="end"></label></div>'
       +'<div class="cp-text-row" data-for="daf" hidden><label>Daf and amud <input name="daf" placeholder="e.g. 21a" pattern="[0-9]{1,3}[abAB]"></label></div>'

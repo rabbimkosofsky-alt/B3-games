@@ -9,9 +9,10 @@ const Starter = require(path.join(dir, 'starter-templates.js'));
 const Clip = require(path.join(dir, 'board-clipboard.js'));
 const Core = require(path.join(dir, 'classroom-core.js'));
 
-test('two starter templates: Chumash word boxes and Amdat', () => {
+test('starter templates: Chumash word boxes (Amdat is hidden while we focus on Chumash, but still builds)', () => {
   const ids = Starter.list().map(t => t.id);
-  assert.deepEqual(ids, ['chumash-word-boxes', 'amdat']);
+  assert.deepEqual(ids, ['chumash-word-boxes']);
+  assert.ok(Starter.build('amdat'));
   assert.equal(Starter.build('nope'), null);
 });
 

@@ -29,6 +29,9 @@
     {kind:'gemara',key:'bava-metzia',name:'Bava Metzia','he':'בבא מציעא',sefaria:'Bava Metzia',firstDaf:2,lastDaf:119,...BAVLI}
   ];
   const KIND_NAMES={chumash:'Chumash',mishna:'Mishnayos',gemara:'Gemara'};
+  // The kinds a teacher can open for now. Mishna and Gemara are hidden while we focus on Chumash;
+  // add 'mishna' and 'gemara' back here to show them again (saved Mishna or Gemara lessons still open).
+  const SHOWN_KINDS=['chumash'];
   const book=key=>BOOKS.find(b=>b.key===key)||null;
   // A Sefaria reference for the choice: perek (and pesukim / mishnayos), or one amud of Gemara ("21a").
   function refFor(choice){
@@ -285,7 +288,7 @@
     return lessonFile({choice,translation:raw.translation,layout:raw.layout,splits:raw.splits,fills:raw.fills,look:raw.look,pages:raw.pages},Array.isArray(raw.questions)?raw.questions.slice(0,60):[]);
   }
 
-  const api={FILE_KIND,cleanChoice,lessonFile,cleanLessonFile,cleanSplits,cleanPages,cleanPart,partOf,CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
+  const api={SHOWN_KINDS,FILE_KIND,cleanChoice,lessonFile,cleanLessonFile,cleanSplits,cleanPages,cleanPart,partOf,CANVAS_H,cleanPos,LAYOUTS,dafImage,ALIGNS,BOOKS,KIND_NAMES,TRANSLATION,POLICIES,LIMITS,HE_FONTS,EN_FONTS,BACKGROUNDS,LOOK_DEFAULT,LOOK_LIMITS,cleanLook,lookCss,plainText,book,refFor,apiUrl,clean,fromSefaria,hebNum,words,joinWords,wordId,phrases,textRows,toggleSplit,remapFills,lessonHtml,mayChooseWords,cleanWords,cleanFill,cleanFills};
   root.ClassPointerTextCore=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
