@@ -156,16 +156,26 @@
   }
   // ---------- Trope (as the Classroom's "Marking trope", worktypes/core.mjs suggestTrope and its grading) ----------
   // The stops at each level, strongest first. 1: sof pasuk and etnachta. 2: also segol, shalshelet, zakef, tipcha, revia. 3: every disjunctive.
-  const TROPE_LEVELS={1:'Sof pasuk and etnachta',2:'Main stops (also zakef, segol, shalshelet, tipcha, revia)',3:'Every stop (each disjunctive)'};
+  const TROPE_LEVELS={1:'Sof pasuk and etnachta',2:'Main stops (also zakef, segol, shalshelet, tipcha, revia)',3:'Every stop (each disjunctive)',mine:'My trope (the stops I chose)'};
+  // The teacher's own choice of stops ("My trope"), as the Classroom's account setting (worktypes/core.mjs TROPE_MARKS).
+  const TROPE_MARKS=[['etnachta','אתנחתא','Etnachta','\u0591'],['segol','סגול','Segol','\u0592'],['shalshelet','שלשלת','Shalshelet','\u0593'],['zakef_katan','זקף קטן','Zakef katan','\u0594'],
+    ['zakef_gadol','זקף גדול','Zakef gadol','\u0595'],['tipcha','טפחא','Tipcha','\u0596'],['revia','רביע','Revia','\u0597'],['zarka','זרקא','Zarka','\u0598\u05AE'],['pashta','פשטא','Pashta','\u0599'],
+    ['yetiv','יתיב','Yetiv','\u059A'],['tevir','תביר','Tevir','\u059B'],['geresh','גרש','Geresh','\u059C\u059D'],['gershayim','גרשיים','Gershayim','\u059E'],['pazer','פזר','Pazer','\u05A1'],
+    ['karnei_para','קרני פרה','Karnei para','\u059F'],['telisha_gedola','תלישא גדולה','Telisha gedola','\u05A0']].map(([id,he,en,ch])=>({id,he,en,ch}));
+  const DEFAULT_TROPE_MARKS=['etnachta','segol','shalshelet','zakef_katan','zakef_gadol','tipcha','revia'];
+  const cleanTropeMarks=list=>Array.isArray(list)?TROPE_MARKS.map(m=>m.id).filter(id=>list.includes(id)):DEFAULT_TROPE_MARKS.slice();
+  const tropeLevel=v=>v==='mine'?'mine':TROPE_LEVELS[v]?+v:2;
   const TROPE_RE={1:/[\u0591]/,2:/[\u0591\u0596\u0592\u0593\u0594\u0595\u0597]/,3:/[\u0591-\u05A1\u05AD\u05AE]/};
   // words: [{id, seg, text (with its trope)}] in reading order. A stop after each word with a stop at that level (and at the
   // end of each pasuk); the words between two stops are one group.
-  function tropeKey(words,level=2){
+  function tropeKey(words,level=2,marks){
     const stops=[],groups=[];let cur=[];
+    // My trope: sof pasuk, and a stop after each word with one of the marks the teacher chose.
+    const re=level==='mine'?(()=>{const chs=TROPE_MARKS.filter(m=>cleanTropeMarks(marks).includes(m.id)).map(m=>m.ch).join('');return chs?new RegExp('['+chs+']'):null})():TROPE_RE[level];
     (words||[]).forEach((w,i,all)=>{
       cur.push(w.id);
       const last=i===all.length-1||all[i+1].seg!==w.seg;
-      if(last||TROPE_RE[level]?.test(w.text)){stops.push(w.id);groups.push(cur);cur=[]}
+      if(last||re?.test(w.text)){stops.push(w.id);groups.push(cur);cur=[]}
     });
     return {stops,groups};
   }
@@ -298,10 +308,10 @@
     if(kind==='trope'){
       // data.words: the text's words with their trope ({id, seg, text}); data.level: which stops (1–3).
       if(textKind!=='chumash')return null;
-      const level=TROPE_LEVELS[data?.level]?+data.level:2,known=order.length?new Set(order):null;
+      const level=tropeLevel(data?.level),marks=level==='mine'?cleanTropeMarks(data?.marks):null,known=order.length?new Set(order):null;
       const words=(Array.isArray(data?.words)?data.words:[]).filter(w=>w&&idOk(w.id)&&(!known||known.has(String(w.id)))).map(w=>({id:String(w.id),seg:Number(w.seg),text:String(w.text??'')}));
-      const key=tropeKey(words,level);
-      return key.stops.length?{id,kind,prompt:prompt||'Connect the words that go together, and mark the stops.',color,open:true,shown:false,level,key}:null;
+      const key=tropeKey(words,level,marks);
+      return key.stops.length?{id,kind,prompt:prompt||'Connect the words that go together, and mark the stops.',color,open:true,shown:false,level,...(marks?{marks}:{}),key}:null;
     }
     if(kind==='wordbox'){
       // data.boxes: [{word (its id on the text), text, parts:[…], meanings:[…], whole}]. Every word's parts must be its letters.
@@ -423,10 +433,23 @@
     }
     return null;
   }
+  // A signature of an answer: two boys with the same signature gave the same answer. '' when there is none.
+  function answerSig(q,a){
+    if(a==null)return '';
+    const norm=s=>String(s??'').normalize('NFC').toLocaleLowerCase().replace(/[.,;:!?"'״׳()\[\]-]/g,' ').replace(/\s+/g,' ').trim();
+    if(q.kind==='typed'){const t=norm(a);return t?'t:'+t:''}
+    if(q.kind==='wordbox'){
+      const out=(q.boxes||[]).map(b=>{const x=a[b.id];if(!x)return '';return (x.parts||[]).map(p=>letters(p.map(id=>b.tiles.find(t=>t.id===id)?.t||'').join(''))).join('|')+'='+(x.meanings||[]).map(norm).join('|')+'='+norm(x.whole)});
+      return out.some(Boolean)?'w:'+out.join('/'):'';
+    }
+    if(q.kind==='select')return Array.isArray(a)&&a.length?'s:'+[...a].sort().join(' '):'';
+    try{const s=JSON.stringify(a,(k,v)=>typeof v==='string'?norm(v):v);return s&&s!=='{}'&&s!=='[]'?'j:'+s:''}catch{return ''}
+  }
   // ---------- Questions kept with a text lesson in My files ----------
   // Only the question itself (with the teacher's answer): never who answered, marks or what was on the board.
   function forFile(q){
     const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,key:q.key};
+    if(q.group)out.group=q.group;
     if(q.kind==='who')Object.assign(out,{quote:q.quote,choices:q.choices,who:q.who,toWhom:q.toWhom});
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
@@ -434,7 +457,7 @@
     if(q.kind==='amdat')out.rows=q.rows;
     if(q.kind==='match'){out.words=q.words;out.options=q.options;out.pictures=!!q.pictures}
     if(q.kind==='wordbox')out.boxes=q.boxes;
-    if(q.kind==='trope')out.level=q.level;
+    if(q.kind==='trope'){out.level=q.level;if(q.marks)out.marks=q.marks}
     if(q.kind==='rashi')out.rashi=q.rashi;
     return out;
   }
@@ -447,12 +470,13 @@
       if(!q||typeof q!=='object'||!KINDS[q.kind]||(q.kind==='flow'&&textKind!=='gemara'))continue;
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
+      if(typeof q.group==='string'&&/^[a-z0-9]{1,12}$/.test(q.group))base.group=q.group;
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||(q.pictures?'Match each word to its picture.':'Match each word to its translation.'),words,options,key,pictures:q.pictures===true})}
       if(q.kind==='rashi'){const rashi=cleanRashi(q.rashi);if(!rashi||textKind!=='chumash')continue;Object.assign(base,{prompt:base.prompt||'Mark Rashi’s question, his answer and the proof.',rashi,key:cleanRashiSpans(q.key,rashi.words.length)})}
       if(q.kind==='timeline'){base.prompt=base.prompt||'Make a timeline: the date or year of each event, what happened, and a picture.';base.key=''}
       if(q.kind==='family_tree'){base.prompt=base.prompt||'Build the family tree.';base.key=cleanRelations(q.key)}
-      if(q.kind==='trope'){const key=cleanTrope(q.key,known);if(textKind!=='chumash'||!key.stops.length)continue;Object.assign(base,{prompt:base.prompt||'Connect the words that go together, and mark the stops.',level:TROPE_LEVELS[q.level]?+q.level:2,key})}
+      if(q.kind==='trope'){const key=cleanTrope(q.key,known);if(textKind!=='chumash'||!key.stops.length)continue;Object.assign(base,{prompt:base.prompt||'Connect the words that go together, and mark the stops.',level:tropeLevel(q.level),key});if(base.level==='mine')base.marks=cleanTropeMarks(q.marks)}
       if(q.kind==='wordbox'){const boxes=cleanBoxes(q.boxes,known),key=cleanWbKey(q.key,boxes);if(!boxes.length||Object.keys(key).length!==boxes.length)continue;Object.assign(base,{prompt:base.prompt||'Break each word into its parts and write what each part means.',boxes,key})}
       if(q.kind==='amdat'){const rows=cleanRows(q.rows);if(!rows.length||textKind!=='mishna')continue;Object.assign(base,{prompt:base.prompt||'Fill in the amdat table.',rows,key:''})}
       if(q.kind==='teichen'){const lines=cleanLines(q.lines,known);if(!lines.length)continue;Object.assign(base,{prompt:base.prompt||'Write the teichen of each line.',lines,key:''})}
@@ -479,7 +503,7 @@
       if(q.kind==='match'){out.words=cleanWordItems(q.words);out.options=cleanItems(q.options,LIMITS.pairs);out.pictures=q.pictures===true}
       if(q.kind==='order')out.items=cleanItems(q.items,LIMITS.events);
       if(q.kind==='wordbox')out.boxes=cleanBoxes(q.boxes);
-      if(q.kind==='trope')out.level=TROPE_LEVELS[q.level]?+q.level:2;
+      if(q.kind==='trope')out.level=tropeLevel(q.level);
       if(q.kind==='rashi')out.rashi=cleanRashi({seg:q.rashi?.seg,words:q.rashi?.words})||{seg:0,he:'',words:[]};
       if(q.kind==='sort'){out.items=cleanItems(q.items,LIMITS.items);out.columns=cleanColumns(q.columns)}
       if(out.shown&&'key' in q)out.key=q.kind==='select'?cleanIds(q.key):SPAN_KINDS.includes(q.kind)?cleanSpans(q.key,null,q.kind):q.kind==='match'?cleanPlace(q.key,out.words,out.options):q.kind==='wordbox'?cleanWbKey(q.key,out.boxes):q.kind==='trope'?cleanTrope(q.key):q.kind==='rashi'?cleanRashiSpans(q.key,out.rashi.words.length):q.kind==='order'?(cleanOrder(q.key,out.items)||[]):q.kind==='sort'?cleanPlace(q.key,out.items,out.columns):line(q.key,q.kind==='typed'?LIMITS.typed:LIMITS.choice);
@@ -508,5 +532,5 @@
     }
     return out;
   }
-  return {RASHI_PARTS,cleanRashi,rashiIds,cleanRashiSpans,cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {TROPE_MARKS,DEFAULT_TROPE_MARKS,cleanTropeMarks,tropeLevel,answerSig,RASHI_PARTS,cleanRashi,rashiIds,cleanRashiSpans,cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

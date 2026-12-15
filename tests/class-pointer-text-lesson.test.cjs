@@ -8,7 +8,7 @@ const PASUK = 'וַיִּחַר־אַף יְהוָה בְּמֹשֶׁה וַיֹ
 test('choices become Sefaria references with Hebrew titles', () => {
   const r = T.refFor({book: 'shemos', chapter: 4, from: 14, to: 17});
   assert.equal(r.ref, 'Exodus 4:14-17');
-  assert.equal(r.heTitle, 'שמות ד');
+  assert.equal(r.heTitle, 'שמות ד, יד–יז');
   assert.equal(r.first, 14);
   assert.equal(T.refFor({book: 'bava-metzia', daf: '21a'}).ref, 'Bava Metzia 21a');
   assert.equal(T.refFor({book: 'bava-metzia', daf: '200a'}), null, 'no such daf');

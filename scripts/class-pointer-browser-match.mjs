@@ -41,6 +41,7 @@ await showNow(page);
 await page.waitForTimeout(800);
 await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="match"] + span');
 // Three words: tap a word twice for just that word.
 for (const [id, text] of [["0:0", "answered"], ["0:1", "Moshe"], ["0:2", "and said"]]) {

@@ -55,6 +55,54 @@
   const tropeChips=(cur,attr)=>'<div class="cp-q-chips">'+[['group','Connect words','#0f766e'],['stop','Stop','#dc2626']].map(([c,l,col])=>'<button type="button" '+attr+'="cat" data-cat="'+c+'" class="'+(cur===c?'on':'')+'"><span class="cp-q-chip" style="background:'+col+';color:#fff">'+l+'</span></button>').join('')+'</div>';
   // The text's words with their trope marks, for the answer (whatever the page shows: with or without nekudos).
   function tropeWords(){const info=TX.lessonInfo?.(),TC=window.ClassPointerTextCore;if(!info||!TC)return [];return info.segments.flatMap((s,i)=>TC.words(s.he).map((w,k)=>({id:TC.wordId(i,k),seg:i,text:w})))}
+  // Kinds of question as tiles with line icons (as Make an assignment in the Classroom, classroom/ui.mjs KIND_PATHS):
+  // the main kinds for this text show; the rest are under More types.
+  const KIND_PATHS={
+    typed:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    select:'<path d="M4 7h10M4 12h7M4 17h9"/><path d="M15 11l5 5-2.2.6L19 19l-1.3.6-1.2-2.4L15 19z"/>',
+    quote:'<path d="M5 6h14a1.5 1.5 0 011.5 1.5v8A1.5 1.5 0 0119 17h-7l-4 3.5V17H5a1.5 1.5 0 01-1.5-1.5v-8A1.5 1.5 0 015 6z"/><path d="M8.5 10.5h7M8.5 13h4"/>',
+    amdat:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17M9 5v14M14.5 5v14"/>',
+    wordbox:'<rect x="3.5" y="6" width="7" height="6" rx="1.2"/><rect x="13.5" y="6" width="7" height="6" rx="1.2"/><path d="M5 16h14M8 19h8"/>',
+    rashi:'<path d="M4 6.5C4 5.1 5.1 4 6.5 4H12v15H6.5A2.5 2.5 0 004 21.5z"/><path d="M20 6.5C20 5.1 18.9 4 17.5 4H12v15h5.5a2.5 2.5 0 012.5 2.5z"/>',
+    trope:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+    mark:'<ellipse cx="12" cy="12" rx="8.5" ry="5.5"/><path d="M7.5 12h9"/>',
+    teichen:'<path d="M4 6h7M4 10h5M4 14h7M4 18h5"/><path d="M14 6h6M14 10h6M14 14h6M14 18h6" stroke-dasharray="2 2"/>',
+    timeline:'<path d="M3.5 12h17"/><circle cx="7" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="17" cy="12" r="1.8"/><path d="M7 7v3M17 7v3M12 14v3"/>',
+    family_tree:'<rect x="9" y="3.5" width="6" height="4.5" rx="1"/><rect x="3.5" y="16" width="6" height="4.5" rx="1"/><rect x="14.5" y="16" width="6" height="4.5" rx="1"/><path d="M12 8v4M6.5 16v-4h11v4"/>',
+    order:'<path d="M10 6h10M10 12h10M10 18h10"/><path d="M5 5v3M4 17h2.2L4 19.5h2.5M4.2 11a1 1 0 011.8.6c0 .9-2 1.6-2 2.4h2"/>',
+    sort:'<rect x="3.5" y="5" width="7.5" height="14" rx="1.5"/><rect x="13" y="5" width="7.5" height="14" rx="1.5"/><path d="M6 9h2.5M6 12.5h2.5M15.5 9h2.5"/>',
+    flow:'<rect x="8.5" y="3.5" width="7" height="4.5" rx="1"/><path d="M12 8v3"/><path d="M12 11l4 3-4 3-4-3z"/><path d="M12 17v3.5"/>',
+    match:'<path d="M4 6.5h6M4 17.5h6M14 6.5h6M14 17.5h6"/><path d="M10 6.5l4 11M10 17.5l4-11"/>',
+    who:'<circle cx="6.5" cy="7" r="2.3"/><circle cx="6.5" cy="17" r="2.3"/><circle cx="6.5" cy="17" r=".8" fill="currentColor"/><path d="M11.5 7H20M11.5 17H20"/>'
+  };
+  const kindIcon=k=>KIND_PATHS[k]?'<svg class="cp-qt-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+KIND_PATHS[k]+'</svg>':'';
+  const MAIN_KINDS={chumash:['select','quote','trope','wordbox','teichen','rashi','typed','who'],mishna:['amdat','select','quote','wordbox','teichen','typed','who','mark'],gemara:['flow','select','quote','typed','who','mark','match','teichen']};
+  const SHORT_KINDS={select:'Select the words',who:'Who said it',typed:'Typed answer',flow:'Shakla v’tarya',quote:'Quote and narration',mark:'Mark words',order:'Put in order',sort:'Sort',teichen:'Teichen',amdat:'Amdat',match:'Match translations',wordbox:'Wordbox',trope:'Trope',timeline:'Timeline',family_tree:'Family tree',rashi:'Rashi'};
+  const kindTile=(k,cur)=>'<label class="cp-qt" title="'+esc(Q.KINDS[k])+'"><input type="radio" name="cpQKind" value="'+k+'"'+(cur===k?' checked':'')+'><span>'+kindIcon(k)+'<b>'+esc(SHORT_KINDS[k]||Q.KINDS[k])+'</b></span></label>';
+  // A wordbox's parts as letters: tap between two letters to split a part, ⊕ to join two (as the Classroom's wordbox editor).
+  function wbLetters(b){
+    const g=Q.graphemes(b.text),parts=(b.parts||[]).map(p=>Q.graphemes(p));
+    if(!parts.length||parts.reduce((s,p)=>s+p.length,0)!==g.length)return [g];
+    let i=0;return parts.map(p=>{const out=g.slice(i,i+p.length);i+=p.length;return out});
+  }
+  function wbToggleCut(b,at){
+    const parts=wbLetters(b),cuts=[];let n=0;for(const p of parts.slice(0,-1)){n+=p.length;cuts.push(n)}
+    const meanings=parts.map((_,i)=>b.meanings?.[i]??''),j=cuts.indexOf(at);
+    if(j>=0){cuts.splice(j,1);meanings.splice(j,2,[meanings[j],meanings[j+1]].filter(Boolean).join(' '))}
+    else{if(parts.length>=Q.LIMITS.parts){B.status('Five parts at most.');return}const k=cuts.filter(c=>c<at).length;cuts.push(at);cuts.sort((x,y)=>x-y);meanings.splice(k+1,0,'')}
+    const g=parts.flat(),edges=[0,...cuts,g.length];
+    b.parts=edges.slice(1).map((e,i)=>g.slice(edges[i],e).join(''));b.meanings=meanings;b.checked=true;
+  }
+  function wbEditor(b,i){
+    const parts=wbLetters(b),cut=[];let n=0;for(const p of parts){n+=p.length;cut.push(n)}
+    return '<div class="cp-wbk" data-i="'+i+'"><div class="cp-wbk-head">'+(b.checked?'<span>The answer</span>':'<span class="cp-wbk-warn">Suggested: check it</span>')+'<button type="button" data-q="wb-x" data-i="'+i+'" aria-label="Take off '+esc(b.text)+'" title="Take this word off">✕</button></div>'
+      +'<div class="cp-wbk-word" dir="rtl" lang="he">'+esc(b.text)+'</div>'
+      +'<div class="cp-wbk-parts" dir="rtl" lang="he">'+parts.map((p,pi)=>(pi?'<button type="button" class="cp-wbk-join" data-q="wb-join" data-i="'+i+'" data-at="'+cut[pi-1]+'" title="Join these two parts" aria-label="Join parts '+pi+' and '+(pi+1)+'">⊕</button>':'')
+        +'<span class="cp-wbk-slot">'+p.map((g,gi)=>(gi?'<button type="button" class="cp-wbk-cut" data-q="wb-split" data-i="'+i+'" data-at="'+((cut[pi-1]||0)+gi)+'" title="Split here" aria-label="Split before '+esc(g)+'"></button>':'')+'<span class="cp-wbk-l">'+esc(g)+'</span>').join('')+'</span>').join('')+'</div>'
+      +'<div class="cp-wbk-means" dir="rtl">'+parts.map((_,pi)=>'<input data-wb="meaning" data-i="'+i+'" data-p="'+pi+'" dir="auto" maxlength="40" value="'+esc(b.meanings?.[pi]||'')+'" placeholder="meaning" aria-label="Meaning of part '+(pi+1)+'">').join('')+'</div>'
+      +'<input class="cp-wbk-whole" data-wb="whole" data-i="'+i+'" dir="auto" maxlength="80" value="'+esc(b.whole||'')+'" placeholder="Meaning of the whole word" aria-label="Meaning of the whole word">'
+      +'<p class="cp-wbk-foot">Tap between two letters to split a part, ⊕ to join two parts. The meanings can wait: you mark each boy’s answer.</p></div>';
+  }
   const pickHelp=q=>q.kind==='flow'?'Pick a shape, then tap the first and last word of that part of the sugya.':q.kind==='quote'?'Pick Quote or Narration, then tap the first and last word of that part.':'Tap the first and last word of what fits. Tap them again to take them off.';
 
   // ---------- painting on the page (both screens) ----------
@@ -66,18 +114,23 @@
     +'.cp-q-m.cp-q-quote{text-decoration:underline 3px var(--qc);text-underline-offset:7px}'
     +'.cp-q-m.cp-q-anchor{outline:2px dashed var(--qc);outline-offset:2px}'
     +'.cp-q-m.cp-q-part{background-image:linear-gradient(color-mix(in srgb,var(--qc) 30%,transparent),color-mix(in srgb,var(--qc) 30%,transparent))}'
-    +'.cp-q-m.cp-q-group{background-image:linear-gradient(color-mix(in srgb,var(--qc) 18%,transparent),color-mix(in srgb,var(--qc) 18%,transparent));box-shadow:inset 0 -3px 0 var(--qc)}'
+    +'.cp-q-m.cp-q-group{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--qc) 80%,transparent)}'
+    +'.cp-q-m.cp-q-under{--qc0:var(--qc)}.cp-q-m.cp-q-under.cp-q-sel,.cp-q-m.cp-q-under.cp-q-part,.cp-q-m.cp-q-under.cp-q-board{background-image:linear-gradient(color-mix(in srgb,var(--qc) 12%,transparent),color-mix(in srgb,var(--qc) 12%,transparent))}'
+    +'.cp-q-m.cp-q-under.cp-q-key{outline:2px solid color-mix(in srgb,#16a34a 40%,transparent)}.cp-q-m.cp-q-under.cp-q-anchor{outline-color:color-mix(in srgb,var(--qc) 40%,transparent)}'
+    +'.cp-q-m.cp-q-under.cp-q-quote{text-decoration-color:color-mix(in srgb,var(--qc) 40%,transparent)}.cp-q-m.cp-q-under.cp-q-group{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--qc) 35%,transparent)}'
+    +'.cp-q-tag.cp-q-under{opacity:.4}'
     +'.cp-q-tag{display:inline-block;font:600 12px system-ui,"Segoe UI",sans-serif;padding:1px 7px;border-radius:99px;margin:0 2px;vertical-align:middle;direction:rtl}';
   function paintDoc(doc){
     if(!doc.getElementById('cp-q-style')){const st=doc.createElement('style');st.id='cp-q-style';st.textContent=STYLE;doc.head.appendChild(st)}
     for(const t of doc.querySelectorAll('.cp-q-tag'))t.remove();
     for(const w of doc.querySelectorAll('.cp-q-m')){w.className=w.className.replace(/\bcp-q-\S+/g,'').trim();w.style.removeProperty('--qc')}
     const tagged=new Set(); // one name per part, also when the same part shows twice (his own answer and the board)
+    const full=new Set(marks.filter(m=>!m.under&&m.kind!=='stop').flatMap(m=>m.ids)),fullTags=new Set(marks.filter(m=>!m.under&&m.label).map(m=>m.ids[0]));
     for(const m of marks){
       m.ids.forEach((id,i)=>{
         const w=doc.querySelector('.w[data-w="'+id+'"]');if(!w)return;
-        if(m.kind!=='stop'){w.classList.add('cp-q-m','cp-q-'+m.kind);w.style.setProperty('--qc',m.color)} // a stop is only its tag
-        if(i===0&&m.label&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag';tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';if(m.after)w.after(tag);else w.before(tag)}
+        if(m.kind!=='stop'&&!(m.under&&full.has(id))){w.classList.add('cp-q-m','cp-q-'+m.kind);if(m.under&&!w.classList.contains('cp-q-over'))w.classList.add('cp-q-under');else{w.classList.remove('cp-q-under');w.classList.add('cp-q-over')}w.style.setProperty('--qc',m.color)} // a stop is only its tag
+        if(i===0&&m.label&&!(m.under&&fullTags.has(id))&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag'+(m.under?' cp-q-under':'');tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';if(m.after)w.after(tag);else w.before(tag)}
       });
     }
   }
@@ -122,7 +175,7 @@
       const key=keyOf(m);if(!key)continue;
       let answered=0,wrong=0,points=0,openGap=false;
       for(const q of asked){
-        const a=T.answers.get(q.id)?.get(key),tm=T.marks.get(q.id)?.get(key);
+        const a=T.answers.get(q.id)?.get(key),tm=markOf(q,key);
         if(!a){if(q.open)openGap=true;continue}
         answered++;
         const ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):Q.check(q,a.answer);
@@ -174,9 +227,9 @@
   function toggleBox(id){
     const i=T.draftBoxes.findIndex(b=>b.word===id);
     if(i>=0)T.draftBoxes.splice(i,1);
-    else{if(T.draftBoxes.length>=Q.LIMITS.boxes){B.status('Six wordboxes at most in one question.');return}
+    else{if(T.draftBoxes.length>=Q.LIMITS.boxes){B.status('Six words at a time: ask these, then choose more.');return}
       const text=Q.wordOnly(TX.inner()?.querySelector('.w[data-w="'+id+'"]')?.textContent||'');if(!Q.letters(text))return;
-      T.draftBoxes.push({word:id,text,...Q.suggestWordbox(text)})}
+      T.draftBoxes.push({word:id,text,...Q.suggestWordbox(text),checked:false})}
     renderComposer();refreshMarks();repaint();
   }
   function refreshMarks(){
@@ -184,16 +237,21 @@
     const add=(ids,color,kind,extra)=>{if(ids?.length)marks.push({ids,color,kind,...extra})};
     // Trope: groups in two colors by turns (so two groups side by side are told apart), a stop after its word.
     // The answer shown to a boy: its stops only (they show where each group ends), so his own groups stay in view.
-    const trope=(t,isKey)=>{if(!isKey)(t?.groups||[]).forEach((g,i)=>add(g,i%2?'#7e22ce':'#0f766e','group'));(t?.stops||[]).forEach(id=>add([id],isKey?'#16a34a':'#dc2626','stop',{label:isKey?'✓ stop':'stop',after:true,tagStyle:isKey?'background:#dcfce7;color:#15803d;border:1px solid #16a34a':'background:#dc2626;color:#fff'}))};
-    const parts=(spans,kind)=>(spans||[]).forEach(s=>{const p=Q.PART[s.cat];if(p)add(s.ids,p.color,kind||'part',{label:p.he,tagStyle:partStyle(p)})});
+    const trope=(t,isKey,x={})=>{if(!isKey)(t?.groups||[]).forEach((g,i)=>add(g,i%2?'#7e22ce':'#0f766e','group',x));(t?.stops||[]).forEach(id=>add([id],isKey?'#16a34a':'#dc2626','stop',{label:isKey?'✓🛑':'🛑',after:true,tagStyle:isKey?'background:#dcfce7;border:1px solid #16a34a;padding:0 4px':'background:none;padding:0 1px',...x}))};
+    const parts=(spans,kind,x={})=>(spans||[]).forEach(s=>{const p=Q.PART[s.cat];if(p)add(s.ids,p.color,kind||'part',{label:p.he,tagStyle:partStyle(p),...x})});
     if(isTeacher){
       if(!T.lesson)return;
+      // Every question's answer stays on the text, lighter than the one being marked (and than one shown to the class);
+      // the eye on a question hides its answer, and "Only the one I'm marking" hides the others.
       for(const q of T.questions){
-        if(q.kind==='who'&&q.open)add(q.quote,q.color,'quote');
-        if(q.kind==='wordbox'&&q.open)add(q.boxes.map(b=>b.word),q.color,'anchor');
-        if(q.kind==='trope'&&(q.shown||T.mode?.qid===q.id))trope(q.key);
-        if(q.kind==='select'&&(q.shown||T.mode?.qid===q.id))add(q.key,'#16a34a','key');
-        if(isSpan(q)&&(q.shown||T.mode?.qid===q.id))parts(q.key);
+        const marking=T.mode?.qid===q.id,live=q.open&&!q.ready&&(q.kind==='who'||q.kind==='wordbox');
+        if(!marking&&(T.view.hidden.has(q.id)||(T.view.only&&!q.shown&&!live)))continue;
+        const x={under:!marking&&!q.shown&&!live};
+        if(q.kind==='who')add(q.quote,q.color,'quote',x);
+        if(q.kind==='wordbox')add(q.boxes.map(b=>b.word),q.color,'anchor',x);
+        if(q.kind==='trope')trope(q.key,false,x);
+        if(q.kind==='select')add(q.key,'#16a34a','key',x);
+        if(isSpan(q))parts(q.key,undefined,x);
       }
       if(T.draftQuote.length)add(T.draftQuote,'#2563eb','quote');
       if(T.kind==='wordbox')for(const b of T.draftBoxes)add([b.word],'#0e7490','anchor');
@@ -216,10 +274,60 @@
   // ---------- teacher ----------
   const T={lesson:null,order:[],questions:[],answers:new Map(),marks:new Map(),board:[],layout:'side',follow:true,mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],kind:'select',past:[],activity:new Map(),rashi:{key:null,list:null,error:'',loading:false},rashiPick:0};
   // answers: qid -> Map(studentKey -> {answer, name, color})
+  // verdicts: qid -> Map(answer signature -> right|half|wrong): one mark for every boy with the same answer, also later ones.
+  // A boy's own mark (marks) comes first. folded: groups shown as one line. view: which questions' answers show on the text
+  // (only: just the one being marked; hidden: the ones with their eye shut).
+  Object.assign(T,{verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},moreOpen:false,tropeLevel:null});
+  function markOf(q,key){
+    const own=T.marks.get(q.id)?.get(key);if(own)return own;
+    const a=T.answers.get(q.id)?.get(key),sig=a?Q.answerSig(q,a.answer):'';
+    return sig&&T.verdicts.get(q.id)?.get(sig)||null;
+  }
+  // The teacher marks one boy's answer: every boy with the same answer gets the same mark (and so does a boy who gives it later).
+  function setMark(q,key,v){
+    const a=T.answers.get(q.id)?.get(key),sig=a?Q.answerSig(q,a.answer):'';
+    if(!T.marks.has(q.id))T.marks.set(q.id,new Map());
+    const mk=T.marks.get(q.id),same=markOf(q,key)===v;
+    if(!sig){if(same)mk.delete(key);else mk.set(key,v);return 1}
+    if(!T.verdicts.has(q.id))T.verdicts.set(q.id,new Map());
+    const vd=T.verdicts.get(q.id);let n=0;
+    for(const [k,x] of T.answers.get(q.id)||[])if(Q.answerSig(q,x.answer)===sig){mk.delete(k);n++}
+    // The boy the teacher marked keeps his mark when he goes on typing; the others with this answer share it.
+    if(same)vd.delete(sig);else{vd.set(sig,v);mk.set(key,v)}
+    return n;
+  }
+  // My trope: the stops this teacher marks, kept in My files with the daily sets (and on this computer until it is read).
+  const TROPE_PREF='cp.myTrope';
+  const myTrope=(()=>{try{const x=JSON.parse(localStorage.getItem(TROPE_PREF)||'null');if(Array.isArray(x?.marks))return {marks:Q.cleanTropeMarks(x.marks),saved:true,read:false}}catch{}return {marks:Q.DEFAULT_TROPE_MARKS.slice(),saved:false,read:false}})();
+  const myTropeNames=()=>{const n=Q.TROPE_MARKS.filter(m=>myTrope.marks.includes(m.id)).map(m=>m.he);return n.length?n.slice(0,4).join(', ')+(n.length>4?' +'+(n.length-4):''):'sof pasuk only'};
+  function readMyTrope(){
+    if(myTrope.read||!window.ClassPointerDailySets?.settings)return;myTrope.read=true;
+    window.ClassPointerDailySets.settings().then(s=>{if(!Array.isArray(s?.tropeMarks))return;
+      Object.assign(myTrope,{marks:Q.cleanTropeMarks(s.tropeMarks),saved:true});try{localStorage.setItem(TROPE_PREF,JSON.stringify({marks:myTrope.marks}))}catch{}
+      if(T.kind==='trope')renderComposer()}).catch(()=>{myTrope.read=false});
+  }
+  function myTropeDialog(){
+    const d=document.createElement('dialog');d.className='cp-text-dialog cp-assign-dialog cp-trope-dialog';d.setAttribute('aria-labelledby','cpTropeTitle');
+    document.body.appendChild(d);d.addEventListener('close',()=>d.remove());
+    d.innerHTML='<h2 id="cpTropeTitle">My trope</h2><form class="cp-text-form" method="dialog"><p class="helper">Which trope marks are stops when you make a trope question. The end of each pasuk is always a stop. Kept with your account in My files.</p>'
+      +'<div class="cp-trope-marks">'+Q.TROPE_MARKS.map(m=>'<label><input type="checkbox" name="m" value="'+m.id+'"'+(myTrope.marks.includes(m.id)?' checked':'')+'><b dir="rtl" lang="he">'+esc(m.he)+'</b><small>'+esc(m.en)+'</small></label>').join('')+'</div>'
+      +'<p class="cp-text-error" role="alert" hidden></p><div class="controls"><button type="submit" value="save" class="primary">Save</button><button type="submit" value="cancel" formnovalidate>Cancel</button></div></form>';
+    const form=d.querySelector('form');
+    form.addEventListener('submit',async e=>{
+      if(e.submitter?.value!=='save')return;e.preventDefault();
+      const marks=[...form.querySelectorAll('input[name=m]:checked')].map(i=>i.value);
+      Object.assign(myTrope,{marks:Q.cleanTropeMarks(marks),saved:true});T.tropeLevel='mine';
+      try{localStorage.setItem(TROPE_PREF,JSON.stringify({marks:myTrope.marks}))}catch{}
+      d.close();renderComposer();
+      try{await window.ClassPointerDailySets?.saveSettings?.({tropeMarks:myTrope.marks});B.status('My trope is saved.')}
+      catch(error){B.status('My trope is kept on this computer; My files could not be reached: '+(error?.message||error))}
+    });
+    d.showModal();
+  }
   function lessonChanged(info){
     if(!isTeacher)return;
     if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
-    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),board:[],mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],past:[],activity:new Map()});anchor=null;
+    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},board:[],mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],past:[],activity:new Map()});anchor=null;
     if(!info){$('cpQPanel')?.remove();publish();return}
     if($('cpQPanel'))renderCard();
     TX.refresh?.();publish();
@@ -227,7 +335,7 @@
   const students=()=>[...B.members().values()].filter(m=>m.admitted);
   function messageFor(member){
     const key=keyOf(member),mine={},marked={};
-    for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer;const tm=T.marks.get(q.id)?.get(key);if(tm)marked[q.id]=tm}
+    for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer;const tm=markOf(q,key);if(tm)marked[q.id]=tm}
     return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.filter(q=>!q.ready).map(Q.forStudents):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
   }
   function sendTo(member){try{B.send(member.connection,messageFor(member))}catch{}}
@@ -242,12 +350,15 @@
     const a=Q.cleanAnswer(q,m.answer,new Set(T.order));
     if(a===undefined){sendTo(member);return true}
     if(!T.answers.has(q.id))T.answers.set(q.id,new Map());
+    const markBefore=Q.MARKED_KINDS.includes(q.kind)?markOf(q,key):null;
     const empty=Array.isArray(a)?!a.length:q.kind==='trope'?Q.tropeEmpty(a):!a;
     T.activity.set(key,Date.now());
     if(empty)T.answers.get(q.id).delete(key);else T.answers.get(q.id).set(key,{answer:a,name:member.name||'',color:member.color||'#2563eb'});
     // A student's answer that is on the board follows his changes.
     for(const b of T.board)if(b.key===key&&b.qid===q.id){if(q.kind==='select')b.ids=empty?[]:a;else b.spans=empty?[]:a}
     renderList();if(T.board.some(b=>b.key===key))changed();
+    // His mark may now come from the same answer marked before (or go): send it only when it changed, so his typing is not disturbed.
+    if(Q.MARKED_KINDS.includes(q.kind)&&markOf(q,key)!==markBefore)sendTo(member);
     return true;
   }
   // The card in the side dock.
@@ -265,6 +376,7 @@
       +'<div class="cp-text-body"><div class="cp-q-settings"></div><div class="cp-q-compose"></div><div class="cp-q-list" aria-live="polite"></div><div class="cp-q-foot" hidden></div></div>';
     ($('cpDock')||document.body).appendChild(card);
     card.addEventListener('click',onCardClick);card.addEventListener('change',onCardChange);card.addEventListener('input',onCardInput);
+    card.addEventListener('toggle',e=>{if(e.target.classList?.contains('cp-qt-more'))T.moreOpen=e.target.open},true);
     renderCard();window.ClassPointerDock?.sync?.();
     return card;
   }
@@ -305,7 +417,10 @@
     const kinds=lessonKinds();
     if(!kinds.some(([k])=>k===T.kind))T.kind='select';
     const keepPrompt=box.querySelector('textarea[data-q="prompt"]')?.value||'',keepWho=box.querySelector('[data-q="who"]')?.value||'',keepTo=box.querySelector('[data-q="to"]')?.value||'';
-    let h='<h3>Ask a question</h3>'+seg('cpQKind',T.kind,kinds,'Kind of question');
+    if(T.kind==='trope')readMyTrope();
+    const ks=kinds.map(([k])=>k),main=(MAIN_KINDS[T.lesson.kind]||MAIN_KINDS.chumash).filter(k=>ks.includes(k)),more=ks.filter(k=>!main.includes(k));
+    let h='<h3>Ask a question</h3><div class="cp-qt-grid" role="radiogroup" aria-label="Kind of question">'+main.map(k=>kindTile(k,T.kind)).join('')+'</div>'
+      +(more.length?'<details class="cp-qt-more"'+(T.moreOpen||more.includes(T.kind)?' open':'')+'><summary>More types</summary><div class="cp-qt-grid" role="radiogroup" aria-label="More kinds of question">'+more.map(k=>kindTile(k,T.kind)).join('')+'</div></details>':'');
     if(T.kind==='select')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Which words show that Moshe was afraid?" aria-label="The question"></textarea><p class="helper">Each boy taps the first and the last word of the answer on the text.</p>';
     if(T.kind==='typed')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="e.g. Why did Moshe hide his face?" aria-label="The question"></textarea><input data-q="model" maxlength="600" placeholder="Your answer (only you see it until you show it)" aria-label="Your answer">';
     if(T.kind==='who'){
@@ -341,18 +456,16 @@
       +'<textarea data-q="relations" rows="3" maxlength="800" dir="auto" placeholder="Optional: who is whose child, one on each line, e.g. Moshe → Amram" aria-label="Relationships the tree must show"></textarea>'
       +'<p class="helper">Each boy adds the people and picks whose child each one is; the tree is drawn as he goes. You see how many of your relationships his tree shows, and you mark it.</p>';
     if(T.kind==='trope')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Connect the words that go together, and mark the stops." aria-label="The question"></textarea>'
-      +'<label class="cp-q-level">Stops to mark <select data-q="level">'+Object.entries(Q.TROPE_LEVELS).map(([k,v])=>'<option value="'+k+'"'+(k==='2'?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
+      +'<label class="cp-q-level">Stops to mark <select data-q="level">'+Object.entries(Q.TROPE_LEVELS).map(([k,v])=>'<option value="'+k+'"'+(k===(T.tropeLevel||(myTrope.saved?'mine':'2'))?' selected':'')+'>'+esc(k==='mine'?'My trope: '+myTropeNames():v)+'</option>').join('')+'</select></label>'
+      +'<button type="button" class="cp-q-link" data-q="my-trope">Choose my trope stops…</button>'
       +'<p class="helper">The answer comes from the trope marks: a stop after each word with a stop at this level, and the words between two stops connected. You can change it with Mark the answer. Each boy connects the words and marks the stops on the text.</p>';
     if(T.kind==='wordbox'){
       const pick=T.mode?.type==='wbword';
-      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Break each word into its parts and write what each part means." aria-label="The question"></textarea>'
-        +'<p class="helper">Tap words on the text: each gets a wordbox (tap it again to take it off). The parts are a first guess: write them with | between them, and add the meanings. Up to six words.</p>'
+      h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Optional: e.g. Break the word into its parts and write what each part means." aria-label="The question (optional)"></textarea>'
+        +'<p class="helper">Tap a word on the text: it becomes a wordbox question, named by its word. Tap more words for more wordboxes, one question for each word (up to six at a time). Tap a chosen word again to take it off.</p>'
         +'<button type="button" data-q="pick-wb" class="'+(pick?'on':'')+'">'+(pick?'Tap words on the text… (press here when done)':T.draftBoxes.length?'Choose more words':'Choose words on the text')+'</button>'
-        +(T.draftBoxes.length?'<ul class="cp-q-wbs">'+T.draftBoxes.map((b,i)=>'<li data-i="'+i+'"><div class="cp-q-wbhead"><b dir="rtl" lang="he">'+esc(b.text)+'</b><button type="button" data-q="wb-x" data-i="'+i+'" aria-label="Take off '+esc(b.text)+'">✕</button></div>'
-          +'<label>Parts <input data-wb="parts" data-i="'+i+'" dir="rtl" lang="he" maxlength="80" value="'+esc(b.parts.join(' | '))+'"></label>'
-          +'<label>Meanings <input data-wb="meanings" data-i="'+i+'" dir="auto" maxlength="200" placeholder="and | he said" value="'+esc(b.meanings.join(' | '))+'"></label>'
-          +'<label>Whole word <input data-wb="whole" data-i="'+i+'" dir="auto" maxlength="80" placeholder="and he said" value="'+esc(b.whole)+'"></label></li>').join('')+'</ul>':'')
-        +'<p class="helper">Each boy builds the parts from letter tiles and writes what they mean. You mark each boy’s wordboxes.</p>';
+        +(T.draftBoxes.length?'<div class="cp-q-wbs">'+T.draftBoxes.map(wbEditor).join('')+'</div>':'')
+        +'<p class="helper">Each boy builds the parts from letter tiles and writes what they mean. You mark each boy’s wordbox; one mark counts for every boy with the same answer.</p>';
     }
     if(T.kind==='amdat')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Fill in the amdat table." aria-label="The question"></textarea>'
       +'<textarea data-q="rows" rows="3" maxlength="300" dir="auto" placeholder="Who says it (אומר), one on each line, e.g. בית שמאי" aria-label="The rows: who says it, one on each line"></textarea><p class="helper">Each boy writes the מקרה, דין and טעם of every row. You mark each boy’s table.</p>';
@@ -387,29 +500,64 @@
     if(q.kind==='sort'){const k=q.key||{},n=Object.keys(a).length,good=Object.keys(a).filter(id=>a[id]===k[id]).length;return n+' of '+q.items.length+' sorted · '+good+' right'}
     return String(a);
   }
+  // A wordbox question is named by its word; other questions by what the teacher wrote.
+  function promptHtml(q){
+    if(q.kind==='wordbox'&&q.boxes?.length===1)return '<p class="cp-q-prompt"><b class="cp-q-word" dir="rtl" lang="he">'+esc(q.boxes[0].text)+'</b>'+(q.prompt&&!/^Break (the|each) word/.test(q.prompt)?' · '+esc(q.prompt):'')+'</p>';
+    return '<p class="cp-q-prompt">'+esc(q.prompt)+'</p>';
+  }
+  // The teacher's answers stay on the text (lighter than the one being marked): an eye on each question, and a bar
+  // to show them all or only the one being marked (as Make an assignment in the Classroom).
+  const hasTextMarks=q=>q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='wordbox'||q.kind==='who';
+  const eyeBtn=q=>hasTextMarks(q)?'<button type="button" class="cp-q-eye'+(T.view.hidden.has(q.id)?' off':'')+'" data-q="eye" data-qid="'+q.id+'" aria-pressed="'+!T.view.hidden.has(q.id)+'" title="'+(T.view.hidden.has(q.id)?'Show this question’s answer on the text':'Hide this question’s answer on the text')+'">'
+    +'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'+(T.view.hidden.has(q.id)?'<path d="M4 20L20 4"/>':'')+'</svg></button>':'';
+  function marksBar(){
+    if(!T.questions.some(hasTextMarks))return '';
+    return '<div class="cp-q-marksbar"><span>My answers on the text</span><div class="cp-seg" role="radiogroup" aria-label="Which answers show on the text">'
+      +[['all','All'],['only','Only the one I’m marking']].map(([k,v])=>'<label><input type="radio" name="cpQView" value="'+k+'"'+((T.view.only?'only':'all')===k?' checked':'')+'><span>'+v+'</span></label>').join('')+'</div></div>';
+  }
+  // Questions made together (wordboxes, one for each word) fold into one line.
+  function grouped(list,item,isReady){
+    let h='';
+    for(let i=0;i<list.length;){
+      const g=list[i].group;let j=i+1;
+      while(g&&j<list.length&&list[j].group===g)j++;
+      const run=list.slice(i,j);i=j;
+      if(run.length<2){h+=item(run[0]);continue}
+      const folded=T.folded.has(g),q0=run[0];
+      const names=q0.kind==='wordbox'?run.map(q=>q.boxes?.[0]?.text||'').filter(Boolean).join(' · '):'';
+      h+='<div class="cp-q-group'+(folded?' folded':'')+'" data-group="'+esc(g)+'"><div class="cp-q-group-head"><button type="button" class="cp-q-fold" data-q="fold-group" data-group="'+esc(g)+'" aria-expanded="'+!folded+'" title="'+(folded?'Open the group':'Fold the group into one line')+'">'+(folded?'▸':'▾')+'</button>'
+        +'<span class="cp-q-group-name"><b>'+esc((SHORT_KINDS[q0.kind]||Q.KINDS[q0.kind])+' × '+run.length)+'</b>'+(names?' <span dir="rtl" lang="he">'+esc(names)+'</span>':'')+'</span>'
+        +(isReady?'<button type="button" class="cp-q-ask-now" data-q="ask-group" data-group="'+esc(g)+'">Ask all now</button>':'')+'</div>'
+        +(folded?'':'<div class="cp-q-group-body">'+run.map(item).join('')+'</div>')+'</div>';
+    }
+    return h;
+  }
   function renderList(){
     const card=$('cpQPanel');if(!card)return;
     const sub=card.querySelector('.cp-q-sub'),list=card.querySelector('.cp-q-list');
     sub.textContent=summary()||'Nothing asked yet';
     const roster=students(),ready=T.questions.filter(q=>q.ready),asked=T.questions.filter(q=>!q.ready);
-    list.innerHTML=(ready.length?'<h3 class="cp-q-ready-head">Ready to ask ('+ready.length+')</h3>'+ready.map(readyItem).join('')+(asked.length?'<h3 class="cp-q-ready-head">Asked</h3>':''):'')
-      +asked.slice().reverse().map(q=>{
+    list.innerHTML=marksBar()+(ready.length?'<h3 class="cp-q-ready-head">Ready to ask ('+ready.length+')</h3>'+grouped(ready,readyItem,true)+(asked.length?'<h3 class="cp-q-ready-head">Asked</h3>':''):'')
+      +grouped(asked.slice().reverse(),q=>{
       const n=asked.indexOf(q)+1,answers=T.answers.get(q.id)||new Map(),marking=T.mode?.qid===q.id;
+      const sigs=new Map(),sigOf=a=>Q.MARKED_KINDS.includes(q.kind)&&a?Q.answerSig(q,a.answer):'';
+      for(const a of answers.values()){const g=sigOf(a);if(g)sigs.set(g,(sigs.get(g)||0)+1)}
       let body='<div class="cp-q-ans">'+(roster.length?roster.map(m=>{
-        const key=keyOf(m),a=answers.get(key),onBoard=T.board.some(b=>b.key===key&&b.qid===q.id);
+        const key=keyOf(m),a=answers.get(key),onBoard=T.board.some(b=>b.key===key&&b.qid===q.id),same=sigs.get(sigOf(a))||0;
         // An open answer (typed) is marked by the teacher: ✓ right, ½ partly right, ✗ not right. The student sees it.
-        const tm=Q.MARKED_KINDS.includes(q.kind)?T.marks.get(q.id)?.get(key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
+        const tm=Q.MARKED_KINDS.includes(q.kind)?markOf(q,key):null,ok=Q.MARKED_KINDS.includes(q.kind)?(tm==='right'?true:tm==='wrong'?false:null):a?Q.check(q,a.answer):null;
         const markBtns=Q.MARKED_KINDS.includes(q.kind)&&a?'<span class="cp-q-tmarks" role="group" aria-label="Mark '+esc(m.name)+'’s answer">'+[['right','✓','Right'],['half','½','Partly right'],['wrong','✗','Not right']].map(([v,s,t])=>'<button type="button" data-q="tmark" data-v="'+v+'" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(tm===v?'on '+v:v)+'" title="'+t+'" aria-pressed="'+(tm===v)+'">'+s+'</button>').join('')+'</span>':'';
         return '<div class="cp-q-row"><span class="cp-dot" style="background:'+esc(m.color||'#94a3b8')+'"></span><span class="cp-q-name">'+esc(m.name)+'</span>'
           +'<span class="cp-q-a"'+(Q.MARKED_KINDS.includes(q.kind)?'':q.kind==='order'||q.kind==='sort'||q.kind==='match'||q.kind==='trope'||q.kind==='rashi'?' dir="auto"':' dir="rtl" lang="he"')+'>'+(a?esc(answerText(q,a.answer)):'<span class="cp-q-none">no answer yet</span>')+'</span>'
+          +(same>1?'<span class="cp-q-same" title="One mark counts for all of them">'+same+' the same</span>':'')
           +(Q.MARKED_KINDS.includes(q.kind)?markBtns:ok===true?'<span class="cp-q-ok" title="Right">✓</span>':ok===false?'<span class="cp-q-no" title="Not right">✗</span>':'')
           +((q.kind==='select'||isSpan(q))&&a?'<button type="button" data-q="board" data-qid="'+q.id+'" data-key="'+esc(key)+'" class="'+(onBoard?'on':'')+'">'+(onBoard?'Hide':'Show')+'</button>':'')+'</div>'}).join(''):'<p class="cp-q-none">No students have joined yet.</p>')+'</div>';
       const right=activityKey(q)||(q.kind==='who'?'<p class="cp-q-key">Right answer: <b dir="auto">'+esc(q.key)+'</b></p>':q.kind==='typed'&&q.key?'<p class="cp-q-key">Your answer: '+esc(q.key)+'</p>'
         :q.kind==='select'?'<p class="cp-q-key">'+(q.key.length?'Your answer: <span dir="rtl" lang="he">'+esc(wordsText(q.key))+'</span>':'No answer marked yet.')+'</p>'
         :isSpan(q)?'<p class="cp-q-key">'+(q.key.length?'Your marking: '+q.key.length+' part'+(q.key.length===1?'':'s'):'No answer marked yet.')+'</p>':'');
       const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
-      return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span></header>'
-        +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
+      return '<article class="cp-q-item'+(q.open?'':' closed')+'" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+(q.open?'':' · closed')+'</span>'+eyeBtn(q)+'</header>'
+        +promptHtml(q)+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')
         +right
         +'<div class="cp-q-tools">'
         +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
@@ -421,7 +569,7 @@
         +(marking&&q.kind==='trope'?'<p class="helper">'+TROPE_HELP+'</p>'+tropeChips(T.mode.cat,'data-q'):'')
         +(marking&&q.kind==='rashi'?'<p class="helper">Pick a part, then tap its first and last word in the Rashi above.</p>'+rashiChips(T.mode.cat,'data-q'):'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
-    }).join('');
+    });
     // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
     const foot=card.querySelector('.cp-q-foot');
     if(foot){
@@ -455,8 +603,8 @@
   function readyItem(q){
     const marking=T.mode?.qid===q.id;
     const chips=marking&&isSpan(q)&&Q.partsFor(q.kind).length>1?'<div class="cp-q-chips">'+Q.partsFor(q.kind).map(p=>'<button type="button" data-q="cat" data-cat="'+p.id+'" class="'+(T.mode.cat===p.id?'on':'')+'" style="--pc:'+p.color+'"><span class="cp-q-chip" style="'+partStyle(p)+'">'+esc(p.he||p.label)+'</span></button>').join('')+'</div>':'';
-    return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+' · ready</span></header>'
-      +'<p class="cp-q-prompt">'+esc(q.prompt)+'</p>'+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
+    return '<article class="cp-q-item ready" data-qid="'+q.id+'"><header><span class="cp-q-num" style="background:'+q.color+'" aria-hidden="true">•</span><span class="cp-q-kind">'+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+' · ready</span>'+eyeBtn(q)+'</header>'
+      +promptHtml(q)+(q.kind==='who'?'<p class="cp-q-quote" dir="rtl" lang="he">“'+esc(wordsText(q.quote))+'”</p>':'')+keyText(q)
       +'<div class="cp-q-tools"><button type="button" data-q="ask-ready" data-qid="'+q.id+'" class="cp-q-ask-now">Ask now</button>'
       +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
       +'<button type="button" data-q="remove" data-qid="'+q.id+'">Remove</button></div>'
@@ -484,10 +632,20 @@
     if(what==='rashi-again'){T.rashi={key:null,list:null,error:'',loading:false};loadRashi();renderComposer();return}
     if(what==='pick-wb'){T.mode=T.mode?.type==='wbword'?null:{type:'wbword'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');renderComposer();refreshMarks();repaint();return}
     if(what==='wb-x'){T.draftBoxes.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
+    if(what==='wb-split'||what==='wb-join'){const b=T.draftBoxes[+t.dataset.i];if(b){wbToggleCut(b,+t.dataset.at);renderComposer()}return}
+    if(what==='my-trope'){myTropeDialog();return}
+    if(what==='fold-group'){const g=t.dataset.group;if(T.folded.has(g))T.folded.delete(g);else T.folded.add(g);renderList();return}
+    if(what==='ask-group'){
+      const g=t.dataset.group,run=T.questions.filter(x=>x.ready&&x.group===g);if(!run.length)return;
+      for(const x of run){x.ready=false;x.open=true;if(T.mode?.qid===x.id)T.mode=null}
+      T.questions=[...T.questions.filter(x=>!x.ready&&!run.includes(x)),...run,...T.questions.filter(x=>x.ready)];
+      changed();B.status(run.length+' questions are on the boys’ screens.');return;
+    }
     if(what==='pair-x'){T.draftPairs.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='assign'){window.ClassPointerAssign?.open?.();return}
     if(what==='from-pdf'){window.ClassPointerWorksheet?.open?.();return}
     if(what==='daily-sets'){window.ClassPointerDailySets?.open?.();return}
+    if(what==='eye'){const id=t.dataset.qid;if(T.view.hidden.has(id))T.view.hidden.delete(id);else T.view.hidden.add(id);changed();return}
     if(what==='cat'){if(T.mode)T.mode.cat=t.dataset.cat;anchor=null;renderList();return}
     if(!q)return;
     if(what==='mark'){T.mode=T.mode?.qid===q.id?null:{type:'key',qid:q.id,cat:q.kind==='trope'?'group':q.kind==='rashi'?'question':Q.partsFor(q.kind)[0]?.id||'opening'};anchor=null;if(T.mode&&B.navigating?.()===false)B.status('Pick the ↖ arrow on the toolbar, then tap the words.');changed();return}
@@ -499,8 +657,8 @@
       changed();B.status('Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.');return;
     }
     if(what==='open'){q.open=!q.open;if(!q.open&&T.mode?.qid===q.id)T.mode=null;changed();return}
-    if(what==='tmark'){const key=t.dataset.key;if(!T.marks.has(q.id))T.marks.set(q.id,new Map());const mk=T.marks.get(q.id);if(mk.get(key)===t.dataset.v)mk.delete(key);else mk.set(key,t.dataset.v);renderList();publish();return}
-    if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.marks.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
+    if(what==='tmark'){const n=setMark(q,t.dataset.key,t.dataset.v);renderList();publish();if(n>1)B.status('Marked for all '+n+' boys with the same answer.');return}
+    if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.marks.delete(q.id);T.verdicts.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
     if(what==='board'){
       const key=t.dataset.key,i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
       if(i>=0)T.board.splice(i,1);
@@ -511,6 +669,8 @@
   function onCardChange(event){
     const t=event.target;
     if(t.name==='cpQLayout'){T.layout=t.value;publish();return}
+    if(t.name==='cpQView'){T.view.only=t.value==='only';changed();return}
+    if(t.dataset.q==='level'){T.tropeLevel=t.value;return}
     if(t.dataset.q==='follow'){T.follow=t.checked;renderSettings();publish();return}
     if(t.dataset.q==='pictures'){T.matchPictures=t.checked;renderComposer();return}
     if(t.dataset.q==='rashi'){T.rashiPick=+t.value||0;renderComposer();return}
@@ -518,13 +678,28 @@
   }
   function onCardInput(event){
     const t=event.target,b=T.draftBoxes[+t.dataset?.i];if(!t.dataset?.wb||!b)return;
-    if(t.dataset.wb==='whole')b.whole=t.value;else b[t.dataset.wb]=t.value.split('|').map(x=>x.trim());
+    if(t.dataset.wb==='whole')b.whole=t.value;else if(t.dataset.wb==='meaning'){b.meanings=b.meanings||[];b.meanings[+t.dataset.p]=t.value.trim()}
   }
   function ask(keep=false){
     const box=$('cpQPanel').querySelector('.cp-q-compose'),err=box.querySelector('.cp-q-error');
     const v=sel=>box.querySelector(sel)?.value||'';
     const data={prompt:v('textarea[data-q="prompt"]'),model:v('[data-q="model"]'),quote:T.draftQuote,who:v('[data-q="who"]'),toWhom:v('[data-q="to"]'),
-      pairs:T.draftPairs,pictures:T.kind==='match'&&!!T.matchPictures,boxes:T.draftBoxes,level:v('[data-q="level"]'),relations:v('[data-q="relations"]'),rashi:T.kind==='rashi'?T.rashi.list?.[T.rashiPick]:null,words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+      pairs:T.draftPairs,pictures:T.kind==='match'&&!!T.matchPictures,boxes:T.draftBoxes,level:v('[data-q="level"]'),marks:myTrope.marks,relations:v('[data-q="relations"]'),rashi:T.kind==='rashi'?T.rashi.list?.[T.rashiPick]:null,words:T.kind==='trope'?tropeWords():[],lines:TX.lessonInfo?.()?.rows||[],rows:v('[data-q="rows"]').split('\n'),events:v('[data-q="events"]').split('\n'),columns:[...box.querySelectorAll('[data-col]')].map(c=>({label:c.querySelector('[data-q="col-label"]').value,items:c.querySelector('[data-q="col-items"]').value.split('\n')}))};
+    // Wordboxes: one question for each word, named by its word, made together (they fold into one line).
+    if(T.kind==='wordbox'&&T.draftBoxes.length){
+      if(T.questions.length+T.draftBoxes.length>Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
+      const group=T.draftBoxes.length>1?Math.random().toString(36).slice(2,10):null,made=[];
+      for(const b of T.draftBoxes){
+        const q=Q.makeQuestion('wordbox',{prompt:data.prompt||'Break the word into its parts and write what each part means.',boxes:[b]},{n:T.questions.length+made.length,order:T.order,textKind:T.lesson.kind});
+        if(!q){err.textContent='The parts of '+b.text+' must be its letters (one to five parts).';err.hidden=false;return}
+        if(group)q.group=group;if(keep){q.ready=true;q.open=false}made.push(q);
+      }
+      T.questions.push(...made);T.draftBoxes=[];if(T.mode?.type==='wbword')T.mode=null;
+      box.querySelectorAll('textarea,input').forEach(i=>{i.value=''});
+      renderComposer();changed();
+      B.status(keep?made.length+(made.length===1?' wordbox is':' wordboxes are')+' in Ready to ask.':made.length===1?'Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.':made.length+' wordbox questions are on the boys’ screens.');
+      return;
+    }
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
     if(!q){err.textContent=T.kind==='rashi'?'Choose a Rashi first (wait for it to come from Sefaria).':T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}

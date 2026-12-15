@@ -47,6 +47,7 @@ check(kinds.includes("quote") && kinds.includes("mark") && !kinds.includes("flow
 await page.click('#cpQPanel input[name="cpQKind"][value="quote"] + span');
 await page.click('#cpQPanel [data-q="ask"]');
 // 2. Mark words.
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="mark"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Mark the words Moshe says.");
 await page.click('#cpQPanel [data-q="ask"]');

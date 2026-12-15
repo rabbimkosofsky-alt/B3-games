@@ -227,7 +227,7 @@
       +'<div class="cp-text-row" data-for="perek"><label>Perek <input name="chapter" type="number" min="1" value="1" required></label>'
       +'<label>From <input name="from" type="number" min="1" placeholder="start"></label><label>To <input name="to" type="number" min="1" placeholder="end"></label></div>'
       +'<div class="cp-text-row" data-for="daf" hidden><label>Daf and amud <input name="daf" placeholder="e.g. 21a" pattern="[0-9]{1,3}[abAB]"></label></div>'
-      +'<fieldset><legend>Translation</legend>'+Object.entries(T.TRANSLATION).map(([k,v],i)=>'<label class="cp-text-pill"><input type="radio" name="tr" value="'+k+'"'+(i===0?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>'
+      +'<fieldset><legend>Translation</legend>'+Object.entries(T.TRANSLATION).map(([k,v],i)=>'<label class="cp-text-pill"><input type="radio" name="tr" value="'+k+'"'+(k==='hidden'?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>'
       +'<label class="cp-daily-pick" hidden>Daily set <select name="dset"><option value="">None</option></select><small>Its questions come ready to ask with the text.</small></label>'
       +'<p class="helper">The text comes from Sefaria with its translation. It is laid out as a table, one row per phrase; you can change where the lines break after it opens.</p>'
       +'<p class="cp-text-error" role="alert" hidden></p>'
@@ -303,7 +303,7 @@
     if(!store?.saveText){B.status('My files is not ready on this page yet. Try again in a moment.');return}
     if(!lesson.choice){B.status('This text cannot be saved: open it again with Change text.');return}
     let name=lesson.fileName;
-    if(!lesson.fileId){name=await askName(lesson.title);if(!name)return}
+    if(!lesson.fileId){name=await askName(lesson.heTitle||lesson.title);if(!name)return}
     const questions=hooks.flatMap(h=>{try{return h.savedQuestions?.()||[]}catch{return []}});
     const kept=lesson;
     B.status('Saving '+name+' to My files…');
@@ -420,7 +420,7 @@
     const dafOnly=lesson.kind==='gemara'&&lesson.layout==='daf',shown=lesson.translation!=='hidden'&&!dafOnly,sets=drillSets();
     if((panelView==='lines'&&!shown)||(panelView==='drills'&&!sets))panelView='main';
     const head='<div class="cp-text-head"><span class="cp-text-badge">'+(window.ClassPointerIcons?.aText||ICON.book)+'</span>'
-      +'<span class="cp-text-titles"><strong>'+escapeHtml(lesson.title)+'</strong><small>'+escapeHtml(subtitle())+'</small></span>'
+      +'<span class="cp-text-titles"><strong dir="rtl" lang="he">'+escapeHtml(lesson.heTitle||lesson.title)+'</strong><small>'+escapeHtml(lesson.title+' · '+subtitle())+'</small></span>'
       +'<button type="button" data-a="fold" class="cp-text-fold" aria-expanded="'+!collapsed+'" aria-label="'+(collapsed?'Open':'Fold')+' the Text panel">'+ICON.chevron+'</button></div>';
     const back=title=>'<div class="cp-text-sub"><button type="button" data-go="main" class="cp-text-back" aria-label="Back to the Text panel">'+ICON.back+'</button><strong>'+title+'</strong></div>';
     let body;

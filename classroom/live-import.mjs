@@ -90,7 +90,7 @@ export function liveToItems({lesson, questions, text}) {
     } else if (q.kind === "trope") {
       const stops = mapAll(q.key?.stops), groups = (q.key?.groups ?? []).map(mapAll);
       if (!stops || groups.some(g => !g)) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
-      items.push({id, type: "trope", prompt: q.prompt, config: {level: [1, 2, 3].includes(+q.level) ? +q.level : 2}, key: {stops, groups: groups.map(words => ({cat: "group", words}))}});
+      items.push({id, type: "trope", prompt: q.prompt, config: q.level === "mine" ? {level: "mine", marks: Array.isArray(q.marks) ? q.marks : undefined} : {level: [1, 2, 3].includes(+q.level) ? +q.level : 2}, key: {stops, groups: groups.map(words => ({cat: "group", words}))}});
     } else if (q.kind === "wordbox") {
       // Wordboxes: the same words with the teacher's parts and meanings (the Classroom makes its own letter tiles).
       const boxes = (q.boxes ?? []).map(b => ({b, word: map(b.word), k: q.key?.[b.id]}));

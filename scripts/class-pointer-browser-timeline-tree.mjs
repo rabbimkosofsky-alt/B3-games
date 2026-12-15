@@ -40,9 +40,11 @@ await showNow(page);
 await page.waitForTimeout(800);
 await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="timeline"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Make a timeline of Moshe's life.");
 await page.click('#cpQPanel [data-q="ask"]');
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="family_tree"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Build the family tree.");
 await page.fill('#cpQPanel textarea[data-q="relations"]', "Moshe → Amram\nAharon → Amram");

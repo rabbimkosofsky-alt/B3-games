@@ -42,11 +42,13 @@ await page.waitForTimeout(800);
 await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
 // 1. Put in order.
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="order"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Put the signs in the order Hashem gave them.");
 await page.fill('#cpQPanel textarea[data-q="events"]', "The staff becomes a snake\nThe hand becomes white\nThe water becomes blood");
 await page.click('#cpQPanel [data-q="ask"]');
 // 2. Sort into columns (the third column is left empty).
+await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="sort"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Who said it: Moshe or Hashem?");
 const cols = page.locator("#cpQPanel [data-col]");

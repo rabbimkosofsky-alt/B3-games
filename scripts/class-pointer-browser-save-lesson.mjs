@@ -70,7 +70,7 @@ await shot(page, "1-prepared");
 // Save it.
 await page.click('#cpTextPanel [data-a="save"]');
 await page.waitForSelector(".cp-save-dialog[open]");
-check(await page.inputValue(".cp-save-dialog input") === "Shemos 4:1–9", "the name starts as the text: " + await page.inputValue(".cp-save-dialog input"));
+check(await page.inputValue(".cp-save-dialog input") === "שמות ד, א–ט", "the name starts as the text, in Hebrew: " + await page.inputValue(".cp-save-dialog input"));
 await page.fill(".cp-save-dialog input", "Shemos 4 · the signs");
 await page.click(".cp-save-dialog button.primary");
 await page.waitForSelector("#cpTextPanel .cp-text-saved", {timeout: 10000});
@@ -95,7 +95,7 @@ const card = page.locator(".tf-dialog .tf-card", {hasText: "Shemos 4 · the sign
 check(await card.count() === 1, "the saved lesson is there");
 await shot(page, "2-my-files");
 await card.locator(".tf-open").click();
-await page.waitForFunction(() => /Shemos 4:1–9/.test(document.querySelector("#cpTextPanel strong")?.textContent || ""), null, {timeout: 30000});
+await page.waitForFunction(() => /שמות ד, א–ט/.test(document.querySelector("#cpTextPanel strong")?.textContent || ""), null, {timeout: 30000});
 await page.waitForSelector("#cpQPanel", {timeout: 10000});
 await page.waitForTimeout(1000);
 check((await ids(page)).length === allIds.length, "it opens with the whole text");

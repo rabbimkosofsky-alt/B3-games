@@ -271,3 +271,66 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-q-level{display:grid;gap:4px;font-size:13px;color:#4b5d53;margin:6px 0}.cp-q-level select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px}
 /* Match pictures: the pictures (emoji) big enough to see. */
 .cp-q-match.pics select{font-size:22px;min-height:40px}
+
+/* Ask a question: kinds as tiles with line icons, the main ones first (as Make an assignment in the Classroom). */
+.cp-qt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}
+.cp-qt{display:block;margin:0;cursor:pointer;position:relative}
+.cp-qt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.cp-qt>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:70px;padding:8px 3px 6px;border:1px solid #e2e8e4;border-radius:12px;background:#fff;color:#1d2a23;text-align:center;box-sizing:border-box}
+.cp-qt>span b{font:500 12px/1.2 system-ui,"Segoe UI",sans-serif}
+.cp-qt-ic{color:#24603d}
+.cp-qt:hover>span{border-color:#bcdcc8;background:#fbfdfc}
+.cp-qt input:checked+span{border-color:#2f7d4f;background:#eaf4ee;box-shadow:0 0 0 1px #2f7d4f}
+.cp-qt input:focus-visible+span{outline:3px solid #2f7d4f66;outline-offset:2px}
+.cp-qt-more{margin:0 0 6px}.cp-qt-more>summary{cursor:pointer;font-size:13px;color:#24603d;font-weight:600;padding:2px 0}
+@media (max-width:420px){.cp-qt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* The wordbox itself as the teacher's answer: tap between letters to split, ⊕ to join. */
+.cp-q-wbs{display:grid;gap:8px;margin:6px 0}
+.cp-wbk{border:2px solid #1d2a23;border-radius:14px;overflow:hidden;background:#fff}
+.cp-wbk-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 8px;background:#f7faf8;font-size:12px;color:#4b5d53}
+.cp-wbk-head button{border:0;background:none;cursor:pointer;font-size:14px;min-height:28px}
+.cp-wbk-warn{background:#fff7e6;color:#92400e;border:1px solid #f5c26b;border-radius:99px;padding:1px 8px}
+.cp-wbk-word{text-align:center;font:600 30px/1.25 "SBL Hebrew","Frank Ruhl Libre","Noto Serif Hebrew",serif;padding:4px 8px;border-bottom:1px solid #cbd5e1}
+.cp-wbk-parts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:8px;border-bottom:1px solid #cbd5e1}
+.cp-wbk-slot{display:inline-flex;align-items:stretch;min-height:46px;padding:0 6px;border:1px solid #9cc5ab;border-radius:10px;background:#eaf4ee}
+.cp-wbk-l{font:600 24px/46px "SBL Hebrew","Frank Ruhl Libre","Noto Serif Hebrew",serif;padding:0 1px}
+.cp-wbk-cut{width:9px;margin:0 -1px;border:0;background:none;cursor:col-resize;position:relative;padding:0}
+.cp-wbk-cut:hover::after,.cp-wbk-cut:focus-visible::after{content:"";position:absolute;left:3px;top:6px;bottom:6px;border-left:2px dashed #24603d}
+.cp-wbk-join{border:1px solid #d6dfd9;border-radius:99px;background:#fff;color:#24603d;min-width:28px;min-height:28px;cursor:pointer;font-size:15px}
+.cp-wbk-means{display:flex;gap:6px;padding:6px 8px}
+.cp-wbk-means input,.cp-wbk-whole{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d6dfd9;border-radius:8px;box-sizing:border-box}
+.cp-wbk-whole{display:block;width:calc(100% - 16px);margin:0 8px 6px}
+.cp-wbk-foot{margin:0;padding:4px 8px;font-size:12px;color:#5b6b62;background:#f7faf8;border-top:1px solid #e2e8e4}
+.cp-q-word{font-size:20px}
+
+/* Questions made together fold into one line. */
+.cp-q-group{border:1px solid #d6e4db;border-radius:14px;background:#f7faf8;padding:6px;display:grid;gap:6px}
+.cp-q-group-head{display:flex;align-items:center;gap:8px;min-height:34px}
+.cp-q-group-name{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-q-group-name span{font-size:17px}
+.cp-q-fold{border:1px solid #d6dfd9;border-radius:8px;background:#fff;min-width:30px;min-height:30px;cursor:pointer}
+.cp-q-group-body{display:grid;gap:8px}
+.cp-q-group .cp-q-ask-now{min-height:32px;padding:0 12px;border-radius:10px;cursor:pointer}
+
+/* My answers on the text: all, or only the one being marked; an eye on each question. */
+.cp-q-marksbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:#4b5d53;margin:0 0 4px}
+.cp-q-marksbar .cp-seg{flex:1;min-width:220px}
+.cp-q-marksbar .cp-seg label{display:block;cursor:pointer;margin:0}
+.cp-q-marksbar .cp-seg span{display:block;text-align:center;font-size:12px;padding:5px 6px;border-radius:10px}
+.cp-q-eye{margin-left:auto;border:0;background:none;color:#24603d;cursor:pointer;min-width:30px;min-height:30px;border-radius:8px}
+.cp-q-eye.off{color:#94a3b8}.cp-q-eye:hover{background:#eaf4ee}
+.cp-q-same{font-size:11px;font-weight:600;color:#24603d;background:#eaf4ee;border:1px solid #bcdcc8;border-radius:99px;padding:1px 7px;white-space:nowrap}
+
+/* My trope */
+.cp-trope-marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
+.cp-trope-marks label{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #e2e8e4;border-radius:10px;cursor:pointer}
+.cp-trope-marks b{font-size:18px}.cp-trope-marks small{color:#5b6b62}
+/* The panel's own button look does not reach the wordbox's split points, ⊕, eyes and folds. */
+.cp-text-body .cp-wbk .cp-wbk-cut{width:9px;min-width:0;min-height:0;padding:0;margin:0 -1px;border:0;border-radius:0;background:none}
+.cp-text-body .cp-wbk .cp-wbk-cut:hover{background:none}
+.cp-text-body .cp-wbk .cp-wbk-join{min-height:28px;min-width:28px;padding:0;border-radius:99px;font-weight:500}
+.cp-text-body .cp-wbk .cp-wbk-head button{min-height:26px;padding:0 6px;border:0;background:none}
+.cp-text-body .cp-q-eye{min-height:30px;padding:0 4px;border:0;background:none}
+.cp-text-body .cp-q-eye.off{color:#94a3b8}
+.cp-text-body .cp-q-fold{min-height:30px;padding:0 8px}

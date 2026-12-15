@@ -42,7 +42,7 @@ const start = async () => { await page.goto(base + "?dashboard=teacher"); await 
 await start();
 check(await page.$eval(".cp-daily-pick", x => x.hidden).catch(() => true), "with no daily sets yet, Open a text does not show the choice");
 await openText(4, 1, 2);
-const keep = async (kind, fill) => { await page.click(`#cpQPanel input[name="cpQKind"][value="${kind}"] + span`); await fill(); await page.click('#cpQPanel [data-q="keep"]'); await page.waitForTimeout(300); };
+const keep = async (kind, fill) => { await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); await page.click(`#cpQPanel input[name="cpQKind"][value="${kind}"] + span`); await fill(); await page.click('#cpQPanel [data-q="keep"]'); await page.waitForTimeout(300); };
 await keep("typed", () => page.fill('#cpQPanel textarea[data-q="prompt"]', "What was Moshe worried about?"));
 await keep("teichen", () => page.fill('#cpQPanel textarea[data-q="prompt"]', "Write the teichen of each line."));
 await keep("order", async () => { await page.fill('#cpQPanel textarea[data-q="prompt"]', "Put the signs in order."); await page.fill('#cpQPanel textarea[data-q="events"]', "Staff\nHand\nWater"); });

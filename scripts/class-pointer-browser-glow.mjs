@@ -131,7 +131,7 @@ await page.waitForSelector("#cpResumePresenting:not([hidden])", {timeout: 10000}
 await page.click("#cpResumePresenting").catch(e => logs.push("resume: " + e.message.slice(0, 100)));
 await page.waitForFunction(() => document.querySelector("#stage iframe.lesson-webpage")?.contentDocument?.querySelectorAll(".w[data-w]").length > 0, null, {timeout: 20000}).catch(() => {});
 await page.waitForTimeout(1500);
-check(/Shemos 4:1–2/.test(await page.textContent("#cpTextPanel strong").catch(() => "")) && /2 asked/.test(await page.textContent("#cpQPanel .cp-q-sub").catch(() => "")), "after Student Screens, Resume presenting brings back the text with its 2 questions");
+check(/שמות ד, א–ב/.test(await page.textContent("#cpTextPanel strong").catch(() => "")) && /2 asked/.test(await page.textContent("#cpQPanel .cp-q-sub").catch(() => "")), "after Student Screens, Resume presenting brings back the text with its 2 questions");
 check((await strip()).length === 2, "and the boys' answers (the strip is still there)");
 console.log(logs.join("\n"));
 await browser.close();

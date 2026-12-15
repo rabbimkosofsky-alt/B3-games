@@ -45,7 +45,7 @@
     const from=Number(choice.from)||0,to=Number(choice.to)||0;
     const range=from>0?(':'+from+(to>from?'-'+to:'')):'';
     const label=from>0?(':'+from+(to>from?'–'+to:'')):'';
-    return {chapter:c,ref:b.sefaria+' '+c+range,title:(b.kind==='mishna'?'Mishnah ':'')+b.name+' '+c+label,heTitle:(b.kind==='mishna'?'משנה ':'')+b.he+' '+hebNum(c),kind:b.kind,book:b,first:from>0?from:1};
+    return {chapter:c,ref:b.sefaria+' '+c+range,title:(b.kind==='mishna'?'Mishnah ':'')+b.name+' '+c+label,heTitle:(b.kind==='mishna'?'משנה ':'')+b.he+' '+hebNum(c)+(from>0?', '+hebNum(from)+(to>from?'–'+hebNum(to):''):''),kind:b.kind,book:b,first:from>0?from:1};
   }
   // The tzuras hadaf: the Vilna Shas page (Romm, 1880-86; public-domain scans from the National Library of Israel), as Sefaria serves it.
   const LAYOUTS={text:'Text',daf:'Tzuras hadaf',both:'Both'};

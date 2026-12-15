@@ -19,9 +19,21 @@
     sets=Q.cleanDailySets(await store().dailySets());
     return sets;
   }
+  // The same small file keeps the teacher's settings (My trope): read it again so a save never drops them.
   async function save(list){
-    await store().saveDailySets({v:1,sets:list});
+    const raw=await store().dailySets().catch(()=>null);
+    await store().saveDailySets({...(raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}),v:1,sets:list});
     sets=list;
+  }
+  async function settings(){
+    if(!store()?.dailySets)throw Error('My files is not ready yet.');
+    const raw=await store().dailySets();
+    return raw&&typeof raw.settings==='object'&&raw.settings?raw.settings:{};
+  }
+  async function saveSettings(patch){
+    if(!store()?.saveDailySets)throw Error('My files is not ready yet.');
+    const raw=await store().dailySets().catch(()=>null),base=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{sets:[]};
+    await store().saveDailySets({...base,v:1,sets:Array.isArray(base.sets)?base.sets:[],settings:{...(base.settings||{}),...patch}});
   }
   const summary=set=>set.questions.map(q=>KINDS[q.kind]||q.kind).join(' · ');
 
@@ -98,5 +110,5 @@
     };
     draw();
   }
-  window.ClassPointerDailySets={open,apply,fillPicker};
+  window.ClassPointerDailySets={open,apply,fillPicker,settings,saveSettings};
 })();
