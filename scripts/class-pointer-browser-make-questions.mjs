@@ -6,6 +6,8 @@
 // Run: node scripts/class-pointer-browser-make-questions.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const root = process.argv[2] || "http://localhost:8001/";
 const base = new URL("class-pointer-prototype/classroom.html", root).href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
@@ -60,13 +62,13 @@ await shot(page, "1-tiles");
 
 // 2. Two Select the words questions, asked blank and marked afterwards; the first one's answer stays on the text, lighter.
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words does Moshe say?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 let qs = await page.evaluate(() => window.ClassPointerQuestions.list());
 const q1 = qs[0].id;
 await page.click(`#cpQPanel .cp-q-item[data-qid="${q1}"] [data-q="mark"]`); await tap(page, "0:3"); await tap(page, "0:6"); await page.click(`#cpQPanel .cp-q-item[data-qid="${q1}"] [data-q="mark"]`);
 check(await wordHas(page, "0:3", "cp-q-key") && await wordHas(page, "0:3", "cp-q-under"), "after marking, the answer stays on the text, lighter");
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words tell us who answered?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 qs = await page.evaluate(() => window.ClassPointerQuestions.list());
 const q2 = qs[1].id;
 await page.click(`#cpQPanel .cp-q-item[data-qid="${q2}"] [data-q="mark"]`); await tap(page, "0:0"); await tap(page, "0:1");
@@ -87,7 +89,7 @@ check(await wordHas(page, "0:3", "cp-q-key") && await wordHas(page, "0:0", "cp-q
 // 3. A typed question: two boys give the same answer; one mark counts for both, and for a boy who gives it later.
 await page.click('#cpQPanel input[name="cpQKind"][value="typed"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Why was Moshe worried?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 qs = await page.evaluate(() => window.ClassPointerQuestions.list());
 const q3 = qs[2].id;
 await s2.bringToFront(); await s2.waitForTimeout(1500);
@@ -120,7 +122,7 @@ await page.waitForTimeout(800);
 check(await page.$eval('#cpQPanel [data-q="level"]', s => s.value) === "mine" && /אתנחתא/.test(await page.$eval('#cpQPanel [data-q="level"] option[value=mine]', o => o.textContent)), "Stops to mark is now My trope (אתנחתא)");
 const kept = await page.evaluate(() => window.ClassPointerDailySets.settings().then(s => s.tropeMarks?.join()));
 check(kept === "etnachta", "My trope is kept in My files: " + kept);
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 qs = await page.evaluate(() => window.ClassPointerQuestions.list());
 const tq = qs[3];
 const lvl1 = await page.evaluate(() => { const info = window.ClassPointerText.lessonInfo(), TC = window.ClassPointerTextCore; const words = info.segments.flatMap((s, i) => TC.words(s.he).map((w, k) => ({id: TC.wordId(i, k), seg: i, text: w}))); return window.ClassPointerQuestionsCore.tropeKey(words, 1).stops.join(); });

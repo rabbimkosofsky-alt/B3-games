@@ -4,6 +4,8 @@
 // Run: node scripts/class-pointer-browser-glow.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const root = process.argv[2] || "http://localhost:8001/";
 const base = new URL("class-pointer-prototype/classroom.html", root).href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
@@ -54,11 +56,11 @@ await page.waitForSelector("#cpQPanel");
 check(!(await page.$("#cpQPanel .cp-q-class")), "no strip before any question is asked");
 // 1. Select the words, with the answer marked; 2. a typed question.
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words does Moshe say?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 await page.click('#cpQPanel [data-q="mark"]'); await tap(page, "0:3"); await tap(page, "0:6"); await page.click('#cpQPanel [data-q="mark"]');
 await page.click('#cpQPanel input[name="cpQKind"][value="typed"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Why was Moshe afraid?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 await waitStrip("red.*Demo Student 2.*0%.*red.*Demo Student 3");
 const s0 = await strip();
 check(s0.length === 2 && s0.every(x => /^red:/.test(x)), "both boys are red (not started): " + s0.join(" | "));

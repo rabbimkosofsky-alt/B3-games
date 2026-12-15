@@ -5,6 +5,8 @@
 // Run: node scripts/class-pointer-browser-trope.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const root = process.argv[2] || "http://localhost:8001/";
 const base = new URL("class-pointer-prototype/classroom.html", root).href, classroom = new URL("classroom/index.html", root).href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
@@ -45,7 +47,7 @@ await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
 await page.click('#cpQPanel input[name="cpQKind"][value="trope"] + span');
 await page.selectOption('#cpQPanel [data-q="level"]', "1");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 check(/The answer: 4 stops, 4 groups \(sof pasuk and etnachta\)/.test(await page.textContent("#cpQPanel .cp-q-list")), "asked at Sof pasuk and etnachta: 4 stops and 4 groups from the trope marks");
 await stu.bringToFront();
 await stu.waitForSelector('#cpQuestions .cp-q-chips [data-cat="group"]', {timeout: 10000}).catch(() => {});

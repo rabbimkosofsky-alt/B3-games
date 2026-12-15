@@ -3,6 +3,8 @@
 // Run: node scripts/class-pointer-browser-save-lesson.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const base = new URL("class-pointer-prototype/classroom.html", process.argv[2] || "http://localhost:8001/").href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
 // Since #1112 everything the teacher opens is private until "Show to students".
@@ -47,11 +49,11 @@ await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
 check(await page.isVisible('#cpQPanel [data-q="keep"]'), "the questions card has 'Keep for later' beside 'Ask the class'");
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words show that Moshe was afraid the people would not believe him?");
-await page.click('#cpQPanel [data-q="keep"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="keep"]');
 await page.click('#cpQPanel input[name="cpQKind"][value="typed"]', {force: true});
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Why did Hashem give Moshe signs?");
 await page.fill('#cpQPanel [data-q="model"]', "So the people would believe that Hashem sent him.");
-await page.click('#cpQPanel [data-q="keep"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="keep"]');
 check(/Ready to ask \(2\)/.test(await page.textContent("#cpQPanel .cp-q-list")), "both are under 'Ready to ask (2)'");
 // Mark the answer of the first, before class.
 await page.click('#cpQPanel .cp-q-item.ready [data-q="mark"]');

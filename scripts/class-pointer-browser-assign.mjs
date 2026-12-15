@@ -3,6 +3,8 @@
 // Run: node scripts/class-pointer-browser-assign.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const root = process.argv[2] || "http://localhost:8001/";
 const base = new URL("class-pointer-prototype/classroom.html", root).href, classroom = new URL("classroom/index.html", root).href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
@@ -37,7 +39,7 @@ await page.waitForSelector("#cpQPanel");
 check(!(await page.isVisible('#cpQPanel [data-q="assign"]')), "no 'Send as an assignment' before there are questions");
 // 1. Select the words, with its answer marked.
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words show that Moshe was afraid the people would not believe him?");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 await page.click('#cpQPanel [data-q="mark"]');
 await tap(page, "0:5"); await tap(page, "0:9");
 await page.click('#cpQPanel [data-q="mark"]');
@@ -47,12 +49,12 @@ await page.click('#cpQPanel [data-q="pick-quote"]');
 await tap(page, "1:4"); await tap(page, "1:6");
 await page.fill('#cpQPanel [data-q="who"]', "ה׳");
 await page.fill('#cpQPanel [data-q="to"]', "מֹשֶׁה");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 // 3. A typed question kept for later (not asked in class).
 await page.click('#cpQPanel input[name="cpQKind"][value="typed"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Why did Hashem give Moshe signs?");
 await page.fill('#cpQPanel [data-q="model"]', "So the people would believe him.");
-await page.click('#cpQPanel [data-q="keep"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="keep"]');
 check(await page.isVisible('#cpQPanel [data-q="assign"]'), "the questions card has 'Send as an assignment…'");
 // ---- Send them to Gimmel ----
 await page.click('#cpQPanel [data-q="assign"]');

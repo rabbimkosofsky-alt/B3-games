@@ -289,11 +289,11 @@
   const segN=i=>{const s=T.lesson?.segments?.[i];return s?window.ClassPointerTextCore.hebNum(s.n):String(i+1)};
   function segsLabel(segs){if(!segs?.length)return '';const l=[...segs].sort((a,b)=>a-b);if(l.length===1)return 'pasuk '+segN(l[0]);const run=l.every((x,i)=>!i||x===l[i-1]+1);return 'pesukim '+(run?segN(l[0])+'–'+segN(l.at(-1)):l.map(segN).join(', '))}
   const pkOn=()=>T.lesson?.kind==='chumash'&&Q.SEG_KINDS.includes(T.kind)&&(T.lesson.segments?.length||0)>1;
-  const pkSegs=()=>T.pk.segs||new Set((T.lesson?.segments||[]).map((_,i)=>i));
+  const pkSegs=()=>T.pk.segs||new Set(); // none chosen to start: the teacher chooses (or Choose all)
   function pkChooser(){
     if(!pkOn())return '';
-    const segs=pkSegs(),have=new Set(T.questions.filter(q=>q.kind===T.kind).flatMap(q=>q.segs||[])),n=segs.size;
-    return '<div class="cp-pk" role="group" aria-label="Which pesukim"><span class="cp-pk-head"><b>Which pesukim?</b> <small>'+(n?esc(segsLabel([...segs])):'none chosen')+'</small></span>'
+    const segs=pkSegs(),have=new Set(T.questions.filter(q=>q.kind===T.kind).flatMap(q=>q.segs||[])),n=segs.size,every=n===T.lesson.segments.length;
+    return '<div class="cp-pk" role="group" aria-label="Which pesukim"><span class="cp-pk-head"><b>Which pesukim?</b> <small>'+(every?'all of them':n?esc(segsLabel([...segs])):'none chosen yet')+'</small> <button type="button" class="cp-pk-all" data-q="pk-all">'+(every?'Clear all':'Choose all')+'</button></span>'
       +'<div class="cp-pk-row">'+T.lesson.segments.map((_,i)=>'<button type="button" class="cp-pk-b'+(segs.has(i)?' on':'')+(have.has(i)?' has':'')+'" data-q="pk-seg" data-i="'+i+'" aria-pressed="'+segs.has(i)+'" title="pasuk '+esc(segN(i))+(have.has(i)?' · already has a question of this kind':'')+'">'+esc(segN(i))+'</button>').join('')+'</div>'
       +(have.size?'<small class="cp-pk-note">Underlined: already has a question of this kind.</small>':'')
       +'<label class="cp-pk-each"><input type="checkbox" data-q="pk-each"'+(T.pk.each?' checked':'')+'> One question for each pasuk</label></div>';
@@ -330,7 +330,7 @@
     const d=document.createElement('dialog');d.className='cp-text-dialog cp-assign-dialog cp-trope-dialog';d.setAttribute('aria-labelledby','cpTropeTitle');
     document.body.appendChild(d);d.addEventListener('close',()=>d.remove());
     d.innerHTML='<h2 id="cpTropeTitle">My trope</h2><form class="cp-text-form" method="dialog"><p class="helper">Which trope marks are stops when you make a trope question. The end of each pasuk is always a stop. Kept with your account in My files.</p>'
-      +'<div class="cp-trope-marks">'+Q.TROPE_MARKS.map(m=>'<label><input type="checkbox" name="m" value="'+m.id+'"'+(myTrope.marks.includes(m.id)?' checked':'')+'><b dir="rtl" lang="he">'+esc(m.he)+'</b><small>'+esc(m.en)+'</small></label>').join('')+'</div>'
+      +'<div class="cp-trope-marks">'+Q.TROPE_MARKS.map(m=>'<label><input type="checkbox" name="m" value="'+m.id+'"'+(myTrope.marks.includes(m.id)?' checked':'')+'><span class="cp-tm-t"><b dir="rtl" lang="he">'+esc(m.he)+'</b><small>'+esc(m.en)+'</small></span></label>').join('')+'</div>'
       +'<p class="cp-text-error" role="alert" hidden></p><div class="controls"><button type="submit" value="save" class="primary">Save</button><button type="submit" value="cancel" formnovalidate>Cancel</button></div></form>';
     const form=d.querySelector('form');
     form.addEventListener('submit',async e=>{
@@ -658,6 +658,7 @@
     if(what==='wb-x'){T.draftBoxes.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='wb-split'||what==='wb-join'){const b=T.draftBoxes[+t.dataset.i];if(b){wbToggleCut(b,+t.dataset.at);renderComposer()}return}
     if(what==='my-trope'){myTropeDialog();return}
+    if(what==='pk-all'){const every=pkSegs().size===T.lesson.segments.length;T.pk.segs=every?new Set():new Set(T.lesson.segments.map((_,i)=>i));renderComposer();return}
     if(what==='pk-seg'){const s=new Set(pkSegs()),i=+t.dataset.i;s.has(i)?s.delete(i):s.add(i);T.pk.segs=s;renderComposer();return}
     if(what==='fold-group'){const g=t.dataset.group;if(T.folded.has(g))T.folded.delete(g);else T.folded.add(g);renderList();return}
     if(what==='ask-group'){

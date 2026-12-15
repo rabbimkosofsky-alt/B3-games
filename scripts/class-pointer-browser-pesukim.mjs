@@ -42,10 +42,18 @@ await page.waitForTimeout(800);
 await page.click('#cpTextPanel [data-go="questions"]');
 await page.waitForSelector("#cpQPanel");
 
-// 1. Select the words: "Which pesukim?" with every pasuk chosen to start.
+// 1. Select the words: "Which pesukim?" with none chosen to start; Choose all / Clear all.
 const btns = await page.$$eval("#cpQPanel .cp-pk-b", l => l.map(b => b.textContent + (b.classList.contains("on") ? "*" : "")));
-check(btns.join(" ") === "א* ב* ג* ד* ה*", "Select the words shows Which pesukim?, all five chosen to start: " + btns.join(" "));
-for (const i of [0, 2, 3, 4]) await pk(i);
+check(btns.join(" ") === "א ב ג ד ה", "Select the words shows Which pesukim?, none chosen to start: " + btns.join(" "));
+await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words does Hashem say?");
+await page.click('#cpQPanel [data-q="ask"]');
+check(/Choose the pesukim/.test(await page.textContent("#cpQPanel")) && (await list()).length === 0, "asking with no pasuk chosen says Choose the pesukim first");
+await page.click('#cpQPanel [data-q="pk-all"]');
+check(await page.$$eval("#cpQPanel .cp-pk-b.on", l => l.length) === 5 && /Clear all/.test(await page.textContent('#cpQPanel [data-q="pk-all"]')), "Choose all chooses all five; the button is now Clear all");
+await shot(page, "0-choose-all");
+await page.click('#cpQPanel [data-q="pk-all"]');
+check(await page.$$eval("#cpQPanel .cp-pk-b.on", l => l.length) === 0, "Clear all clears them");
+await pk(1);
 check((await page.textContent("#cpQPanel .cp-pk-head small")).trim() === "pasuk ב", "choosing only pasuk ב: the chooser says so");
 await shot(page, "1-chooser");
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Which words does Hashem say?");
@@ -54,7 +62,7 @@ let qs = await list();
 const sel = qs[0];
 check(sel.segs?.join() === "1", "the question is set for pasuk ב only (segs " + sel.segs + ")");
 check(/pasuk ב/.test(await page.textContent(`#cpQPanel .cp-q-item[data-qid="${sel.id}"] .cp-q-where`)), "its card in the list says pasuk ב");
-check(await page.$$eval("#cpQPanel .cp-pk-b.on", l => l.length) === 5, "after asking, the chooser starts again with every pasuk");
+check(await page.$$eval("#cpQPanel .cp-pk-b.on", l => l.length) === 0, "after asking, the chooser starts again with none chosen");
 
 // 2. The boy sees pasuk ב on the card; the other pesukim fade, and a tap on them does nothing.
 await s2.bringToFront(); await s2.waitForTimeout(1500);
@@ -82,7 +90,7 @@ await page.click(`#cpQPanel .cp-q-item[data-qid="${sel.id}"] [data-q="mark"]`);
 
 // 4. Quote and narration, one question for each of pesukim ג and ד: a group named by them.
 await page.click('#cpQPanel input[name=cpQKind][value=quote] + span');
-for (const i of [0, 1, 4]) await pk(i);
+for (const i of [2, 3]) await pk(i);
 await page.check('#cpQPanel [data-q="pk-each"]');
 await page.click('#cpQPanel [data-q="ask"]');
 qs = await list();
@@ -93,7 +101,7 @@ await shot(page, "3-group");
 
 // 5. Trope for pasuk ה only, kept for later: its answer is from pasuk ה's words.
 await page.click('#cpQPanel input[name=cpQKind][value=trope] + span');
-for (const i of [0, 1, 2, 3]) await pk(i);
+await pk(4);
 await page.click('#cpQPanel [data-q="keep"]');
 qs = await list();
 const tr = qs.find(q => q.kind === "trope");

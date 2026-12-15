@@ -3,6 +3,8 @@
 // Run: node scripts/class-pointer-browser-parts.mjs [base URL of the preview] (screenshots go to ./class-pointer-shots)
 import {chromium} from "playwright-core";
 import {mkdirSync} from "node:fs";
+// Which pesukim? starts with none chosen: choose all of them (when the question type has the chooser).
+const chooseAll = async p => { const b = p.locator('#cpQPanel [data-q="pk-all"]'); if (await b.count() && /Choose all/.test(await b.textContent())) await b.click(); };
 const root = process.argv[2] || "http://localhost:8001/";
 const base = new URL("class-pointer-prototype/classroom.html", root).href, classroom = new URL("classroom/index.html", root).href;
 const shots = "class-pointer-shots"; mkdirSync(shots, {recursive: true});
@@ -45,12 +47,12 @@ const kinds = await page.$$eval('#cpQPanel input[name="cpQKind"]', x => x.map(i 
 check(kinds.includes("quote") && kinds.includes("mark") && !kinds.includes("flow"), "Chumash: the kinds include Quote and narration and Mark words (no Shakla v'tarya): " + kinds.join(", "));
 // 1. Quote and narration.
 await page.click('#cpQPanel input[name="cpQKind"][value="quote"] + span');
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 // 2. Mark words.
 await page.$eval("#cpQPanel .cp-qt-more", d => { d.open = true; }); // More types
 await page.click('#cpQPanel input[name="cpQKind"][value="mark"] + span');
 await page.fill('#cpQPanel textarea[data-q="prompt"]', "Mark the words Moshe says.");
-await page.click('#cpQPanel [data-q="ask"]');
+await chooseAll(page); await page.click('#cpQPanel [data-q="ask"]');
 await stu.waitForFunction(() => document.querySelectorAll("#cpQuestions .cp-q-card").length === 2, null, {timeout: 10000}).catch(() => {});
 check((await stu.$$("#cpQuestions .cp-q-card")).length === 2, "the student gets both questions");
 // The student: narration ויען משה ויאמר (0:0–0:2), the quote from והן (0:3–0:6); then marks לא־יאמינו לי (0:4–0:6).
