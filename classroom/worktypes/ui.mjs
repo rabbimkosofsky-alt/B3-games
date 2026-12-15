@@ -1,5 +1,6 @@
 // Work types in the browser: the teacher's item editors (builder) and the student's / reviewer's item views (work page).
 import {esc, $, $$, attempt, toast, kindIcon, ICONS, dialog} from "../ui.mjs";
+import {openAllAnswers} from "../all-answers.mjs";
 import {builderSections} from "../views/builder.mjs";
 import {workSections} from "../views/work.mjs";
 import {wordList, words, joinWords, splitDibur, itemSegs, segsLabel, pasukGate} from "../texts.mjs";
@@ -524,30 +525,9 @@ function wbToggleCut(b, at) {
   b.parts = edges.slice(1).map((e, i) => g.slice(edges[i], e).join("")); b.meanings = meanings; b.suggested = false;
 }
 
-// "All answers": every student's answer to one question, the same answers together, each name opening his work.
+// "All answers": every student's answer to this question, big, to see and mark them (all-answers.mjs).
 async function allAnswers(state, item) {
-  const d = await state.data.givenDetail(state.viewer, state.w.given.id);
-  const c = state.content, t = c?.text;
-  const map = t ? new Map(wordList(t, c.from, c.to).map(w => [w.id, String(w.text ?? w.he ?? "").replace(/[\u0591-\u05BD\u05AF\u05C0\u05C3]/g, "")])) : new Map();
-  const wordText = id => map.get(id) ?? "";
-  const items = d.assignment.items ?? [], fresh = items.find(x => x.id === item.id) ?? item;
-  const groups = new Map();
-  for (const {student, submission: s} of d.rows) {
-    if (!s || s.status === "assigned") continue;
-    const a = (s.answers ?? {})[item.id], has = answered(fresh, a), sig = has ? answerSig(fresh, a) : "";
-    const g = gradeAll(items, s.answers ?? {}, s.overrides ?? {}).items.find(x => x.id === item.id);
-    if (!groups.has(sig)) groups.set(sig, {has, sum: answerSummary(fresh, a, wordText), g, people: []});
-    groups.get(sig).people.push({student, s});
-  }
-  const list = [...groups.values()].sort((x, y) => (y.has - x.has) || (y.people.length - x.people.length));
-  const pts = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
-  await dialog({title: `All answers: ${item.prompt || questionTitle(item)}`, ok: "Close", cancel: "Close",
-    body: `<div class="all-answers">${list.length ? list.map(grp => `<div class="aa-row${grp.people.some(p => p.s.id === state.w.submission.id) ? " me" : ""}">
-      <div class="aa-who">${grp.people.map(p => `<a href="#/work/${esc(p.s.id)}">${esc(p.student.display_name)}</a>`).join(", ")}${grp.people.length > 1 && grp.has ? ` <span class="chip same-chip">${grp.people.length} the same</span>` : ""}</div>
-      <div class="aa-ans" dir="auto">${grp.sum ? esc(grp.sum) : grp.has ? `<span class="muted">Open his work to see it</span>` : `<span class="muted">No answer</span>`}</div>
-      <div class="aa-pts">${grp.has ? `${pts(grp.g.earned)} / ${pts(grp.g.possible)}${grp.g.review && !grp.g.overridden ? ` <span class="chip warn">to check</span>` : ""}` : ""}</div></div>`).join("") : `<p class="empty">No student has started yet.</p>`}</div>
-      <p class="muted small"><a href="#/mark/${esc(state.w.given.id)}">Mark by question</a>: one mark for each answer, for everyone who gave it.</p>`,
-    onOpen(form) { const cx = form.querySelector("[data-cancel]"); if (cx) cx.hidden = true; form.addEventListener("click", e => { if (e.target.closest("a[href]")) form.closest("dialog")?.close(); }); }});
+  await openAllAnswers({data: state.data, viewer: state.viewer, givenId: state.w.given.id, itemId: item.id, me: state.w.submission?.id ?? null, readOnly: !!state.ctx?.readOnly});
 }
 
 builderSections.push({id: "items", order: 10, async render(state) {

@@ -61,6 +61,13 @@
 
   const line=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
   const idOk=id=>/^\d{1,4}:\d{1,4}$/.test(String(id));
+  // Questions set for pesukim (select, quote, mark, trope): segs are the lesson's pesukim (0 is its first). Words in
+  // other pesukim are not part of the question: they cannot be marked, and they are dropped from an answer.
+  const SEG_KINDS=['select','quote','mark','trope'];
+  const segOf=id=>+String(id).split(':')[0];
+  const cleanSegs=list=>{if(!Array.isArray(list))return undefined;const out=[...new Set(list.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<1000))].sort((a,b)=>a-b).slice(0,200);return out.length?out:undefined};
+  const inSegs=(q,id)=>!q?.segs?.length||q.segs.includes(segOf(id));
+  const segKnown=(q,known)=>q?.segs?.length?{has:id=>(!known||known.has(id))&&inSegs(q,id)}:known;
   const cleanIds=(list,known)=>Array.isArray(list)?[...new Set(list.map(String).filter(id=>idOk(id)&&(!known||known.has(id))))].slice(0,LIMITS.words):[];
   // The words from a to b (either order) in reading order. order: every word id of the text in reading order.
   function rangeIds(order,a,b){
@@ -290,8 +297,8 @@
     if(!KINDS[kind])return null;
     if(kind==='flow'&&textKind!=='gemara')return null;
     const id=Math.random().toString(36).slice(2,10),color=COLORS[n%COLORS.length];
-    const prompt=line(data?.prompt,LIMITS.prompt);
-    if(kind==='select'||kind==='typed'){if(!prompt)return null;return {id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)}}
+    const prompt=line(data?.prompt,LIMITS.prompt),segs=SEG_KINDS.includes(kind)?cleanSegs(data?.segs):undefined,withSegs=q=>q&&segs?{...q,segs}:q;
+    if(kind==='select'||kind==='typed'){if(!prompt)return null;return withSegs({id,kind,prompt,color,open:true,shown:false,key:kind==='select'?[]:line(data?.model,LIMITS.typed)})}
     if(kind==='match'){
       const known=order.length?new Set(order):null,seen=new Set(),pairs=[];
       for(const p of Array.isArray(data?.pairs)?data.pairs:[]){const ids=cleanIds(p?.ids,known),text=line(p?.text,LIMITS.item);if(ids.length&&text&&!seen.has(text)&&pairs.length<LIMITS.pairs){seen.add(text);pairs.push({ids,text})}}
@@ -309,9 +316,9 @@
       // data.words: the text's words with their trope ({id, seg, text}); data.level: which stops (1–3).
       if(textKind!=='chumash')return null;
       const level=tropeLevel(data?.level),marks=level==='mine'?cleanTropeMarks(data?.marks):null,known=order.length?new Set(order):null;
-      const words=(Array.isArray(data?.words)?data.words:[]).filter(w=>w&&idOk(w.id)&&(!known||known.has(String(w.id)))).map(w=>({id:String(w.id),seg:Number(w.seg),text:String(w.text??'')}));
+      const words=(Array.isArray(data?.words)?data.words:[]).filter(w=>w&&idOk(w.id)&&(!known||known.has(String(w.id)))).map(w=>({id:String(w.id),seg:Number(w.seg),text:String(w.text??'')})).filter(w=>!segs||segs.includes(w.seg));
       const key=tropeKey(words,level,marks);
-      return key.stops.length?{id,kind,prompt:prompt||'Connect the words that go together, and mark the stops.',color,open:true,shown:false,level,...(marks?{marks}:{}),key}:null;
+      return key.stops.length?withSegs({id,kind,prompt:prompt||'Connect the words that go together, and mark the stops.',color,open:true,shown:false,level,...(marks?{marks}:{}),key}):null;
     }
     if(kind==='wordbox'){
       // data.boxes: [{word (its id on the text), text, parts:[…], meanings:[…], whole}]. Every word's parts must be its letters.
@@ -330,7 +337,7 @@
     if(kind==='amdat'){if(textKind!=='mishna')return null;const rows=cleanRows(data?.rows);return rows.length?{id,kind,prompt:prompt||'Fill in the amdat table.',color,open:true,shown:false,key:'',rows}:null}
     if(kind==='teichen'){const lines=cleanLines(data?.lines,order.length?new Set(order):null);return lines.length?{id,kind,prompt:prompt||'Write the teichen of each line.',color,open:true,shown:false,key:'',lines}:null}
     if(kind==='order'||kind==='sort'){const act=makeActivity(kind,data,rnd);return act?{id,kind,prompt:prompt||(kind==='order'?'Put these in order.':'Sort each one into its column.'),color,open:true,shown:false,...act}:null}
-    if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return {id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]}}
+    if(SPAN_KINDS.includes(kind)){if(!prompt&&!DEFAULT_PROMPT[kind])return null;return withSegs({id,kind,prompt:prompt||DEFAULT_PROMPT[kind],color,open:true,shown:false,key:[]})}
     const quote=cleanIds(data?.quote,new Set(order));if(!quote.length)return null;
     const c=whoChoices(data?.who,data?.toWhom,{kind:textKind,past,rnd});if(!c)return null;
     return {id,kind,prompt:prompt||'Who said it, and to whom?',color,open:true,shown:false,quote,choices:c.choices,key:c.right,who:line(data.who,LIMITS.name),toWhom:line(data.toWhom,LIMITS.name)};
@@ -365,6 +372,7 @@
   // What students get: no answer until the teacher shows it.
   function forStudents(q){
     const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,open:q.open,shown:q.shown};
+    if(q.segs?.length)out.segs=q.segs;
     if(q.kind==='who'){out.quote=q.quote;out.choices=q.choices}
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
@@ -380,6 +388,7 @@
   // A student's answer, checked against the question. Returns the clean answer, or undefined when it is not allowed.
   function cleanAnswer(q,answer,known){
     if(!q||!q.open)return undefined;
+    known=segKnown(q,known);
     if(q.kind==='select')return cleanIds(answer,known);
     if(q.kind==='typed')return line(answer,LIMITS.typed);
     if(q.kind==='who')return q.choices.includes(answer)?answer:undefined;
@@ -450,6 +459,7 @@
   function forFile(q){
     const out={id:q.id,kind:q.kind,prompt:q.prompt,color:q.color,key:q.key};
     if(q.group)out.group=q.group;
+    if(q.segs?.length)out.segs=q.segs;
     if(q.kind==='who')Object.assign(out,{quote:q.quote,choices:q.choices,who:q.who,toWhom:q.toWhom});
     if(q.kind==='order'||q.kind==='sort')out.items=q.items;
     if(q.kind==='sort')out.columns=q.columns;
@@ -463,14 +473,15 @@
   }
   // Questions from a saved file, checked against this text (known: its word ids). They come back ready to ask:
   // students see a question only when the teacher asks it.
-  function cleanSaved(list,{known,textKind='chumash'}={}){
-    const out=[],seen=new Set();
+  function cleanSaved(list,{known:knownAll,textKind='chumash'}={}){
+    const out=[],seen=new Set();let known=knownAll;
     for(const q of Array.isArray(list)?list:[]){
       if(out.length>=LIMITS.questions)break;
       if(!q||typeof q!=='object'||!KINDS[q.kind]||(q.kind==='flow'&&textKind!=='gemara'))continue;
       let id=String(q.id??'');if(!/^[a-z0-9]{1,12}$/.test(id)||seen.has(id))id=Math.random().toString(36).slice(2,10);
       const base={id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[out.length%COLORS.length],open:false,shown:false,ready:true};
       if(typeof q.group==='string'&&/^[a-z0-9]{1,12}$/.test(q.group))base.group=q.group;
+      const segs=SEG_KINDS.includes(q.kind)?cleanSegs(q.segs):undefined;if(segs)base.segs=segs;known=segKnown(base,knownAll);
       if(q.kind==='select'||q.kind==='typed'){if(!base.prompt)continue;base.key=q.kind==='select'?cleanIds(q.key,known):line(q.key,LIMITS.typed)}
       if(q.kind==='match'){const words=cleanWordItems(q.words,known),options=cleanItems(q.options,LIMITS.pairs),key=cleanPlace(q.key,words,options);if(words.length<2||Object.keys(key).length!==words.length)continue;Object.assign(base,{prompt:base.prompt||(q.pictures?'Match each word to its picture.':'Match each word to its translation.'),words,options,key,pictures:q.pictures===true})}
       if(q.kind==='rashi'){const rashi=cleanRashi(q.rashi);if(!rashi||textKind!=='chumash')continue;Object.assign(base,{prompt:base.prompt||'Mark Rashi’s question, his answer and the proof.',rashi,key:cleanRashiSpans(q.key,rashi.words.length)})}
@@ -497,6 +508,7 @@
     if(!m||m.type!=='text-q-state')return null;
     const qs=(Array.isArray(m.questions)?m.questions:[]).slice(0,LIMITS.questions).filter(q=>q&&typeof q.id==='string'&&q.id.length<=12&&KINDS[q.kind]).map(q=>{
       const out={id:q.id,kind:q.kind,prompt:line(q.prompt,LIMITS.prompt),color:COLORS.includes(q.color)?q.color:COLORS[0],open:q.open===true,shown:q.shown===true};
+      const segs=SEG_KINDS.includes(q.kind)?cleanSegs(q.segs):undefined;if(segs){out.segs=segs;out.where=line(q.where,60)}
       if(q.kind==='who'){out.quote=cleanIds(q.quote);out.choices=(Array.isArray(q.choices)?q.choices:[]).map(c=>line(c,LIMITS.choice)).filter(Boolean).slice(0,4)}
       if(q.kind==='teichen')out.lines=cleanLines(q.lines);
       if(q.kind==='amdat')out.rows=cleanRows(q.rows);
@@ -532,5 +544,5 @@
     }
     return out;
   }
-  return {TROPE_MARKS,DEFAULT_TROPE_MARKS,cleanTropeMarks,tropeLevel,answerSig,RASHI_PARTS,cleanRashi,rashiIds,cleanRashiSpans,cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
+  return {SEG_KINDS,segOf,cleanSegs,inSegs,TROPE_MARKS,DEFAULT_TROPE_MARKS,cleanTropeMarks,tropeLevel,answerSig,RASHI_PARTS,cleanRashi,rashiIds,cleanRashiSpans,cleanTimeline,sortTimeline,cleanPeople,buildTree,parseRelations,familyScore,TROPE_LEVELS,tropeKey,cleanTrope,tropeEmpty,tropeGroup,tropeStop,tropeScore,wordOnly,graphemes,letters,sameLetters,suggestWordbox,wordTiles,wordParts,cleanWordboxes,wordboxParts,SET_LIMITS,dailySetFrom,cleanDailySets,AMDAT_COLS,MARKED_KINDS,makeActivity,SPAN_KINDS,partsFor,QUOTE_PARTS,MARK_PARTS,forFile,cleanSaved,MARKS,KINDS,SUGYA_PARTS,PART,COLORS,LAYOUTS,LIMITS,PEOPLE,idOk,cleanIds,rangeIds,toggleRange,whoChoices,makeQuestion,forStudents,cleanAnswer,cleanSpans,markSpan,check,cleanStudentState};
 });

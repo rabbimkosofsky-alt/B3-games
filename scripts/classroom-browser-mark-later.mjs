@@ -131,12 +131,12 @@ const opts = await page.$$eval("#pick-student option", o => o.map(x => x.textCon
 check(opts.length >= 3 && opts.some(o => /Gimmel Student 3/.test(o)), `a list to choose a boy (${opts.length} boys)`);
 await page.selectOption("#pick-student", subs["student-gimmel-03"]); await page.waitForTimeout(1200);
 check(page.url().endsWith(subs["student-gimmel-03"]) && /Gimmel Student 3/.test(await page.textContent(".work-head")), "choosing Gimmel Student 3 opens his work");
-await page.click(`[data-item="${ids.sel}"] [data-all-answers]`); await page.waitForSelector("dialog .all-answers");
-const aa = await page.$$eval("dialog .aa-row", r => r.map(x => x.textContent.replace(/\s+/g, " ").trim()));
-check(aa.length >= 2 && /3 the same/.test(aa[0]) && aa.some(r => /Gimmel Student 3/.test(r)), "All answers: every boy's answer to the question, the same ones together: " + aa.join(" | "));
-check(await page.locator("dialog .aa-row.me").count() === 1, "his own answer is marked in the list");
-await page.locator("dialog").screenshot({path: `${shots}/later-6-all-answers.png`, timeout: 8000}).catch(() => {}); // a full-page shot waits forever with this dialog open
-await page.click("dialog .aa-row a:has-text('Gimmel Student 2')"); await page.waitForTimeout(1200);
+await page.click(`[data-item="${ids.sel}"] [data-all-answers]`); await page.waitForSelector("dialog.aa-full[open] .aa-card");
+const aa = await page.$$eval("dialog.aa-full .aa-card", r => r.map(x => x.textContent.replace(/\s+/g, " ").trim()));
+check(aa.length >= 2 && aa.some(r => /3 the same/.test(r)) && aa.some(r => /Gimmel Student 3/.test(r)), "All answers: every boy's answer to the question, the same ones together: " + aa.join(" | "));
+check(await page.locator("dialog.aa-full .aa-card.me").count() === 1, "his own answer is marked in the list");
+await page.locator("dialog.aa-full").screenshot({path: `${shots}/later-6-all-answers.png`, timeout: 8000}).catch(() => {}); // a full-page shot waits forever with this dialog open
+await page.click("dialog.aa-full .aa-name:has-text('Gimmel Student 2')"); await page.waitForTimeout(1200);
 check(page.url().endsWith(subs["student-gimmel-02"]), "a name in the list opens that boy's work");
 
 console.log(errors.length ? "page errors: " + errors.join(" | ") : "no page errors");

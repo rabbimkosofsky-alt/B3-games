@@ -334,3 +334,50 @@ body.lesson-expanded .cp-q-wrap.cp-q-below>#stage.lesson-fullscreen{bottom:40vh!
 .cp-text-body .cp-q-eye{min-height:30px;padding:0 4px;border:0;background:none}
 .cp-text-body .cp-q-eye.off{color:#94a3b8}
 .cp-text-body .cp-q-fold{min-height:30px;padding:0 8px}
+/* Which pesukim a new question is for (as Make an assignment's chooser). */
+.cp-pk{margin:8px 0;padding:8px 10px;border:1px solid #e2e8e4;border-radius:12px;background:#fbfdfc}
+.cp-pk-head{display:block;font-size:13px}.cp-pk-head small{color:#66756d}
+.cp-pk-row{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.cp-text-body .cp-pk-b{min-width:36px;min-height:34px;padding:0 8px;border:1px solid #cfd8d2;border-radius:9px;background:#fff;color:#1d2a23;font:600 16px "Frank Ruhl Libre","Times New Roman",serif}
+.cp-text-body .cp-pk-b.on{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.cp-text-body .cp-pk-b.has{text-decoration:underline 2px;text-underline-offset:4px}
+.cp-pk-note{display:block;color:#66756d;font-size:12px}
+.cp-pk-each{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:4px}
+.cp-q-where{font-weight:500;font-size:12px;color:#24603d;background:#eaf4ee;border-radius:99px;padding:1px 7px;white-space:nowrap}
+.cp-text-body label.cp-pk-each{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;text-align:start;margin:4px 0 0}
+.cp-text-body label.cp-pk-each input{width:auto;min-height:0;margin:0;flex:none}
+/* All answers, big: every answer to one asked question on most of the screen (as the Classroom's All answers). */
+dialog.cp-aa{width:calc(100vw - 32px);max-width:1500px;height:calc(100vh - 32px);max-height:none;padding:0;border:0;border-radius:18px;box-shadow:0 20px 60px #0005;background:#f4f7f5;color:#1d2a23;font-family:system-ui,"Segoe UI",sans-serif;flex-direction:column;overflow:hidden}
+dialog.cp-aa[open]{display:flex}
+dialog.cp-aa::backdrop{background:#0f1f1680}
+.cp-aa-head{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #e2e8e4}
+.cp-aa-title{flex:1;min-width:0}.cp-aa-title h2{margin:0;font-size:1.35rem;line-height:1.3}.cp-aa-title small{color:#66756d}
+.cp-aa-head .cp-q-num{flex:none;width:34px;height:34px;font-size:15px}
+.cp-aa-nav{min-width:46px;min-height:46px;border:1px solid #cfd8d2;border-radius:12px;background:#fff;font-size:1.1rem;cursor:pointer;color:#1d2a23}
+.cp-aa-nav:disabled{opacity:.4;cursor:default}
+.cp-aa-help{margin:10px 18px 0;color:#66756d;font-size:.9rem}
+.cp-aa-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:14px;align-content:start;padding:12px 18px 18px}
+.cp-aa-card{display:flex;flex-direction:column;gap:10px;padding:16px;background:#fff;border:1px solid #e2e8e4;border-inline-start:6px solid #cfd8d2;border-radius:14px}
+.cp-aa-card.right{border-inline-start-color:#1e8a45}.cp-aa-card.wrong{border-inline-start-color:#c2410c}.cp-aa-card.half{border-inline-start-color:#ca8a04}
+.cp-aa-text{font-size:1.25rem;line-height:1.5;word-break:break-word}
+.cp-aa-text .he{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:1.6rem}
+.cp-aa-text p{margin:0 0 4px}
+.cp-aa-lines{margin:0;padding-inline-start:1.4em}.cp-aa-lines li{margin:2px 0}
+.cp-aa-amdat{border-collapse:collapse;font-size:1rem}.cp-aa-amdat th,.cp-aa-amdat td{border:1px solid #e2e8e4;padding:4px 8px;text-align:start}
+.cp-aa-people{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cp-aa-name{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:#eaf4ee;font-weight:600;font-size:.9rem}
+.cp-aa-marks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-aa-mk{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 16px;border:2px solid #e2e8e4;border-radius:12px;background:#fff;font:600 15px system-ui,"Segoe UI",sans-serif;cursor:pointer}
+.cp-aa-mk b{font-size:1.25rem}
+.cp-aa-mk.right{color:#1e6b34}.cp-aa-mk.half{color:#8a5a00}.cp-aa-mk.wrong{color:#b42318}
+.cp-aa-mk.right.on{background:#1e8a45;border-color:#1e8a45;color:#fff}.cp-aa-mk.half.on{background:#ca8a04;border-color:#ca8a04;color:#fff}.cp-aa-mk.wrong.on{background:#c2410c;border-color:#c2410c;color:#fff}
+.cp-aa-auto{font-weight:700;padding:6px 12px;border-radius:10px}.cp-aa-auto.right{background:#e3f5e8;color:#1e6b34}.cp-aa-auto.wrong{background:#fdecea;color:#b42318}
+.cp-aa-board{min-height:40px;padding:0 14px;border:1px solid #cfd8d2;border-radius:10px;background:#fff;font:600 14px system-ui,"Segoe UI",sans-serif;cursor:pointer;margin-inline-start:auto}
+.cp-aa-board.on{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.cp-aa-empty{grid-column:1/-1;color:#66756d;font-size:1.1rem;text-align:center;padding:40px 0}
+.cp-aa-none{margin:0;padding:10px 18px;border-top:1px solid #e2e8e4;background:#fff;color:#66756d}
+@media (max-width:640px){dialog.cp-aa{width:100vw;height:100vh;border-radius:0}.cp-aa-head{padding:10px 12px;gap:8px}.cp-aa-title h2{font-size:1.1rem}.cp-aa-grid{padding-inline:12px}}
+dialog.cp-aa .cp-aa-board.on,dialog.cp-aa .cp-aa-board.on:hover{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+dialog.cp-aa .cp-aa-mk.right.on,dialog.cp-aa .cp-aa-mk.right.on:hover{background:#1e8a45;border-color:#1e8a45;color:#fff}
+dialog.cp-aa .cp-aa-mk.half.on,dialog.cp-aa .cp-aa-mk.half.on:hover{background:#ca8a04;border-color:#ca8a04;color:#fff}
+dialog.cp-aa .cp-aa-mk.wrong.on,dialog.cp-aa .cp-aa-mk.wrong.on:hover{background:#c2410c;border-color:#c2410c;color:#fff}

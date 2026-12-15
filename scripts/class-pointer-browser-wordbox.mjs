@@ -100,6 +100,8 @@ await page.click(`#cpQPanel .cp-q-item[data-qid="${qs[0].id}"] [data-q="show"]`)
 await page.click(`#cpQPanel .cp-q-item[data-qid="${qs[1].id}"] [data-q="show"]`);
 await stu.bringToFront();
 await stu.waitForSelector("#cpQuestions .cp-q-tmark.half", {timeout: 8000}).catch(() => {});
+// The second question's answer can come in the next message from the teacher.
+await stu.waitForFunction(() => document.querySelectorAll("#cpQuestions .cp-wb-slot.wrong").length === 2, null, {timeout: 8000}).catch(() => {});
 check(/Partly right/.test(await stu.textContent("#cpQuestions .cp-q-card:nth-child(1)")), "he sees the teacher's mark: ½ Partly right");
 check(await stu.locator("#cpQuestions .cp-wb-slot.right").count() === 2 && await stu.locator("#cpQuestions .cp-wb-slot.wrong").count() === 2 && /ו \| יאמר → and \| said/.test(await stu.textContent("#cpQuestions .cp-q-card:nth-child(2)")),
   "Show the answer: his right parts are green, the empty ones red, and the answer is written under each word");

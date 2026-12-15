@@ -118,7 +118,7 @@
     +'.cp-q-m.cp-q-under{--qc0:var(--qc)}.cp-q-m.cp-q-under.cp-q-sel,.cp-q-m.cp-q-under.cp-q-part,.cp-q-m.cp-q-under.cp-q-board{background-image:linear-gradient(color-mix(in srgb,var(--qc) 12%,transparent),color-mix(in srgb,var(--qc) 12%,transparent))}'
     +'.cp-q-m.cp-q-under.cp-q-key{outline:2px solid color-mix(in srgb,#16a34a 40%,transparent)}.cp-q-m.cp-q-under.cp-q-anchor{outline-color:color-mix(in srgb,var(--qc) 40%,transparent)}'
     +'.cp-q-m.cp-q-under.cp-q-quote{text-decoration-color:color-mix(in srgb,var(--qc) 40%,transparent)}.cp-q-m.cp-q-under.cp-q-group{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--qc) 35%,transparent)}'
-    +'.cp-q-tag.cp-q-under{opacity:.4}'
+    +'.cp-q-tag.cp-q-under{opacity:.4}.cp-q-m.cp-q-out{opacity:.3}'
     +'.cp-q-tag{display:inline-block;font:600 12px system-ui,"Segoe UI",sans-serif;padding:1px 7px;border-radius:99px;margin:0 2px;vertical-align:middle;direction:rtl}';
   function paintDoc(doc){
     if(!doc.getElementById('cp-q-style')){const st=doc.createElement('style');st.id='cp-q-style';st.textContent=STYLE;doc.head.appendChild(st)}
@@ -129,6 +129,7 @@
     for(const m of marks){
       m.ids.forEach((id,i)=>{
         const w=doc.querySelector('.w[data-w="'+id+'"]');if(!w)return;
+        if(m.kind==='out'){w.classList.add('cp-q-m','cp-q-out');return}
         if(m.kind!=='stop'&&!(m.under&&full.has(id))){w.classList.add('cp-q-m','cp-q-'+m.kind);if(m.under&&!w.classList.contains('cp-q-over'))w.classList.add('cp-q-under');else{w.classList.remove('cp-q-under');w.classList.add('cp-q-over')}w.style.setProperty('--qc',m.color)} // a stop is only its tag
         if(i===0&&m.label&&!(m.under&&fullTags.has(id))&&!tagged.has(id+'|'+m.label)){tagged.add(id+'|'+m.label);const tag=doc.createElement('span');tag.className='cp-q-tag'+(m.under?' cp-q-under':'');tag.textContent=m.label;tag.style.cssText=m.tagStyle||'';if(m.after)w.after(tag);else w.before(tag)}
       });
@@ -143,8 +144,8 @@
   }
 
   TX.hook({
-    clickable(hit){return hit?.word&&picking()?hit.word:null},
-    click(hit){if(!hit?.word||!picking())return false;pickWord(hit.word.dataset.w);return true},
+    clickable(hit){return hit?.word&&picking()&&Q.inSegs(pickingQ(),hit.word.dataset.w)?hit.word:null},
+    click(hit){if(!hit?.word||!picking())return false;if(Q.inSegs(pickingQ(),hit.word.dataset.w))pickWord(hit.word.dataset.w);return true},
     // Questions from My files are listed before the text page is ready: their words are written once it is.
     paint(doc){paintDoc(doc);if(!isTeacher)fillLines();if(listStale&&isTeacher&&doc.querySelector('.w[data-w]')){listStale=false;renderList()}},
     fromTeacher(m){return fromTeacher(m)},
@@ -205,6 +206,8 @@
   }
   const ICON_Q='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/><path d="M10 9.2a2 2 0 113 1.7c-.6.4-1 .8-1 1.6M12 14.5h.01"/></svg>';
   function picking(){return isTeacher?!!T.mode&&B.navigating?.()!==false:!!S.mode}
+  // The question being answered or marked on the text (its pesukim are the words that can be tapped).
+  function pickingQ(){return isTeacher?(T.mode?.qid?T.questions.find(x=>x.id===T.mode.qid):null):S.mode?S.questions.find(x=>x.id===S.mode.qid):null}
   function pickWord(id){
     if(isTeacher){
       const m=T.mode;
@@ -212,13 +215,14 @@
       if(m.type==='wbword'){toggleBox(id);return}
       if(m.type==='quote')return rangeTap(id,(a,b)=>{T.draftQuote=Q.rangeIds(T.order,a,b);T.mode=null;renderComposer();refreshMarks();repaint()});
       const q=T.questions.find(x=>x.id===m.qid);if(!q)return;
-      if(q.kind==='trope'){if(m.cat==='stop'){q.key=Q.tropeStop(q.key,T.order,id);changed();return}return rangeTap(id,(a,b)=>{q.key=Q.tropeGroup(q.key,T.order,a,b);changed()})}
-      if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,T.order,a,b);changed()});
-      if(isSpan(q))return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,T.order,a,b,m.cat);changed()});
+      const order=T.order.filter(w=>Q.inSegs(q,w));
+      if(q.kind==='trope'){if(m.cat==='stop'){q.key=Q.tropeStop(q.key,order,id);changed();return}return rangeTap(id,(a,b)=>{q.key=Q.tropeGroup(q.key,order,a,b);changed()})}
+      if(q.kind==='select')return rangeTap(id,(a,b)=>{q.key=Q.toggleRange(q.key,order,a,b);changed()});
+      if(isSpan(q))return rangeTap(id,(a,b)=>{q.key=Q.markSpan(q.key,order,a,b,m.cat);changed()});
       return;
     }
     const q=S.questions.find(x=>x.id===S.mode.qid);if(!q||!q.open){S.mode=null;return}
-    const order=TX.pageOrder();
+    const order=TX.pageOrder().filter(w=>Q.inSegs(q,w));
     if(q.kind==='trope'){if(S.mode.cat==='stop')answer(q,Q.tropeStop(S.mine[q.id],order,id));else rangeTap(id,(a,b)=>answer(q,Q.tropeGroup(S.mine[q.id],order,a,b)));return}
     if(q.kind==='select')rangeTap(id,(a,b)=>answer(q,Q.toggleRange(S.mine[q.id]||[],order,a,b)));
     if(isSpan(q))rangeTap(id,(a,b)=>answer(q,Q.markSpan(S.mine[q.id]||[],order,a,b,S.mode.cat)));
@@ -268,6 +272,8 @@
       }
       for(const b of S.board)add(b.ids,b.color,'board'),parts(b.spans);
     }
+    // A question set for some pesukim: while it is answered or marked, the other pesukim are faded.
+    const pq=pickingQ();if(pq?.segs?.length){const out=(isTeacher?T.order:TX.pageOrder()).filter(w=>!Q.inSegs(pq,w));if(out.length)marks.push({ids:out,color:'#000',kind:'out'})}
     if(anchor)add([anchor],isTeacher?'#2563eb':(S.questions.find(q=>q.id===S.mode?.qid)?.color||'#2563eb'),'anchor');
   }
 
@@ -277,7 +283,21 @@
   // verdicts: qid -> Map(answer signature -> right|half|wrong): one mark for every boy with the same answer, also later ones.
   // A boy's own mark (marks) comes first. folded: groups shown as one line. view: which questions' answers show on the text
   // (only: just the one being marked; hidden: the ones with their eye shut).
-  Object.assign(T,{verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},moreOpen:false,tropeLevel:null});
+  Object.assign(T,{verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},moreOpen:false,tropeLevel:null,pk:{segs:null,each:false}});
+  // Which pesukim a new question is for (Select, Quote and narration, Mark words, Trope on Chumash), as Make an assignment
+  // in the Classroom: all of them to start; "One question for each pasuk" makes one for each, as a group.
+  const segN=i=>{const s=T.lesson?.segments?.[i];return s?window.ClassPointerTextCore.hebNum(s.n):String(i+1)};
+  function segsLabel(segs){if(!segs?.length)return '';const l=[...segs].sort((a,b)=>a-b);if(l.length===1)return 'pasuk '+segN(l[0]);const run=l.every((x,i)=>!i||x===l[i-1]+1);return 'pesukim '+(run?segN(l[0])+'–'+segN(l.at(-1)):l.map(segN).join(', '))}
+  const pkOn=()=>T.lesson?.kind==='chumash'&&Q.SEG_KINDS.includes(T.kind)&&(T.lesson.segments?.length||0)>1;
+  const pkSegs=()=>T.pk.segs||new Set((T.lesson?.segments||[]).map((_,i)=>i));
+  function pkChooser(){
+    if(!pkOn())return '';
+    const segs=pkSegs(),have=new Set(T.questions.filter(q=>q.kind===T.kind).flatMap(q=>q.segs||[])),n=segs.size;
+    return '<div class="cp-pk" role="group" aria-label="Which pesukim"><span class="cp-pk-head"><b>Which pesukim?</b> <small>'+(n?esc(segsLabel([...segs])):'none chosen')+'</small></span>'
+      +'<div class="cp-pk-row">'+T.lesson.segments.map((_,i)=>'<button type="button" class="cp-pk-b'+(segs.has(i)?' on':'')+(have.has(i)?' has':'')+'" data-q="pk-seg" data-i="'+i+'" aria-pressed="'+segs.has(i)+'" title="pasuk '+esc(segN(i))+(have.has(i)?' · already has a question of this kind':'')+'">'+esc(segN(i))+'</button>').join('')+'</div>'
+      +(have.size?'<small class="cp-pk-note">Underlined: already has a question of this kind.</small>':'')
+      +'<label class="cp-pk-each"><input type="checkbox" data-q="pk-each"'+(T.pk.each?' checked':'')+'> One question for each pasuk</label></div>';
+  }
   function markOf(q,key){
     const own=T.marks.get(q.id)?.get(key);if(own)return own;
     const a=T.answers.get(q.id)?.get(key),sig=a?Q.answerSig(q,a.answer):'';
@@ -327,7 +347,7 @@
   function lessonChanged(info){
     if(!isTeacher)return;
     if(info&&T.lesson&&info.key===T.lesson.key){T.lesson=info;T.order=info.order;return}
-    Object.assign(T,{lesson:info,order:info?.order||[],questions:[],answers:new Map(),marks:new Map(),verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},board:[],mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],past:[],activity:new Map()});anchor=null;
+    Object.assign(T,{lesson:info,order:info?.order||[],pk:{segs:null,each:false},questions:[],answers:new Map(),marks:new Map(),verdicts:new Map(),folded:new Set(),view:{only:false,hidden:new Set()},board:[],mode:null,draftQuote:[],draftPairs:[],draftPair:null,draftBoxes:[],past:[],activity:new Map()});anchor=null;
     if(!info){$('cpQPanel')?.remove();publish();return}
     if($('cpQPanel'))renderCard();
     TX.refresh?.();publish();
@@ -336,7 +356,7 @@
   function messageFor(member){
     const key=keyOf(member),mine={},marked={};
     for(const q of T.questions){const a=T.answers.get(q.id)?.get(key);if(a)mine[q.id]=a.answer;const tm=markOf(q,key);if(tm)marked[q.id]=tm}
-    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.filter(q=>!q.ready).map(Q.forStudents):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
+    return {type:'text-q-state',lessonId:T.lesson?.key||null,questions:T.lesson?T.questions.filter(q=>!q.ready).map(q=>{const o=Q.forStudents(q);if(o.segs)o.where=segsLabel(o.segs);return o}):[],mine,marked,layout:T.layout,follow:T.follow,board:T.board};
   }
   function sendTo(member){try{B.send(member.connection,messageFor(member))}catch{}}
   let pubTimer=null;
@@ -476,6 +496,7 @@
       +[1,2,3].map(n=>'<div class="cp-q-col" data-col><input data-q="col-label" maxlength="30" placeholder="Column '+n+(n===3?' (if you need it)':'')+'" aria-label="Column '+n+'" dir="auto"><textarea data-q="col-items" rows="3" maxlength="800" placeholder="What goes here, one on each line" aria-label="What goes in column '+n+'" dir="auto"></textarea></div>').join('')
       +'</div><p class="helper">Each boy gets everything mixed up and puts each one in its column.</p>';
     if(T.kind==='flow')h+='<textarea data-q="prompt" rows="2" maxlength="240" placeholder="Mark each part of the sugya with its shape." aria-label="The question"></textarea><p class="helper">Each boy picks a shape (פתיחה, קושיה, תשובה…) and taps the first and last word of that part. After asking, you can mark the answer yourself.</p>';
+    h+=pkChooser();
     h+='<p class="cp-q-error" role="alert" hidden></p><div class="cp-q-ask-row"><button type="button" class="cp-q-ask" data-q="ask">Ask the class</button>'
       +'<button type="button" class="cp-q-keep" data-q="keep" title="Add it to Ready to ask: the class sees it only when you press Ask now. Save the lesson to My files to keep it for another day.">Keep for later</button></div>'
       +(window.ClassPointerWorksheet?'<button type="button" class="cp-q-link cp-q-frompdf" data-q="from-pdf">📄 Questions from a worksheet PDF…</button>':'')
@@ -502,6 +523,7 @@
   }
   // A wordbox question is named by its word; other questions by what the teacher wrote.
   function promptHtml(q){
+    if(q.segs?.length)return '<p class="cp-q-prompt">'+esc(q.prompt)+' <small class="cp-q-where">'+esc(segsLabel(q.segs))+'</small></p>';
     if(q.kind==='wordbox'&&q.boxes?.length===1)return '<p class="cp-q-prompt"><b class="cp-q-word" dir="rtl" lang="he">'+esc(q.boxes[0].text)+'</b>'+(q.prompt&&!/^Break (the|each) word/.test(q.prompt)?' · '+esc(q.prompt):'')+'</p>';
     return '<p class="cp-q-prompt">'+esc(q.prompt)+'</p>';
   }
@@ -524,7 +546,7 @@
       const run=list.slice(i,j);i=j;
       if(run.length<2){h+=item(run[0]);continue}
       const folded=T.folded.has(g),q0=run[0];
-      const names=q0.kind==='wordbox'?run.map(q=>q.boxes?.[0]?.text||'').filter(Boolean).join(' · '):'';
+      const names=q0.kind==='wordbox'?run.map(q=>q.boxes?.[0]?.text||'').filter(Boolean).join(' · '):run.every(q=>q.segs?.length)?segsLabel([...new Set(run.flatMap(q=>q.segs))]):'';
       h+='<div class="cp-q-group'+(folded?' folded':'')+'" data-group="'+esc(g)+'"><div class="cp-q-group-head"><button type="button" class="cp-q-fold" data-q="fold-group" data-group="'+esc(g)+'" aria-expanded="'+!folded+'" title="'+(folded?'Open the group':'Fold the group into one line')+'">'+(folded?'▸':'▾')+'</button>'
         +'<span class="cp-q-group-name"><b>'+esc((SHORT_KINDS[q0.kind]||Q.KINDS[q0.kind])+' × '+run.length)+'</b>'+(names?' <span dir="rtl" lang="he">'+esc(names)+'</span>':'')+'</span>'
         +(isReady?'<button type="button" class="cp-q-ask-now" data-q="ask-group" data-group="'+esc(g)+'">Ask all now</button>':'')+'</div>'
@@ -562,6 +584,7 @@
         +'<div class="cp-q-tools">'
         +((q.kind==='select'||isSpan(q)||q.kind==='trope'||q.kind==='rashi')?'<button type="button" data-q="mark" data-qid="'+q.id+'" class="'+(marking?'on':'')+'">'+(marking?'Done marking':'Mark the answer')+'</button>':'')
         +((q.kind!=='typed'||q.key)&&!['teichen','amdat','timeline','family_tree'].includes(q.kind)?'<button type="button" data-q="show" data-qid="'+q.id+'" class="'+(q.shown?'on':'')+'">'+(q.shown?'Hide the answer':'Show the answer')+'</button>':'')
+        +'<button type="button" data-q="big" data-qid="'+q.id+'" class="cp-q-bigbtn" title="Every answer to this question, big, to see and mark">All answers ⤢</button>'
         +'<button type="button" data-q="open" data-qid="'+q.id+'">'+(q.open?'Close':'Open again')+'</button>'
         +'<button type="button" data-q="remove" data-qid="'+q.id+'" aria-label="Remove question '+n+'">Remove</button></div>'
         +(marking&&q.kind==='select'?'<p class="helper">Tap the first and last word of the answer on the text. Tap them again to take them off.</p>':'')
@@ -570,6 +593,7 @@
         +(marking&&q.kind==='rashi'?'<p class="helper">Pick a part, then tap its first and last word in the Rashi above.</p>'+rashiChips(T.mode.cat,'data-q'):'')
         +'<h4>Answers ('+answers.size+')</h4>'+body+'</article>';
     });
+    drawBig();
     // The questions as an assignment in the Classroom (classroom-assign.js), when the Classroom is on this page.
     const foot=card.querySelector('.cp-q-foot');
     if(foot){
@@ -634,6 +658,7 @@
     if(what==='wb-x'){T.draftBoxes.splice(+t.dataset.i,1);renderComposer();refreshMarks();repaint();return}
     if(what==='wb-split'||what==='wb-join'){const b=T.draftBoxes[+t.dataset.i];if(b){wbToggleCut(b,+t.dataset.at);renderComposer()}return}
     if(what==='my-trope'){myTropeDialog();return}
+    if(what==='pk-seg'){const s=new Set(pkSegs()),i=+t.dataset.i;s.has(i)?s.delete(i):s.add(i);T.pk.segs=s;renderComposer();return}
     if(what==='fold-group'){const g=t.dataset.group;if(T.folded.has(g))T.folded.delete(g);else T.folded.add(g);renderList();return}
     if(what==='ask-group'){
       const g=t.dataset.group,run=T.questions.filter(x=>x.ready&&x.group===g);if(!run.length)return;
@@ -659,18 +684,85 @@
     if(what==='open'){q.open=!q.open;if(!q.open&&T.mode?.qid===q.id)T.mode=null;changed();return}
     if(what==='tmark'){const n=setMark(q,t.dataset.key,t.dataset.v);renderList();publish();if(n>1)B.status('Marked for all '+n+' boys with the same answer.');return}
     if(what==='remove'){if(!confirm('Remove this question and its answers?'))return;T.questions=T.questions.filter(x=>x!==q);T.answers.delete(q.id);T.marks.delete(q.id);T.verdicts.delete(q.id);T.board=T.board.filter(b=>b.qid!==q.id);if(T.mode?.qid===q.id)T.mode=null;changed();return}
-    if(what==='board'){
-      const key=t.dataset.key,i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
-      if(i>=0)T.board.splice(i,1);
-      else{const a=T.answers.get(q.id)?.get(key);if(a){T.board.push({key,qid:q.id,name:a.name,color:q.kind==='select'?a.color:'#2563eb',ids:q.kind==='select'?a.answer:[],spans:isSpan(q)?a.answer:[]});if(T.board.length>8)T.board.shift()}}
-      changed();
-    }
+    if(what==='board')toggleBoard(q,t.dataset.key);
+    if(what==='big')openBig(q.id);
+  }
+  // A boy's answer on the board for the class (or taken off it).
+  function toggleBoard(q,key){
+    const i=T.board.findIndex(b=>b.key===key&&b.qid===q.id);
+    if(i>=0)T.board.splice(i,1);
+    else{const a=T.answers.get(q.id)?.get(key);if(a){T.board.push({key,qid:q.id,name:a.name,color:q.kind==='select'?a.color:'#2563eb',ids:q.kind==='select'?a.answer:[],spans:isSpan(q)?a.answer:[]});if(T.board.length>8)T.board.shift()}}
+    changed();
+  }
+
+  // ---------- All answers, big (as the Classroom's All answers) ----------
+  // Every boy's answer to one asked question on most of the screen, the same answers as one card. ✓ ½ ✗ mark a card
+  // (one mark for every boy with that answer, and for a boy who gives it later); ◀ ▶ and the arrow keys go to the other
+  // questions asked. New answers come in as the boys send them; the cards keep their places.
+  let big=null; // {d (the dialog), qid, order: qid -> [answer signatures in the order shown]}
+  const HE=/[\u0590-\u05FF]/;
+  function bigAnswer(q,a){
+    if(q.kind==='typed')return '<span dir="auto">'+esc(a)+'</span>';
+    if(q.kind==='teichen')return '<ol class="cp-aa-lines">'+q.lines.map((ids,i)=>a[i]?'<li><span class="he" dir="rtl" lang="he">'+esc(wordsText(ids,40))+'</span> <span dir="auto">'+esc(a[i])+'</span></li>':'').join('')+'</ol>';
+    if(q.kind==='amdat')return '<table class="cp-aa-amdat"><tr><th></th>'+Q.AMDAT_COLS.slice(1).map(c=>'<th>'+esc(c.he)+'</th>').join('')+'</tr>'+q.rows.map((r,i)=>'<tr><th dir="rtl">'+esc(r)+'</th>'+[1,2,3].map(c=>'<td dir="auto">'+esc(a[i+'.'+c]||'')+'</td>').join('')+'</tr>').join('')+'</table>';
+    if(q.kind==='wordbox')return q.boxes.map(b=>{const x=a[b.id];if(!x)return '';const t=id=>b.tiles.find(y=>y.id===id)?.t||'';return '<p><b class="he" dir="rtl" lang="he">'+esc(x.parts.map(p=>p.map(t).join('')).join(' | '))+'</b>'+(x.meanings.some(Boolean)?' = <span dir="auto">'+esc(x.meanings.join(' | '))+'</span>':'')+(x.whole?' · <span dir="auto">'+esc(x.whole)+'</span>':'')+'</p>'}).join('');
+    if(q.kind==='timeline')return '<ol class="cp-aa-lines">'+Q.sortTimeline(a).map(e=>'<li dir="auto">'+esc([e.date,e.picture,e.text].filter(Boolean).join(' '))+'</li>').join('')+'</ol>';
+    const t=answerText(q,a);return '<span'+(HE.test(t)?' class="he" dir="rtl" lang="he"':' dir="auto"')+'>'+esc(t)+'</span>';
+  }
+  function openBig(qid){
+    if(big)big.d.close();
+    const d=document.createElement('dialog');d.className='cp-aa';d.setAttribute('aria-labelledby','cpAaTitle');
+    document.body.appendChild(d);big={d,qid,order:new Map()};
+    const onKey=e=>{if(!big||e.target.matches?.('input, textarea, select'))return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){goBig(e.key==='ArrowRight'?1:-1);e.preventDefault()}};
+    document.addEventListener('keydown',onKey);
+    d.addEventListener('close',()=>{document.removeEventListener('keydown',onKey);d.remove();if(big?.d===d)big=null});
+    d.addEventListener('click',onBigClick);
+    drawBig();d.showModal();
+  }
+  function goBig(step){const asked=T.questions.filter(q=>!q.ready),i=asked.findIndex(q=>q.id===big.qid)+step;if(i>=0&&i<asked.length){big.qid=asked[i].id;drawBig();big.d.querySelector('.cp-aa-grid')?.scrollTo(0,0)}}
+  function drawBig(){
+    if(!big)return;
+    const asked=T.questions.filter(q=>!q.ready);let i=asked.findIndex(q=>q.id===big.qid);
+    if(i<0){if(!asked.length){big.d.close();return}i=0;big.qid=asked[0].id}
+    const q=asked[i],answers=T.answers.get(q.id)||new Map(),marked=Q.MARKED_KINDS.includes(q.kind),by=new Map();
+    for(const [key,a] of answers){const sig=Q.answerSig(q,a.answer)||'k:'+key;if(!by.has(sig))by.set(sig,{a:a.answer,people:[]});by.get(sig).people.push({key,name:a.name,color:a.color})}
+    const seen=big.order.get(q.id)||[],order=[...seen.filter(s=>by.has(s)),...[...by.keys()].filter(s=>!seen.includes(s)).sort((x,y)=>by.get(y).people.length-by.get(x).people.length)];
+    big.order.set(q.id,order);
+    const none=students().filter(m=>!answers.has(keyOf(m)));
+    const cards=order.map(sig=>{
+      const g=by.get(sig),k0=g.people[0].key,tm=marked?markOf(q,k0):null,ok=marked?null:Q.check(q,g.a),onBoard=T.board.some(b=>b.key===k0&&b.qid===q.id);
+      return '<article class="cp-aa-card '+(marked?tm||'open':ok===true?'right':ok===false?'wrong':'open')+'">'
+        +'<div class="cp-aa-text">'+bigAnswer(q,g.a)+'</div>'
+        +'<div class="cp-aa-people">'+g.people.map(p=>'<span class="cp-aa-name"><span class="cp-dot" style="background:'+esc(p.color||'#94a3b8')+'"></span>'+esc(p.name)+'</span>').join('')+(g.people.length>1?'<span class="cp-q-same">'+g.people.length+' the same</span>':'')+'</div>'
+        +'<div class="cp-aa-marks">'+(marked?[['right','✓','Right'],['half','½','Partly'],['wrong','✗','Not right']].map(([v,s,l])=>'<button type="button" class="cp-aa-mk '+v+(tm===v?' on':'')+'" data-aa="mark" data-v="'+v+'" data-key="'+esc(k0)+'" aria-pressed="'+(tm===v)+'"><b>'+s+'</b> '+l+'</button>').join('')
+          :(ok===true?'<span class="cp-aa-auto right">✓ Right</span>':ok===false?'<span class="cp-aa-auto wrong">✗ Not right</span>':''))
+          +((q.kind==='select'||isSpan(q))?'<button type="button" class="cp-aa-board'+(onBoard?' on':'')+'" data-aa="board" data-key="'+esc(k0)+'">'+(onBoard?'Hide from the class':'Show the class')+'</button>':'')+'</div>'
+        +'</article>'}).join('');
+    const n=asked.indexOf(q)+1,keep=big.d.querySelector('.cp-aa-grid')?.scrollTop||0;
+    big.d.innerHTML='<div class="cp-aa-head"><button type="button" class="cp-aa-nav" data-aa="prev"'+(i?'':' disabled')+' aria-label="The question before">◀</button>'
+      +'<span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><div class="cp-aa-title"><h2 id="cpAaTitle">'+(q.kind==='wordbox'&&q.boxes?.length===1?'<span class="he" dir="rtl" lang="he">'+esc(q.boxes[0].text)+'</span>':esc(q.prompt))+(q.segs?.length?' <small class="cp-q-where">'+esc(segsLabel(q.segs))+'</small>':'')+'</h2>'
+      +'<small>Question '+n+' of '+asked.length+' · '+esc(q.pictures?'Match pictures':Q.KINDS[q.kind])+' · '+answers.size+' of '+students().length+' answered'+(q.open?'':' · closed')+'</small></div>'
+      +'<button type="button" class="cp-aa-nav" data-aa="next"'+(i<asked.length-1?'':' disabled')+' aria-label="The next question">▶</button><button type="button" class="cp-aa-nav" data-aa="close" aria-label="Close">✕</button></div>'
+      +(marked?'<p class="cp-aa-help">Boys with the same answer are one card: one mark counts for all of them, and for a boy who gives it later.</p>':'')
+      +'<div class="cp-aa-grid">'+(cards||'<p class="cp-aa-empty">No answers yet. They come in here as the boys answer.</p>')+'</div>'
+      +(none.length&&answers.size?'<p class="cp-aa-none">No answer yet: '+none.map(m=>esc(m.name)).join(', ')+'</p>':'');
+    const grid=big.d.querySelector('.cp-aa-grid');if(grid)grid.scrollTop=keep;
+  }
+  function onBigClick(event){
+    const t=event.target.closest('button[data-aa]');if(!t||!big)return;
+    const q=T.questions.find(x=>x.id===big.qid),what=t.dataset.aa;
+    if(what==='close'){big.d.close();return}
+    if(what==='prev'||what==='next'){goBig(what==='next'?1:-1);return}
+    if(!q)return;
+    if(what==='mark'){const n=setMark(q,t.dataset.key,t.dataset.v);renderList();publish();if(n>1)B.status('Marked for all '+n+' boys with the same answer.');return}
+    if(what==='board')toggleBoard(q,t.dataset.key);
   }
   function onCardChange(event){
     const t=event.target;
     if(t.name==='cpQLayout'){T.layout=t.value;publish();return}
     if(t.name==='cpQView'){T.view.only=t.value==='only';changed();return}
     if(t.dataset.q==='level'){T.tropeLevel=t.value;return}
+    if(t.dataset.q==='pk-each'){T.pk.each=t.checked;return}
     if(t.dataset.q==='follow'){T.follow=t.checked;renderSettings();publish();return}
     if(t.dataset.q==='pictures'){T.matchPictures=t.checked;renderComposer();return}
     if(t.dataset.q==='rashi'){T.rashiPick=+t.value||0;renderComposer();return}
@@ -700,6 +792,24 @@
       B.status(keep?made.length+(made.length===1?' wordbox is':' wordboxes are')+' in Ready to ask.':made.length===1?'Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.':made.length+' wordbox questions are on the boys’ screens.');
       return;
     }
+    if(pkOn()){
+      const segs=[...pkSegs()].sort((a,b)=>a-b),all=segs.length===T.lesson.segments.length;
+      if(!segs.length){err.textContent='Choose the pesukim first.';err.hidden=false;return}
+      const list=T.pk.each&&segs.length>1?segs.map(i=>[i]):[all?null:segs];
+      if(list.length>1){
+        if(T.questions.length+list.length>Q.LIMITS.questions){err.textContent='That is a lot of questions: remove some first.';err.hidden=false;return}
+        const group=Math.random().toString(36).slice(2,10),made=[];
+        for(const s of list){const q=Q.makeQuestion(T.kind,{...data,segs:s},{n:T.questions.length+made.length,order:T.order,textKind:T.lesson.kind});
+          if(q){q.group=group;if(keep){q.ready=true;q.open=false}made.push(q)}}
+        if(!made.length){err.textContent=T.kind==='trope'?'These pesukim have no trope marks to make the answer from.':'Write the question first.';err.hidden=false;return}
+        T.questions.push(...made);T.pk={segs:null,each:T.pk.each};
+        box.querySelectorAll('textarea,input:not([type=checkbox])').forEach(i=>{i.value=''});
+        renderComposer();changed();
+        B.status(keep?made.length+' questions (one for each pasuk) are in Ready to ask.':made.length+' questions, one for each pasuk, are on the boys’ screens.');
+        return;
+      }
+      if(list[0])data.segs=list[0];
+    }
     const q=Q.makeQuestion(T.kind,data,{n:T.questions.length,order:T.order,textKind:T.lesson.kind,past:T.past});
     const badBox=T.kind==='wordbox'?T.draftBoxes.find(b=>!Q.wordParts(b.parts,b.text)):null;
     if(!q){err.textContent=T.kind==='rashi'?'Choose a Rashi first (wait for it to come from Sefaria).':T.kind==='trope'?'This text has no trope marks to make the answer from.':T.kind==='wordbox'?(badBox?'The parts of '+badBox.text+' must be its letters, with | between them (one to five parts).':'Choose at least one word on the text.'):T.kind==='match'?'Add at least two words with their translations.':T.kind==='amdat'?'Write who says it (אומר), one on each line.':T.kind==='teichen'?'This text has no lines to translate.':T.kind==='order'?'Write at least two things, one on each line.':T.kind==='sort'?'Name two columns and write what goes in each.':T.kind==='who'?(!T.draftQuote.length?'Choose the words on the text first.':'Write who said it and to whom (two different people).'):'Write the question first.';err.hidden=false;return}
@@ -710,7 +820,8 @@
     if(T.mode?.type==='quote'||T.mode?.type==='pair'||T.mode?.type==='wbword')T.mode=null;
     if(q.kind==='match'){T.draftPairs=[];T.draftPair=null}
     if(q.kind==='wordbox')T.draftBoxes=[];
-    box.querySelectorAll('textarea,input').forEach(i=>{i.value=''});
+    if(q.segs)T.pk.segs=null;
+    box.querySelectorAll('textarea,input:not([type=checkbox])').forEach(i=>{i.value=''});
     renderComposer();changed();
     B.status(keep?'Kept in Ready to ask. The class does not see it until you press Ask now.':'Question '+T.questions.filter(x=>!x.ready).length+' is on the boys’ screens.');
   }
@@ -816,7 +927,7 @@
       p.className='cp-q-tmark '+mk;p.textContent='Your teacher: '+({right:'✓ Right',half:'½ Partly right',wrong:'✗ Not right'})[mk];
       return;
     }
-    let h='<header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><strong class="cp-q-prompt">'+esc(q.prompt)+'</strong></header>';
+    let h='<header><span class="cp-q-num" style="background:'+q.color+'">'+n+'</span><strong class="cp-q-prompt">'+esc(q.prompt)+(q.where?' <small class="cp-q-where">'+esc(q.where)+'</small>':'')+'</strong></header>';
     if(!q.open)h+='<p class="cp-q-closed">Your teacher closed this question.</p>';
     if(q.kind==='select'){
       h+=(a?.length?'<p class="cp-q-mine" dir="rtl" lang="he">'+esc(wordsText(a))+'</p>':'')

@@ -177,3 +177,11 @@ test("Match pictures becomes the Classroom's Match pictures", async () => {
   assert.equal(items[0].type, "match_pictures");
   assert.deepEqual(items[0].key.pairs.map(p => p.label), ["🐍", "✋"]);
 });
+
+test("a question set for some pesukim keeps them (counted from the Classroom's perek), and its group", () => {
+  const questions = [{id: "s1", kind: "select", prompt: "Which words?", key: ["1:0"], segs: [1], group: "abc"}, {id: "s2", kind: "typed", prompt: "Why?", key: ""}];
+  const {items} = liveToItems({lesson, questions, text: shemos4});
+  assert.deepEqual(items[0].segs, [3]);
+  assert.equal(items[0].group, "gabc");
+  assert.equal(items[1].segs, undefined);
+});

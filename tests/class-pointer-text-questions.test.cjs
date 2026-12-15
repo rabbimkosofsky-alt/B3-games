@@ -357,3 +357,26 @@ test('Match pictures: Match translations with a picture (an emoji) for each word
   assert.equal(Q.makeQuestion('match', {pairs: [{ids: ['0:1'], text: 'a'}, {ids: ['0:2'], text: 'b'}]}, {order}).pictures, false);
   assert.match(read('class-pointer-prototype/worksheet-questions.js'), /match_pictures:'match'/);
 });
+
+test('Pesukim: Select, Quote, Mark and Trope can be set for some pesukim; words in others are not part of the answer', () => {
+  const sel = Q.makeQuestion('select', {prompt: 'Which words?', segs: [1, 1, 'x', -2]}, {order});
+  assert.deepEqual(sel.segs, [1]);
+  assert.deepEqual(Q.forStudents(sel).segs, [1]);
+  assert.deepEqual(Q.cleanAnswer(sel, ['0:1', '1:0', '1:1'], new Set(order)), ['1:0', '1:1']);
+  const all = Q.makeQuestion('select', {prompt: 'Which words?'}, {order});
+  assert.equal(all.segs, undefined);
+  assert.equal(Q.makeQuestion('typed', {prompt: 'Why?', segs: [0]}, {order}).segs, undefined);
+  const mark = Q.makeQuestion('mark', {prompt: 'Mark', segs: [0]}, {order});
+  assert.deepEqual(Q.cleanAnswer(mark, [{cat: 'mark', ids: ['0:2', '1:0']}], new Set(order)), [{cat: 'mark', ids: ['0:2']}]);
+  // Trope: the answer comes from the words of its pesukim only.
+  const words = [{id: '0:0', seg: 0, text: 'א֑'}, {id: '0:1', seg: 0, text: 'ב'}, {id: '1:0', seg: 1, text: 'ג֑'}, {id: '1:1', seg: 1, text: 'ד'}];
+  const tr = Q.makeQuestion('trope', {words, level: 1, segs: [1]}, {order});
+  assert.deepEqual(tr.key.stops, ['1:0', '1:1']);
+  assert.ok(tr.key.groups.flat().every(id => id.startsWith('1:')));
+  // Kept with the lesson, and read back; the boys' state keeps them with the label.
+  const back = Q.cleanSaved([Q.forFile(sel)], {known: new Set(order)})[0];
+  assert.deepEqual(back.segs, [1]);
+  const st = Q.cleanStudentState({type: 'text-q-state', questions: [{...Q.forStudents(sel), where: 'pasuk ב'}], mine: {[sel.id]: ['0:0', '1:2']}});
+  assert.equal(st.questions[0].where, 'pasuk ב');
+  assert.deepEqual(st.mine[sel.id], ['1:2']);
+});

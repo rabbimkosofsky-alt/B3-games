@@ -52,7 +52,9 @@ export function liveToItems({lesson, questions, text}) {
   const map = idMapper(segs, text, where.offset), items = [], skipped = [];
   const mapAll = ids => { const out = (ids ?? []).map(map); return out.every(Boolean) ? out : null; };
   for (const q of questions ?? []) {
-    const id = "i" + String(q.id).replace(/[^a-z0-9]/gi, "").slice(0, 12);
+    const id = "i" + String(q.id).replace(/[^a-z0-9]/gi, "").slice(0, 12), had = items.length;
+    // Questions set for some pesukim on the whiteboard keep them (the Classroom counts from the start of the text).
+    const keepSegs = () => { const it = items[had]; if (!it) return; if (Array.isArray(q.segs) && q.segs.length) it.segs = q.segs.filter(s => s < segs.length).map(s => s + where.offset); if (q.group) it.group = "g" + String(q.group).replace(/[^a-z0-9]/gi, "").slice(0, 12); };
     if (q.kind === "select") {
       const answer = mapAll(q.key);
       if (!answer) { skipped.push({prompt: q.prompt, why: "its words are different in the Classroom's copy"}); continue; }
@@ -120,6 +122,7 @@ export function liveToItems({lesson, questions, text}) {
         ? {id, type: "quote", prompt: q.prompt, config: {mode: "highlight", icons: true}, key: {spans}}
         : {id, type: "mark", prompt: q.prompt, config: {style: "highlight", color: "#dc2626"}, key: {spans}});
     }
+    keepSegs();
   }
   const source = {kind: "text", text_id: text.id, from: where.offset, to: where.offset + segs.length - 1, translation_id: "default",
     translation: ["shown", "hidden", "fill"].includes(lesson.translation) ? lesson.translation : "shown",

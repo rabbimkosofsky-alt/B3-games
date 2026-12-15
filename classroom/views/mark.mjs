@@ -7,6 +7,7 @@ import {STATUS_LABELS} from "../model.mjs";
 import {TYPES, gradeAll, answerSig, questionTitle} from "../worktypes/core.mjs";
 import {wordList} from "../texts.mjs";
 import {answerSummary, answered} from "../marking.mjs";
+import {openAllAnswers} from "../all-answers.mjs";
 
 const RETURNABLE = ["turned_in", "returned_marked", "corrections"];
 const pts = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -39,7 +40,8 @@ export default async function mark(ctx, root) {
         const possible = gradeAll([item], {}, {}).possible;
         return `<section class="card mark-q" data-item="${esc(item.id)}">
           <header class="row wrap"><span class="num">${i + 1}</span>${kindIcon(item.type)}
-            <div class="grow"><strong>${esc(item.prompt || questionTitle(item))}</strong><small class="muted">${esc(item.prompt ? questionTitle(item) : TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div></header>
+            <div class="grow"><strong>${esc(item.prompt || questionTitle(item))}</strong><small class="muted">${esc(item.prompt ? questionTitle(item) : TYPES[item.type]?.label ?? item.type)} · ${pts(possible)} point${possible === 1 ? "" : "s"}</small></div>
+            ${rows.length ? `<button type="button" class="btn small" data-aa="${esc(item.id)}" title="Every answer to this question, big, to see and mark">All answers</button>` : ""}</header>
           ${rows.length ? `<div class="table-wrap"><table class="mark-table"><thead><tr><th scope="col">Student</th><th scope="col">Answer</th><th scope="col">Points</th><th scope="col"><span class="sr">Full or none</span></th></tr></thead><tbody>
             ${answerGroups(item, rows, grades).map((grp, gi) => {
               const {g, sum, has, needs, people} = grp, key = `${item.id}#${gi}`; groupsByKey.set(key, grp);
@@ -89,6 +91,8 @@ export default async function mark(ctx, root) {
     attempt(() => markGroup(inp.closest("[data-group]").dataset.group, inp.value));
   };
   root.onclick = e => {
+    const aa = e.target.closest("[data-aa]");
+    if (aa) { attempt(async () => { const dlg = await openAllAnswers({data, viewer, givenId: ctx.params[0], itemId: aa.dataset.aa, readOnly: ro}); dlg.addEventListener("close", async () => { d = await data.givenDetail(viewer, ctx.params[0]); items.splice(0, items.length, ...(d.assignment.items ?? [])); draw(); }); }); return; }
     const full = e.target.closest("[data-full]"), none = e.target.closest("[data-none]"), ret = e.target.closest("[data-return]");
     if (full || none) { attempt(() => markGroup(e.target.closest("[data-group]").dataset.group, full ? full.dataset.max : 0)); return; }
     if (ret) {
